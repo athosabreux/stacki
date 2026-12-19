@@ -160,7 +160,9 @@ function translatedGroup(objects: readonly RemoteRecord[], typeName: string | un
     return undefined;
   }
   // Numbers and switches under short keys are units or parts, not languages, unless the site lists the keys as its own.
-  const languages = localizedObjectLanguages(names, reading.languages, kind === 'number' || kind === 'boolean' ? 'other' : 'words');
+  // A value carries no titles, so its keys are judged by their codes alone.
+  const keys = names.map((name) => ({ name, title: undefined }));
+  const languages = localizedObjectLanguages(keys, reading.languages, kind === 'number' || kind === 'boolean' ? 'other' : 'words');
   if (languages === undefined) {
     return undefined;
   }

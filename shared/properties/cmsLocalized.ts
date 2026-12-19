@@ -46,13 +46,17 @@ export function localizedValues(type: RemoteLocalizedType, value: RemoteValue | 
         }
       }
       return found;
-    case 'object':
+    case 'object': {
+      // Only the keys the type names as its languages: any other key of the group (`caption`, `alt`) is not a
+      // translation, however much it is spelled like a code.
+      const languages = new Set(type.languages.map((language) => language.id));
       for (const [key, inner] of Object.entries(remoteObject(value) ?? {})) {
-        if (isLanguageId(key)) {
+        if (languages.has(key)) {
           found.set(key, inner);
         }
       }
       return found;
+    }
     default: {
       const exhaustive: never = type.storage;
       return exhaustive;
@@ -170,7 +174,7 @@ export function withLocalizedValue(
     case 'array':
       return withArrayEntry(type.storage, remoteList(value) ?? [], change, newKey);
     case 'object':
-      return withObjectKey(type.storage, remoteObject(value) ?? {}, change);
+      return withObjectKey(type, type.storage, remoteObject(value) ?? {}, change);
     default: {
       const exhaustive: never = type.storage;
       return exhaustive;
@@ -202,13 +206,15 @@ function withArrayEntry(
 }
 
 function withObjectKey(
+  type: RemoteLocalizedType,
   storage: Extract<RemoteLocalizedType['storage'], { readonly shape: 'object' }>,
   object: RemoteRecord,
   change: { readonly language: string; readonly next: RemoteValue | undefined },
 ): RemoteValue | undefined {
   const rest = Object.fromEntries(Object.entries(object).filter(([key]) => key !== change.language));
   const written: RemoteRecord = change.next === undefined ? rest : { ...rest, [change.language]: change.next };
-  if (!Object.keys(written).some(isLanguageId)) {
+  const languages = new Set([...type.languages.map((language) => language.id), change.language]);
+  if (!Object.keys(written).some((key) => languages.has(key))) {
     return undefined;
   }
   // The stored `_type` stands; a named type that had none yet is given its name, as the Studio writes it.
@@ -276,31 +282,79 @@ export function looksLikeLanguage(name: string): boolean {
 }
 
 /**
- * The languages a group's keys name, when the group is a translated value and not a group of fields: every key is
- * one of the site's languages, or every key reads as a language code. One key alone is never enough (`id`, `no` and
- * `to` are words too), and neither is a key that is anything else.
+ * Two-letter codes that are words, units or parts far more often than languages when a site has not said which
+ * languages it is written in: `to` (Tongan), `as` (Assamese), `id` (Indonesian), `no` (Norwegian), `km` (Khmer),
+ * `mi` (Māori), `hr` (Croatian). A key spelled so is a language only where its field's own title names the language.
+ */
+const AMBIGUOUS_CODES: ReadonlySet<string> = new Set([
+  ...['am', 'an', 'as', 'be', 'he', 'hi', 'id', 'is', 'it', 'la', 'my', 'no', 'or', 'se', 'so', 'to'],
+  ...['ha', 'hr', 'kg', 'km', 'lb', 'mg', 'mi', 'ml', 'mn', 'ms', 'st'],
+]);
+
+/** One key of a group that may be a translated value: its name, and the title its schema gives it, if it gives one. */
+export interface LanguageKey {
+  readonly name: string;
+  readonly title: string | undefined;
+}
+
+/**
+ * The languages a group's keys name, when the group is a translated value and not a group of fields. One key
+ * alone is never a translation, and neither is a group with a key that is anything else.
  *
- * Keys that only read as language codes are believed for words alone (`holds: 'words'`: text, rich text, a group
- * of them): two-letter codes are units as often as languages (`km` and `mi`, `hr` and `mn`), and a distance or a
- * duration is numbers, never words. Keys the site itself lists as its languages need no such caution.
+ * A site that lists its languages is taken at its word: the group is a translation only when every key is one of
+ * them, whatever its values are, and no other key is ever guessed to be a language.
+ *
+ * A site that lists none is guessed at with care, since `{ to, as }` is a link and `{ km, mi }` a distance: every
+ * key must be a two-letter language the platform knows (with at most a script or a region), the values must be
+ * words (`holds: 'words'`: text, rich text, a group of them), and a key whose schema titles it must be titled as
+ * that language ("Deutsch", "German", "DE"). An untitled key that is also a common word or unit is not believed.
  */
 export function localizedObjectLanguages(
-  names: readonly string[],
+  keys: readonly LanguageKey[],
   configured: readonly RemoteLanguage[],
   holds: 'words' | 'other',
 ): readonly RemoteLanguage[] | undefined {
+  const names = keys.map((key) => key.name);
   if (names.length < 2 || new Set(names).size !== names.length) {
     return undefined;
   }
-  const known = new Map(configured.map((language) => [language.id, language]));
-  if (names.every((name) => known.has(name))) {
-    // The site's order, primary first, then nothing the group does not hold.
-    return [...configured.filter((language) => names.includes(language.id))];
+  if (configured.length > 0) {
+    const known = new Set(configured.map((language) => language.id));
+    // The site's order, primary first, and nothing the group does not hold.
+    return names.every((name) => known.has(name)) ? configured.filter((language) => names.includes(language.id)) : undefined;
   }
-  if (holds !== 'words' || !names.every(looksLikeLanguage)) {
+  if (holds !== 'words' || !keys.every(plausibleLanguage)) {
     return undefined;
   }
-  return names.map((id) => known.get(id) ?? { id, title: '' });
+  return names.map((id) => ({ id, title: '' }));
+}
+
+// Whether a key of a site that lists no languages is one: by its title where its schema gives one, else by its code.
+function plausibleLanguage(key: LanguageKey): boolean {
+  if (!looksLikeLanguage(key.name)) {
+    return false;
+  }
+  if (key.title === undefined || key.title.trim() === '') {
+    return !AMBIGUOUS_CODES.has(key.name);
+  }
+  return titleNamesLanguage(key.title, key.name);
+}
+
+// "Deutsch", "German", "DE", "Text (Deutsch)": the title is the code, or holds the language's name in English or in itself.
+function titleNamesLanguage(title: string, code: string): boolean {
+  const said = title.trim().toLowerCase();
+  const tag = code.replace(/_/g, '-');
+  if (said === code.toLowerCase() || said === tag.toLowerCase()) {
+    return true;
+  }
+  const primary = LANGUAGE_TAG.exec(code)?.[1] ?? code;
+  const names = [
+    languageNames('en', 'none')?.of(tag),
+    languageNames(tag, 'none')?.of(tag),
+    languageNames('en', 'none')?.of(primary),
+    languageNames(primary, 'none')?.of(primary),
+  ];
+  return names.some((name) => name !== undefined && name !== '' && said.includes(name.toLowerCase()));
 }
 
 /**

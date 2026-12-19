@@ -191,39 +191,128 @@ test('a list is taken for translations only when every item is an entry that nam
   assert.equal(localizedListStorage([{ _key: 'de', _type: 'block', children: [] }]), undefined, 'rich text is not translations');
 });
 
-test('a group is taken for translations only when its keys are nothing but languages, two or more', () => {
+test('a site that lists its languages: a group is a translation only when every key is one of them', () => {
   const ids = (names: readonly string[], configured = LANGUAGES, holds: 'words' | 'other' = 'words') =>
-    localizedObjectLanguages(names, configured, holds)?.map((language) => language.id);
+    localizedObjectLanguages(
+      names.map((name) => ({ name, title: undefined })),
+      configured,
+      holds,
+    )?.map((language) => language.id);
   assert.deepEqual(ids(['en', 'de']), ['de', 'en'], 'the site’s order, primary first');
-  assert.deepEqual(localizedObjectLanguages(['en', 'de'], LANGUAGES, 'words')?.[0], { id: 'de', title: 'Deutsch' });
-  assert.deepEqual(ids(['fr', 'it'], []), ['fr', 'it'], 'codes the platform knows, with no config');
-  assert.deepEqual(ids(['de', 'fr']), ['de', 'fr'], 'a language the config lacks still reads as one');
-  assert.deepEqual(ids(['de-CH', 'pt_BR'], []), ['de-CH', 'pt_BR']);
-  assert.deepEqual(
-    ids(
-      ['nb-NO', 'sr-Latn'],
-      [
-        { id: 'sr-Latn', title: 'Srpski' },
-        { id: 'nb-NO', title: 'Norsk' },
-      ],
-    ),
-    ['sr-Latn', 'nb-NO'],
-  );
-  assert.equal(ids(['km', 'mi'], [], 'other'), undefined, 'two-letter keys over numbers are units, not Khmer and Māori');
-  assert.equal(ids(['hr', 'mn'], LANGUAGES, 'other'), undefined);
-  assert.deepEqual(ids(['de', 'en'], LANGUAGES, 'other'), ['de', 'en'], 'keys the site lists as its languages are believed for any value');
+  assert.deepEqual(ids(['de', 'en'], LANGUAGES, 'other'), ['de', 'en'], 'its own languages are believed for any value');
+  const northern = [
+    { id: 'sr-Latn', title: 'Srpski' },
+    { id: 'nb-NO', title: 'Norsk' },
+    { id: 'no', title: 'Norsk' },
+    { id: 'it', title: 'Italiano' },
+  ];
+  assert.deepEqual(ids(['nb-NO', 'sr-Latn'], northern), ['sr-Latn', 'nb-NO']);
+  assert.deepEqual(ids(['it', 'no'], northern), ['no', 'it'], 'a code that is also a word is a language where the site says so');
+  assert.equal(ids(['de', 'fr']), undefined, 'a key the site does not list is never guessed to be a language');
+  assert.equal(ids(['to', 'as']), undefined, 'a link’s `to` and `as` are not Tongan and Assamese');
+  assert.equal(ids(['id', 'no']), undefined);
   assert.equal(ids(['de']), undefined, 'one key alone is never enough');
   assert.equal(ids(['de', 'en', 'label']), undefined, 'a key that is no language');
-  assert.equal(ids(['lat', 'lng'], []), undefined, 'three letters are field names');
-  assert.equal(ids(['min', 'max'], []), undefined);
-  assert.equal(ids(['xx', 'qq'], []), undefined, 'two letters that are no language');
   assert.equal(ids(['de', 'de']), undefined, 'a key twice');
   assert.equal(ids([]), undefined);
+});
+
+test('a site that lists no languages: only keys that can hardly be anything else are languages', () => {
+  const ids = (keys: readonly (string | readonly [string, string])[], holds: 'words' | 'other' = 'words') =>
+    localizedObjectLanguages(
+      keys.map((key) => (typeof key === 'string' ? { name: key, title: undefined } : { name: key[0], title: key[1] })),
+      [],
+      holds,
+    )?.map((language) => language.id);
+  assert.deepEqual(ids(['de', 'en']), ['de', 'en'], 'the group’s own order');
+  assert.deepEqual(ids(['fr', 'es', 'pt_BR', 'de-CH']), ['fr', 'es', 'pt_BR', 'de-CH']);
+  // Two-letter words and units, each a real language code.
+  for (const pair of [
+    ['to', 'as'],
+    ['id', 'no'],
+    ['is', 'or'],
+    ['my', 'in'],
+    ['it', 'so'],
+    ['be', 'he'],
+    ['am', 'km'],
+    ['mi', 'hr'],
+    ['st', 'en'],
+    ['de', 'it'],
+  ]) {
+    assert.equal(ids(pair), undefined, pair.join(', '));
+  }
+  assert.equal(ids(['km', 'mi'], 'other'), undefined);
+  assert.equal(ids(['de', 'en'], 'other'), undefined, 'numbers under guessed keys are not translations');
+  assert.equal(ids(['lat', 'lng']), undefined, 'three letters are field names');
+  assert.equal(ids(['min', 'max']), undefined);
+  assert.equal(ids(['xx', 'qq']), undefined, 'two letters that are no language');
+  // A schema's own titles settle it either way.
+  assert.deepEqual(
+    ids([
+      ['it', 'Italiano'],
+      ['no', 'Norsk'],
+    ]),
+    ['it', 'no'],
+    'titled as the languages they are',
+  );
+  assert.deepEqual(
+    ids([
+      ['de', 'German'],
+      ['en', 'EN'],
+      ['fr', 'Text (Français)'],
+    ]),
+    ['de', 'en', 'fr'],
+    'in English, as the code, or inside a longer title',
+  );
+  assert.equal(
+    ids([
+      ['de', 'Description'],
+      ['en', 'Entry'],
+    ]),
+    undefined,
+    'titles that name no language',
+  );
+  assert.equal(
+    ids([
+      ['to', 'Link target'],
+      ['as', 'Shown as'],
+    ]),
+    undefined,
+  );
+  assert.equal(
+    ids([
+      ['de', 'Deutsch'],
+      ['en', 'Notes'],
+    ]),
+    undefined,
+    'one title that names no language is enough to refuse',
+  );
   assert.equal(looksLikeLanguage('de'), true);
   assert.equal(looksLikeLanguage('zh-Hans'), true);
   assert.equal(looksLikeLanguage('DE'), false, 'a language code is written in lower case');
   assert.equal(looksLikeLanguage('title'), false);
   assert.equal(looksLikeLanguage('de-CH-1996'), false);
+});
+
+test('a group’s other keys are never read as languages, however they are spelled', () => {
+  const stored = { _type: 'figure', de: 'Hallo', en: 'Hello', alt: 'x', caption: 'y', fr: 'not listed' };
+  assert.deepEqual(
+    [...localizedValues(group(), stored)],
+    [
+      ['de', 'Hallo'],
+      ['en', 'Hello'],
+    ],
+  );
+  assert.deepEqual(
+    localizedLanguages(group(), stored).map((language) => language.id),
+    ['de', 'en'],
+  );
+  assert.deepEqual(
+    write(group(), stored, 'en', undefined),
+    { _type: 'figure', de: 'Hallo', alt: 'x', caption: 'y', fr: 'not listed' },
+    'and are written back untouched',
+  );
+  assert.equal(write(group(), { alt: 'x', de: 'Hallo' }, 'de', undefined), undefined, 'a group with no language left is emptied');
 });
 
 test('a language is named by the site, else by the platform in the language on screen, else by its code', () => {

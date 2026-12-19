@@ -65,6 +65,10 @@ export const suite = defineType({
     defineField({ name: "labelled", type: "object", fields: [{ name: "de", type: "string" }, { name: "en", type: "string" }, { name: "note", type: "string" }] }),
     defineField({ name: "distance", type: "object", fields: [{ name: "km", type: "number" }, { name: "mi", type: "number" }] }),
     defineField({ name: "price", type: "object", fields: [{ name: "de", type: "number" }, { name: "en", type: "number" }] }),
+    defineField({ name: "link", type: "object", fields: [{ name: "to", type: "string" }, { name: "as", type: "string" }] }),
+    defineField({ name: "other", type: "object", fields: [{ name: "fr", type: "string" }, { name: "es", type: "string" }] }),
+    defineField({ name: "titled", type: "object", fields: [{ name: "it", type: "string", title: "Italiano" }, { name: "no", type: "string", title: "Norsk" }] }),
+    defineField({ name: "mistitled", type: "object", fields: [{ name: "fr", type: "string", title: "From" }, { name: "es", type: "string", title: "Estimate" }] }),
     defineField({ name: "plain", type: "string" }),
   ],
   preview: { select: { title: "title.0.value", subtitle: "summary", media: "photos.0" } },
@@ -204,7 +208,8 @@ test('schema: a group of nothing but languages is a translated field; any other 
       'the site’s order, not the schema’s',
     );
     assert.deepEqual(types.named, { kind: 'localized', storage: { shape: 'object', typeName: 'localeString' }, languages: LANGUAGES, of: text });
-    for (const name of ['place', 'mixed', 'single', 'labelled', 'distance']) {
+    // With the site's languages known, no other key is ever guessed to be one.
+    for (const name of ['place', 'mixed', 'single', 'labelled', 'distance', 'link', 'other', 'titled', 'mistitled']) {
       assert.equal(types[name].kind, 'object', name);
     }
     assert.equal(types.price.kind, 'localized', 'keys the site lists as its languages are believed for numbers too');
@@ -220,6 +225,14 @@ test('schema: a group of nothing but languages is a translated field; any other 
     assert.equal(types.place.kind, 'object');
     assert.equal(types.price.kind, 'object', 'with no config, short keys over numbers are not taken for languages');
     assert.equal(types.distance.kind, 'object');
+    assert.equal(types.link.kind, 'object', '`to` and `as` are a link, not Tongan and Assamese');
+    assert.equal(types.other.kind, 'localized', 'codes that can hardly be anything else');
+    assert.equal(types.named.kind, 'localized', 'one key titled as its language, the other untitled and unmistakable');
+    assert.deepEqual(types.titled.languages, [
+      { id: 'it', title: '' },
+      { id: 'no', title: '' },
+    ]);
+    assert.equal(types.mistitled.kind, 'object', 'titles that name no language');
   });
 });
 
@@ -291,7 +304,12 @@ test('values alone: lists that are almost translations stay lists', () => {
 test('values alone: a group keyed by nothing but languages is a translated field; any other group is a group', () => {
   assert.deepEqual(inferType({ en: 'Hello', de: 'Hallo' }, LANGUAGES), { kind: 'localized', storage: { shape: 'object' }, languages: LANGUAGES, of: text });
   assert.deepEqual(inferType({ _type: 'localeString', de: 'Hallo', en: 'Hello' }, LANGUAGES).storage, { shape: 'object', typeName: 'localeString' });
-  assert.equal(inferType({ fr: 'Salut', it: 'Ciao' }).kind, 'localized', 'codes the platform knows, with no config');
+  assert.equal(inferType({ fr: 'Salut', es: 'Hola' }).kind, 'localized', 'codes that can hardly be anything else, with no config');
+  assert.equal(inferType({ fr: 'Salut', it: 'Ciao' }).kind, 'object', '`it` is a word too');
+  assert.equal(inferType({ to: '/a', as: 'button' }).kind, 'object', 'a link');
+  assert.equal(inferType({ _type: 'link', to: '/a', as: 'button' }).kind, 'object');
+  assert.equal(inferType({ id: 'x', no: 'y' }).kind, 'object');
+  assert.equal(inferType({ de: 'Hallo', fr: 'Salut' }, LANGUAGES).kind, 'object', 'a key the site does not list is not guessed');
   assert.equal(inferType({ de: 'Hallo' }, LANGUAGES).kind, 'object', 'one key alone');
   assert.equal(inferType({ de: 'Hallo', en: 12 }, LANGUAGES).kind, 'object', 'two kinds of value');
   assert.equal(inferType({ de: 'Hallo', en: 'Hello', note: 'x' }, LANGUAGES).kind, 'object', 'a key that is no language');

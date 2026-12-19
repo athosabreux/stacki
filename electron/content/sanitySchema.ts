@@ -563,7 +563,8 @@ function translatedGroup(own: string, context: Resolving): RemoteLocalizedType |
   if (first === undefined || type === undefined || members.some((member) => ownString(member, 'type') !== type)) {
     return undefined;
   }
-  const languages = localizedObjectLanguages(names, context.localization.languages, UNWORDED.includes(type) ? 'other' : 'words');
+  const keys = members.map((member, index) => ({ name: names[index] ?? '', title: ownString(member, 'title') }));
+  const languages = localizedObjectLanguages(keys, context.localization.languages, UNWORDED.includes(type) ? 'other' : 'words');
   if (languages === undefined) {
     return undefined;
   }
