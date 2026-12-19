@@ -192,9 +192,10 @@ test('a list is taken for translations only when every item is an entry that nam
 });
 
 test('a group is taken for translations only when its keys are nothing but languages, two or more', () => {
-  const ids = (names: readonly string[], configured = LANGUAGES) => localizedObjectLanguages(names, configured)?.map((language) => language.id);
+  const ids = (names: readonly string[], configured = LANGUAGES, holds: 'words' | 'other' = 'words') =>
+    localizedObjectLanguages(names, configured, holds)?.map((language) => language.id);
   assert.deepEqual(ids(['en', 'de']), ['de', 'en'], 'the site’s order, primary first');
-  assert.deepEqual(localizedObjectLanguages(['en', 'de'], LANGUAGES)?.[0], { id: 'de', title: 'Deutsch' });
+  assert.deepEqual(localizedObjectLanguages(['en', 'de'], LANGUAGES, 'words')?.[0], { id: 'de', title: 'Deutsch' });
   assert.deepEqual(ids(['fr', 'it'], []), ['fr', 'it'], 'codes the platform knows, with no config');
   assert.deepEqual(ids(['de', 'fr']), ['de', 'fr'], 'a language the config lacks still reads as one');
   assert.deepEqual(ids(['de-CH', 'pt_BR'], []), ['de-CH', 'pt_BR']);
@@ -208,6 +209,9 @@ test('a group is taken for translations only when its keys are nothing but langu
     ),
     ['sr-Latn', 'nb-NO'],
   );
+  assert.equal(ids(['km', 'mi'], [], 'other'), undefined, 'two-letter keys over numbers are units, not Khmer and Māori');
+  assert.equal(ids(['hr', 'mn'], LANGUAGES, 'other'), undefined);
+  assert.deepEqual(ids(['de', 'en'], LANGUAGES, 'other'), ['de', 'en'], 'keys the site lists as its languages are believed for any value');
   assert.equal(ids(['de']), undefined, 'one key alone is never enough');
   assert.equal(ids(['de', 'en', 'label']), undefined, 'a key that is no language');
   assert.equal(ids(['lat', 'lng'], []), undefined, 'three letters are field names');

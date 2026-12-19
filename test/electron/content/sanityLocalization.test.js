@@ -63,6 +63,8 @@ export const suite = defineType({
     defineField({ name: "mixed", type: "object", fields: [{ name: "de", type: "string" }, { name: "en", type: "number" }] }),
     defineField({ name: "single", type: "object", fields: [{ name: "de", type: "string" }] }),
     defineField({ name: "labelled", type: "object", fields: [{ name: "de", type: "string" }, { name: "en", type: "string" }, { name: "note", type: "string" }] }),
+    defineField({ name: "distance", type: "object", fields: [{ name: "km", type: "number" }, { name: "mi", type: "number" }] }),
+    defineField({ name: "price", type: "object", fields: [{ name: "de", type: "number" }, { name: "en", type: "number" }] }),
     defineField({ name: "plain", type: "string" }),
   ],
   preview: { select: { title: "title.0.value", subtitle: "summary", media: "photos.0" } },
@@ -202,9 +204,10 @@ test('schema: a group of nothing but languages is a translated field; any other 
       'the site’s order, not the schema’s',
     );
     assert.deepEqual(types.named, { kind: 'localized', storage: { shape: 'object', typeName: 'localeString' }, languages: LANGUAGES, of: text });
-    for (const name of ['place', 'mixed', 'single', 'labelled']) {
+    for (const name of ['place', 'mixed', 'single', 'labelled', 'distance']) {
       assert.equal(types[name].kind, 'object', name);
     }
+    assert.equal(types.price.kind, 'localized', 'keys the site lists as its languages are believed for numbers too');
   });
   // With no config, codes the platform knows are languages, in the schema's own order and with no names.
   withProject({ 'schemas/suite.ts': SCHEMA }, (root) => {
@@ -215,6 +218,8 @@ test('schema: a group of nothing but languages is a translated field; any other 
     ]);
     assert.deepEqual(types.title.languages, [], 'the plugin’s type is known by name; its languages come from the value');
     assert.equal(types.place.kind, 'object');
+    assert.equal(types.price.kind, 'object', 'with no config, short keys over numbers are not taken for languages');
+    assert.equal(types.distance.kind, 'object');
   });
 });
 
@@ -291,6 +296,9 @@ test('values alone: a group keyed by nothing but languages is a translated field
   assert.equal(inferType({ de: 'Hallo', en: 12 }, LANGUAGES).kind, 'object', 'two kinds of value');
   assert.equal(inferType({ de: 'Hallo', en: 'Hello', note: 'x' }, LANGUAGES).kind, 'object', 'a key that is no language');
   assert.equal(inferType({ lat: 1, lng: 2 }).kind, 'object');
+  assert.equal(inferType({ km: 12, mi: 7.5 }).kind, 'object', 'units, not Khmer and Māori');
+  assert.equal(inferType({ de: 12, en: 14 }, LANGUAGES).kind, 'localized', 'the site’s own languages are believed for numbers too');
+  assert.equal(inferType({ de: 'Kurz', en: 'A long text\nover two lines' }, LANGUAGES).kind, 'localized', 'a short line and a long text are both text');
   assert.equal(inferType({ _type: 'slug', current: 'a' }).kind, 'slug');
   assert.equal(inferType({ _type: 'reference', _ref: 'x' }).kind, 'reference');
   const nested = inferType({ items: [{ _key: 'i', _type: 'card', title: [entry('k', 'de', 'Karte')] }] }, LANGUAGES);

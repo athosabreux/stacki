@@ -89,7 +89,9 @@ string value“, kein rohes `language`-Feld, kein Hinzufügen/Entfernen von Zeil
    über das Schema des Projekts). Ein Objekt gilt als übersetzt, wenn **alle** Felder Sprachen sind, es mindestens
    zwei sind und alle denselben Typ haben. „Sprache“ heißt: steht in der Sprachliste der Website, oder ist ein
    zweibuchstabiger Code, den die Plattform kennt (optional mit Region/Schrift: `de-CH`, `pt_BR`). Dreibuchstabige
-   Codes zählen absichtlich nicht (`lat`, `lng`, `min`, `max`).
+   Codes zählen absichtlich nicht (`lat`, `lng`, `min`, `max`). Nur geratene Codes gelten außerdem nur für Text
+   (nicht für Zahlen/Schalter/Daten: `km`/`mi`, `hr`/`mn` sind Einheiten); Sprachen aus der Sprachliste der Website
+   gelten für jeden Typ.
 2. Aus dem Wert, wenn das Schema nichts sagt (`electron/content/sanityFields.ts`): jede Zeile ist ein
    `internationalizedArray…Value` mit Sprache; bzw. alle Schlüssel sind Sprachen mit gleichartigen Werten.
    Gemischte oder unvollständige Listen bleiben normale Listen.

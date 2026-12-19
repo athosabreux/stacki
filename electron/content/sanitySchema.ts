@@ -542,6 +542,10 @@ function translatedList(name: string, context: Resolving): RemoteLocalizedType |
   };
 }
 
+// Types that hold no words: short keys over them are units or parts (`km`/`mi`, `hr`/`mn`), not languages, unless
+// the site itself lists those keys as its languages (cmsLocalized.ts).
+const UNWORDED: readonly string[] = ['number', 'boolean', 'date', 'datetime', 'geopoint', 'reference', 'file'];
+
 // A group whose fields are nothing but languages, all of one type: one value a language, not a group of fields.
 function translatedGroup(own: string, context: Resolving): RemoteLocalizedType | undefined {
   const list = ownBracketed(own, 'fields', '[');
@@ -553,14 +557,14 @@ function translatedGroup(own: string, context: Resolving): RemoteLocalizedType |
   if (!names.every((name): name is string => name !== undefined)) {
     return undefined;
   }
-  const languages = localizedObjectLanguages(names, context.localization.languages);
   const first = members[0];
-  if (languages === undefined || first === undefined) {
+  const type = first === undefined ? undefined : ownString(first, 'type');
+  // Fields of different types are a group that happens to use short names, not one value in several languages.
+  if (first === undefined || type === undefined || members.some((member) => ownString(member, 'type') !== type)) {
     return undefined;
   }
-  const type = ownString(first, 'type');
-  // Fields of different types are a group that happens to use short names, not one value in several languages.
-  if (type === undefined || members.some((member) => ownString(member, 'type') !== type)) {
+  const languages = localizedObjectLanguages(names, context.localization.languages, UNWORDED.includes(type) ? 'other' : 'words');
+  if (languages === undefined) {
     return undefined;
   }
   const of = typeOf(first, context);

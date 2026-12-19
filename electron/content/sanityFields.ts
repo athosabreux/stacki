@@ -153,12 +153,15 @@ function translatedList(items: readonly RemoteValue[], reading: Reading): Remote
 // A group whose keys are nothing but languages, each holding the same kind of value.
 function translatedGroup(objects: readonly RemoteRecord[], typeName: string | undefined, reading: Reading): RemoteType | undefined {
   const names = [...new Set(objects.flatMap((object) => Object.keys(object).filter((key) => !key.startsWith('_'))))];
-  const languages = names.every(isLanguageId) ? localizedObjectLanguages(names, reading.languages) : undefined;
-  if (languages === undefined) {
+  const values = objects.flatMap((object) => names.flatMap((name) => (object[name] === undefined ? [] : [object[name]])));
+  const kinds = new Set(values.map(valueKind));
+  const [kind] = kinds;
+  if (kind === undefined || kinds.size !== 1 || !names.every(isLanguageId)) {
     return undefined;
   }
-  const values = objects.flatMap((object) => names.flatMap((name) => (object[name] === undefined ? [] : [object[name]])));
-  if (new Set(values.map(shapeKey)).size !== 1) {
+  // Numbers and switches under short keys are units or parts, not languages, unless the site lists the keys as its own.
+  const languages = localizedObjectLanguages(names, reading.languages, kind === 'number' || kind === 'boolean' ? 'other' : 'words');
+  if (languages === undefined) {
     return undefined;
   }
   const type: OpenTranslated = { kind: 'localized', storage: { shape: 'object', ...(typeName === undefined ? {} : { typeName }) }, languages, of: UNREAD };
@@ -265,6 +268,14 @@ function textKind(value: string): RemoteScalarKind {
     return 'email';
   }
   return value.includes('\n') || value.length > 120 ? 'text' : 'string';
+}
+
+// What kind of value a language holds, coarsely: a short line and a long text are both text.
+function valueKind(value: RemoteValue): string {
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return typeof value;
+  }
+  return shapeKey(value);
 }
 
 function typeOfItem(item: RemoteValue): string | undefined {

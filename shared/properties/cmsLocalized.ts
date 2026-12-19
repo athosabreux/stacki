@@ -279,8 +279,16 @@ export function looksLikeLanguage(name: string): boolean {
  * The languages a group's keys name, when the group is a translated value and not a group of fields: every key is
  * one of the site's languages, or every key reads as a language code. One key alone is never enough (`id`, `no` and
  * `to` are words too), and neither is a key that is anything else.
+ *
+ * Keys that only read as language codes are believed for words alone (`holds: 'words'`: text, rich text, a group
+ * of them): two-letter codes are units as often as languages (`km` and `mi`, `hr` and `mn`), and a distance or a
+ * duration is numbers, never words. Keys the site itself lists as its languages need no such caution.
  */
-export function localizedObjectLanguages(names: readonly string[], configured: readonly RemoteLanguage[]): readonly RemoteLanguage[] | undefined {
+export function localizedObjectLanguages(
+  names: readonly string[],
+  configured: readonly RemoteLanguage[],
+  holds: 'words' | 'other',
+): readonly RemoteLanguage[] | undefined {
   if (names.length < 2 || new Set(names).size !== names.length) {
     return undefined;
   }
@@ -289,7 +297,7 @@ export function localizedObjectLanguages(names: readonly string[], configured: r
     // The site's order, primary first, then nothing the group does not hold.
     return [...configured.filter((language) => names.includes(language.id))];
   }
-  if (!names.every(looksLikeLanguage)) {
+  if (holds !== 'words' || !names.every(looksLikeLanguage)) {
     return undefined;
   }
   return names.map((id) => known.get(id) ?? { id, title: '' });
