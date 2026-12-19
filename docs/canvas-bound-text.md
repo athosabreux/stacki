@@ -47,7 +47,7 @@ it was the case the first release never covered (`canvasTextBinding.ts` reads a 
 | A function from a package (`defineContent({…})`), a global (`make()`) | refused: call | refused: call, naming the function and line |
 | A method (`words.join(" ")`), a tagged template (`` html`…` ``), `await fetch(…)` | refused: call | refused: call, naming it and the line |
 | `parse(raw, options)` (a second argument may change the reading) | refused: call | refused: call |
-| `t("key")` where `t` reads `messages[key]` | refused: call | refused: computed, at the line of `messages[key]` |
+| `t("key")` where `t` reads `messages[key]` | refused: call | refused: computed, at the line of `messages[key]`; on a site in several languages it is a translation text (below) |
 | A function that joins its argument (`text + "!"`) | refused: call | refused: concatenation, in the function's file and line |
 | An argument that is a `let` | refused: call | refused: mutable |
 | A YAML block scalar (`|`, `>`) or a scalar folded over lines | — | refused: multiline |
@@ -80,6 +80,37 @@ the entry and refuses unless its field still holds the words the canvas traced; 
 the other way round, recorded as one history command. Studio follows and writes the page's own frontmatter data only (its server
 check, `printedLiterals`, lists each loop item's literal so a role with the text permission may write exactly what the canvas
 offers); it has no collection host.
+
+### Translation texts (fork)
+
+On a site built in several languages (astro.config `i18n`), a translation call is a text of the canvas in the language the
+canvas shows: `{t("nav.home")}`, a frontmatter const set to one (`const title = t("page.title")` printed as `{title}`), and
+a prop fed by one (`<Card heading={t("card.title")} />`). The words are written to that language's entry of the site's
+dictionary. Webflow Localization is the model: the primary language is the source; another language shows the primary's
+words until it has its own, typing there adds its entry, and the Settings panel's "Reset to inherited" removes it.
+
+| Dictionary | Read and written |
+|---|---|
+| Keyed by key: `{ "nav.home": { de: "Start", en: "Home" } }` | The language's string in the key's entry; a missing language is added after the entry's last one |
+| Keyed by language: `{ en: { "nav.home": "Home" }, de: { … } }` (each part written out, a const, or an import) | The key's string in the language's part; a missing key is added after the part's last one |
+| One file per language (`en.json`, `locales/de/common.json`, a path with a hole such as `import.meta.glob('./locales/*.json')`) | That language's file; JSON entries are added (nested groups too) and the file stays valid JSON; a YAML scalar is rewritten, never added |
+
+A call counts when it has exactly one string literal, its name is bound in the frontmatter to an import or to a call's
+result (`const t = useTranslations(lang)`), and the key is in a dictionary within three imports of that binding; the
+dictionary is recognised by the site's language codes alone. `.stacki/i18n.json` (`{ "functions": ["t"], "dictionary":
+"src/i18n/{locale}.json" }`) names either where that is not enough. The translation function is never run: the canvas's
+language decides which entry is read.
+
+The same two guards as any bound text hold, and a third: a file that changed since it was read is not written, the typed
+words replace only a literal's bytes, and an added or removed entry is written only when the result parses as cleanly as
+the file did (JSON must still be JSON). A language the editor cannot add an entry for (the dictionary has no part for it, a
+YAML file) is refused by name (`blocked.missing`). A dynamic key, an entry that is not one plain string, a spread that may
+supply the entry, and a call inside a loop stay code, as before.
+
+Where it lives: `src/editor/translationText.ts`, `translationSource.ts`, `translationSettings.ts` (pure),
+`src/app/model/canvasTranslationText.ts` (canvas targets and the write), `src/app/shell/translationFields.ts` and
+`src/features/props/TranslationField.tsx` (the Settings panel's field), `src/features/siteLocales/canvasLocales.ts` (the
+language shown). Tests: `test/renderer/editor/translationText.test.ts`, `test/renderer/app/canvasTranslationText.test.ts`.
 
 ### Writing a YAML scalar
 
