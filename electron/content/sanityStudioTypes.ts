@@ -198,6 +198,9 @@ export function withStudioNames(document: RemoteDocument, types: StudioTypes): R
       for (const field of type.fields) {
         queue.push(field.type);
       }
+    } else if (type.kind === 'localized') {
+      // What one language holds may be a named group too (a translated block), named like any other.
+      queue.push(type.of);
     }
   }
   const copy = (type: RemoteType): RemoteType => copies.get(type) ?? type;
@@ -206,6 +209,8 @@ export function withStudioNames(document: RemoteDocument, types: StudioTypes): R
       Object.assign(made, { of: type.of.map(copy) });
     } else if ((made.kind === 'object' || made.kind === 'image') && (type.kind === 'object' || type.kind === 'image')) {
       Object.assign(made, { fields: type.fields.map((field) => ({ ...field, type: copy(field.type) })) });
+    } else if (made.kind === 'localized' && type.kind === 'localized') {
+      Object.assign(made, { of: copy(type.of) });
     }
   }
   return { ...document, fields: document.fields.map((field) => ({ ...field, type: copy(field.type) })) };

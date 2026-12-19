@@ -73,6 +73,12 @@ test('a schema built in code gives each type its title and its icon', async (con
   assert.equal(row.fields[0].type.of[0].typeTitle, 'QUOTE');
   assert.equal(unknown.typeTitle, '');
   assert.equal(unknown.typeIcon, undefined);
+
+  // What one language of a translated field holds is named too.
+  const translated = { kind: 'localized', storage: { shape: 'array', languageIn: 'field' }, languages: [], of: inferType({ _type: 'blockHERO' }) };
+  const inner = parseRemoteType(withStudioNames({ fields: [{ name: 'intro', type: translated }] }, types).fields[0].type).of;
+  assert.equal(inner.typeTitle, 'HERO');
+  assert.equal(inner.typeIcon, types.get('blockHERO').icon);
   assert.equal(document.fields[0].type.of[0].typeTitle, '', 'the read it came from is left as it was');
 });
 
