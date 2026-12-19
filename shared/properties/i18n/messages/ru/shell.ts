@@ -90,6 +90,8 @@ export const messages = {
   'shell.dynamicPicker.noPathsTitle': 'У {pattern} нет путей для просмотра — getStaticPaths ничего не вернул.',
   'shell.dynamicPicker.search': 'Поиск записей…',
   'shell.dynamicPicker.title': 'Какая запись показана на холсте',
+  'shell.localeSwitcher.title': 'Язык, показанный на холсте',
+  'shell.localeSwitcher.primary': 'Основной',
   'shell.flush.conflictNamed': 'В {name} есть несохранённые правки, конфликтующие с изменением на диске. Сначала перезагрузите файл или проверьте его в коде.',
   'shell.flush.conflictPage': 'На этой странице есть несохранённые правки, конфликтующие с изменением на диске. Сначала перезагрузите её или проверьте в коде.',
   'shell.history.codeUpdateFailed': 'Не удалось обновить код: {message}',

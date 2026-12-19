@@ -86,6 +86,8 @@ export const messages = {
   'shell.dynamicPicker.noPathsTitle': '{pattern} nie ma ścieżek do podglądu — getStaticPaths nic nie zwróciło.',
   'shell.dynamicPicker.search': 'Szukaj wpisów…',
   'shell.dynamicPicker.title': 'Który wpis pokazuje canvas',
+  'shell.localeSwitcher.title': 'Język wyświetlany na płótnie',
+  'shell.localeSwitcher.primary': 'Główny',
   'shell.flush.conflictNamed': '{name} ma niezapisane edycje, które kolidują ze zmianą na dysku. Najpierw wczytaj go ponownie lub przejrzyj w kodzie.',
   'shell.flush.conflictPage': 'Ta strona ma niezapisane edycje, które kolidują ze zmianą na dysku. Najpierw wczytaj ją ponownie lub przejrzyj w kodzie.',
   'shell.history.codeUpdateFailed': 'Nie można zaktualizować kodu: {message}',

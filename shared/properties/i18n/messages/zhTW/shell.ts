@@ -76,6 +76,8 @@ export const messages = {
   'shell.dynamicPicker.noPathsTitle': '{pattern} 沒有可預覽的路徑，getStaticPaths 沒有傳回任何內容。',
   'shell.dynamicPicker.search': '搜尋項目…',
   'shell.dynamicPicker.title': '畫布目前顯示的項目',
+  'shell.localeSwitcher.title': '畫布顯示的語言',
+  'shell.localeSwitcher.primary': '主要',
   'shell.flush.conflictNamed': '{name} 有未儲存的編輯與磁碟上的變更衝突。請重新載入，或先在程式碼中檢查。',
   'shell.flush.conflictPage': '此頁面有未儲存的編輯與磁碟上的變更衝突。請重新載入，或先在程式碼中檢查。',
   'shell.history.codeUpdateFailed': '無法更新程式碼：{message}',

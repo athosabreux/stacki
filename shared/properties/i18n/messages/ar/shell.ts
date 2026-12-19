@@ -98,6 +98,8 @@ export const messages = {
   'shell.dynamicPicker.noPathsTitle': 'لا توجد مسارات لمعاينة {pattern} — لم تُعد getStaticPaths شيئًا.',
   'shell.dynamicPicker.search': 'البحث في الإدخالات…',
   'shell.dynamicPicker.title': 'الإدخال الذي تعرضه اللوحة',
+  'shell.localeSwitcher.title': 'اللغة التي تعرضها اللوحة',
+  'shell.localeSwitcher.primary': 'الأساسية',
   'shell.flush.conflictNamed': 'يحتوي {name} على تعديلات غير محفوظة تتعارض مع تغيير على القرص. أعد تحميله أو راجعه في الشيفرة أولًا.',
   'shell.flush.conflictPage': 'تحتوي هذه الصفحة على تعديلات غير محفوظة تتعارض مع تغيير على القرص. أعد تحميلها أو راجعها في الشيفرة أولًا.',
   'shell.history.codeUpdateFailed': 'تعذّر تحديث الشيفرة: {message}',

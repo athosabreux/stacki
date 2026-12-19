@@ -81,6 +81,8 @@ export const messages = {
   'shell.dynamicPicker.noPathsTitle': '{pattern} não tem caminhos para pré-visualizar — getStaticPaths não retornou nada.',
   'shell.dynamicPicker.search': 'Buscar entradas…',
   'shell.dynamicPicker.title': 'Qual entrada a tela está mostrando',
+  'shell.localeSwitcher.title': 'Qual idioma a tela mostra',
+  'shell.localeSwitcher.primary': 'Principal',
   'shell.flush.conflictNamed': '{name} tem edições não salvas que conflitam com uma mudança no disco. Recarregue ou revise no código primeiro.',
   'shell.flush.conflictPage': 'Esta página tem edições não salvas que conflitam com uma mudança no disco. Recarregue ou revise no código primeiro.',
   'shell.history.codeUpdateFailed': 'Não foi possível atualizar o código: {message}',

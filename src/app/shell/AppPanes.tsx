@@ -1230,7 +1230,7 @@ export { BusyOverlay } from './BusyOverlay';
 // the page the frame landed on, so the model and the visible document stay one page. A dynamic
 // page opens at the entry it landed on (canvasLandingFor); a route that is none of the site's
 // pages takes the canvas back to the page the editor has open.
-function followCanvasRoute(app: ShellView, route: string): void {
+export function followCanvasRoute(app: ShellView, route: string): void {
   const landing = canvasLandingFor(app.scan.pages, route);
   if (landing === undefined) {
     app.setRefreshKey((count) => count + 1);

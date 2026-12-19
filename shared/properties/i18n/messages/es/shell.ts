@@ -81,6 +81,8 @@ export const messages = {
   'shell.dynamicPicker.noPathsTitle': '{pattern} no tiene rutas para previsualizar: getStaticPaths no devolvió nada.',
   'shell.dynamicPicker.search': 'Buscar entradas…',
   'shell.dynamicPicker.title': 'Qué entrada muestra el lienzo',
+  'shell.localeSwitcher.title': 'Qué idioma muestra el lienzo',
+  'shell.localeSwitcher.primary': 'Principal',
   'shell.flush.conflictNamed': '{name} tiene ediciones sin guardar que entran en conflicto con un cambio en el disco. Recárgalo o revísalo antes en el código.',
   'shell.flush.conflictPage':
     'Esta página tiene ediciones sin guardar que entran en conflicto con un cambio en el disco. Recárgala o revísala antes en el código.',

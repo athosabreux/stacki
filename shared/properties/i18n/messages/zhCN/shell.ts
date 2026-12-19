@@ -76,6 +76,8 @@ export const messages = {
   'shell.dynamicPicker.noPathsTitle': '{pattern} 没有可预览的路径：getStaticPaths 未返回任何内容。',
   'shell.dynamicPicker.search': '搜索条目…',
   'shell.dynamicPicker.title': '画布当前显示的条目',
+  'shell.localeSwitcher.title': '画布显示的语言',
+  'shell.localeSwitcher.primary': '主要',
   'shell.flush.conflictNamed': '{name} 有未保存的编辑与磁盘上的更改冲突。请先重新加载，或在代码中检查。',
   'shell.flush.conflictPage': '此页面有未保存的编辑与磁盘上的更改冲突。请先重新加载，或在代码中检查。',
   'shell.history.codeUpdateFailed': '无法更新代码：{message}',

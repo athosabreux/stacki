@@ -53,6 +53,7 @@ import { UpdatePopupHost } from '../../features/update/UpdatePopup';
 import LeftRail from '../LeftRail';
 import PageSwitcher from '../../features/pages/PageSwitcher';
 import DynamicPicker from '../DynamicPicker';
+import { LocaleSwitcher } from '../../features/siteLocales/LocaleSwitcher';
 import { DesktopInsertSearch } from './DesktopInsertSearch';
 import AssetsPanel from '../../features/assets/AssetsPanel';
 import { AssetsCover, AssetsTab, useAssetsRail, useFillingPanel } from './DesktopAssets';
@@ -103,7 +104,7 @@ import { usePreviewSizing } from '../../features/preview/usePreviewSizing';
 import { useProjectBreakpoints } from '../../ipc/useProjectBreakpoints';
 import { prefetchLater, prefetchPanels, prefetchTimeline } from './panelPrefetch';
 import { useLiveInsertables } from './useLiveInsertables';
-import { CanvasPane, CanvasCovers, OldVersionCover, RightPanel, CodeWindowHost, ConflictNotice, BusyOverlay, pickPseudo } from './AppPanes';
+import { CanvasPane, CanvasCovers, OldVersionCover, RightPanel, CodeWindowHost, ConflictNotice, BusyOverlay, followCanvasRoute, pickPseudo } from './AppPanes';
 import { selectedPseudo } from '../model/selectionStructure';
 import { templateCodeOwnerOf } from '../../editor/templateCodeRow';
 import type { ShellView } from '../App';
@@ -519,6 +520,8 @@ export function UrlGroup({ app, trailing, beside }: { readonly app: ShellView; r
         <PageLoadLine />
       </div>
       {beside}
+      {/* Which language the canvas shows, on a site built in several (Webflow's locale switcher). */}
+      <LocaleSwitcher projectPath={app.project.path} liveUrl={liveUrl} onRoute={(route) => followCanvasRoute(app, route)} />
       {/* Which entry of a dynamic route the canvas is showing. The template
           is what gets edited either way — this only changes the data it's
           rendered against. */}

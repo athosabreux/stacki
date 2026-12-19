@@ -79,6 +79,8 @@ export const messages = {
   'shell.dynamicPicker.noPathsTitle': '{pattern}에는 미리 볼 경로가 없습니다. getStaticPaths가 아무것도 반환하지 않았습니다.',
   'shell.dynamicPicker.search': '항목 검색…',
   'shell.dynamicPicker.title': '캔버스에 표시 중인 항목',
+  'shell.localeSwitcher.title': '캔버스에 표시되는 언어',
+  'shell.localeSwitcher.primary': '기본',
   'shell.flush.conflictNamed': '{name}에 디스크의 변경 사항과 충돌하는 저장되지 않은 편집이 있습니다. 먼저 다시 불러오거나 코드에서 검토하세요.',
   'shell.flush.conflictPage': '이 페이지에 디스크의 변경 사항과 충돌하는 저장되지 않은 편집이 있습니다. 먼저 다시 불러오거나 코드에서 검토하세요.',
   'shell.history.codeUpdateFailed': '코드를 업데이트할 수 없습니다: {message}',

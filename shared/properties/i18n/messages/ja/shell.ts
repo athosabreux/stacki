@@ -82,6 +82,8 @@ export const messages = {
   'shell.dynamicPicker.noPathsTitle': '{pattern}にはプレビューできるパスがありません。getStaticPathsが何も返しませんでした。',
   'shell.dynamicPicker.search': 'エントリーを検索…',
   'shell.dynamicPicker.title': 'キャンバスに表示中のエントリー',
+  'shell.localeSwitcher.title': 'キャンバスに表示する言語',
+  'shell.localeSwitcher.primary': 'メイン',
   'shell.flush.conflictNamed': '{name}には、ディスク上の変更と競合する未保存の編集があります。先に再読み込みするか、コードで確認してください。',
   'shell.flush.conflictPage': 'このページには、ディスク上の変更と競合する未保存の編集があります。先に再読み込みするか、コードで確認してください。',
   'shell.history.codeUpdateFailed': 'コードを更新できませんでした：{message}',

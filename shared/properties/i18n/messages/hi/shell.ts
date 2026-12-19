@@ -81,6 +81,8 @@ export const messages = {
   'shell.dynamicPicker.noPathsTitle': '{pattern} के प्रीव्यू के लिए कोई पाथ नहीं है — getStaticPaths ने कुछ नहीं लौटाया।',
   'shell.dynamicPicker.search': 'प्रविष्टियाँ खोजें…',
   'shell.dynamicPicker.title': 'कैनवास कौन सी प्रविष्टि दिखा रहा है',
+  'shell.localeSwitcher.title': 'कैनवास कौन-सी भाषा दिखाता है',
+  'shell.localeSwitcher.primary': 'प्राथमिक',
   'shell.flush.conflictNamed': '{name} में बिना सहेजे संपादन हैं जो डिस्क पर हुए बदलाव से टकराते हैं। पहले उसे रीलोड करें या कोड में देखें।',
   'shell.flush.conflictPage': 'इस पेज में बिना सहेजे संपादन हैं जो डिस्क पर हुए बदलाव से टकराते हैं। पहले उसे रीलोड करें या कोड में देखें।',
   'shell.history.codeUpdateFailed': 'कोड अपडेट नहीं हो सका: {message}',

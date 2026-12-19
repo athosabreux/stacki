@@ -80,6 +80,8 @@ export const messages = {
   'shell.dynamicPicker.noPathsTitle': '{pattern} n’a aucun chemin à prévisualiser : getStaticPaths n’a rien renvoyé.',
   'shell.dynamicPicker.search': 'Rechercher des entrées…',
   'shell.dynamicPicker.title': 'Quelle entrée le canevas affiche',
+  'shell.localeSwitcher.title': 'La langue affichée sur le canevas',
+  'shell.localeSwitcher.primary': 'Principale',
   'shell.flush.conflictNamed':
     '{name} contient des modifications non enregistrées en conflit avec un changement sur le disque. Rechargez-le ou examinez-le d’abord dans le code.',
   'shell.flush.conflictPage':

@@ -81,6 +81,8 @@ export const messages = {
   'shell.dynamicPicker.noPathsTitle': '{pattern} heeft geen paden om te bekijken — getStaticPaths gaf niets terug.',
   'shell.dynamicPicker.search': 'Items zoeken…',
   'shell.dynamicPicker.title': 'Welk item het canvas toont',
+  'shell.localeSwitcher.title': 'Welke taal het canvas toont',
+  'shell.localeSwitcher.primary': 'Primair',
   'shell.flush.conflictNamed':
     '{name} heeft niet-opgeslagen bewerkingen die conflicteren met een wijziging op schijf. Laad het opnieuw of bekijk het eerst in code.',
   'shell.flush.conflictPage':

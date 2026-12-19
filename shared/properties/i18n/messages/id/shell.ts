@@ -80,6 +80,8 @@ export const messages = {
   'shell.dynamicPicker.noPathsTitle': '{pattern} tidak memiliki path untuk dipratinjau — getStaticPaths tidak mengembalikan apa pun.',
   'shell.dynamicPicker.search': 'Cari entri…',
   'shell.dynamicPicker.title': 'Entri yang ditampilkan kanvas',
+  'shell.localeSwitcher.title': 'Bahasa yang ditampilkan kanvas',
+  'shell.localeSwitcher.primary': 'Utama',
   'shell.flush.conflictNamed':
     '{name} memiliki suntingan yang belum disimpan dan bentrok dengan perubahan di disk. Muat ulang atau tinjau di kode terlebih dahulu.',
   'shell.flush.conflictPage':

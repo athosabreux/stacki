@@ -81,6 +81,8 @@ export const messages = {
   'shell.dynamicPicker.noPathsTitle': '{pattern} hat keine Pfade für die Vorschau – getStaticPaths hat nichts zurückgegeben.',
   'shell.dynamicPicker.search': 'Einträge suchen …',
   'shell.dynamicPicker.title': 'Welchen Eintrag die Arbeitsfläche zeigt',
+  'shell.localeSwitcher.title': 'Welche Sprache die Leinwand zeigt',
+  'shell.localeSwitcher.primary': 'Primärsprache',
   'shell.flush.conflictNamed':
     '{name} hat ungespeicherte Änderungen, die mit einer Änderung auf dem Datenträger in Konflikt stehen. Lade die Datei neu oder prüfe sie zuerst im Code.',
   'shell.flush.conflictPage':

@@ -76,6 +76,8 @@ export const messages = {
   'shell.dynamicPicker.noPathsTitle': 'ל־{pattern} אין נתיבים להצגה מקדימה: getStaticPaths לא החזיר דבר.',
   'shell.dynamicPicker.search': 'חיפוש רשומות…',
   'shell.dynamicPicker.title': 'איזו רשומה הקנבס מציג',
+  'shell.localeSwitcher.title': 'השפה שמוצגת בקנבס',
+  'shell.localeSwitcher.primary': 'ראשית',
   'shell.flush.conflictNamed': 'ב־{name} יש עריכות שלא נשמרו והן מתנגשות בשינוי בדיסק. יש לטעון אותו מחדש או לבדוק אותו בקוד קודם.',
   'shell.flush.conflictPage': 'בדף הזה יש עריכות שלא נשמרו והן מתנגשות בשינוי בדיסק. יש לטעון אותו מחדש או לבדוק אותו בקוד קודם.',
   'shell.history.codeUpdateFailed': 'לא ניתן לעדכן את הקוד: {message}',

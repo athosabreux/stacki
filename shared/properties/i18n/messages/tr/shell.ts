@@ -80,6 +80,8 @@ export const messages = {
   'shell.dynamicPicker.noPathsTitle': '{pattern} için önizlenecek yol yok: getStaticPaths hiçbir şey döndürmedi.',
   'shell.dynamicPicker.search': 'Girdilerde ara…',
   'shell.dynamicPicker.title': 'Tuvalin gösterdiği girdi',
+  'shell.localeSwitcher.title': 'Tuvalin gösterdiği dil',
+  'shell.localeSwitcher.primary': 'Birincil',
   'shell.flush.conflictNamed':
     '{name} dosyasında, diskteki bir değişiklikle çakışan kaydedilmemiş düzenlemeler var. Önce yeniden yükleyin veya kodda inceleyin.',
   'shell.flush.conflictPage': 'Bu sayfada, diskteki bir değişiklikle çakışan kaydedilmemiş düzenlemeler var. Önce yeniden yükleyin veya kodda inceleyin.',

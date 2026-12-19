@@ -82,6 +82,8 @@ export const messages = {
   'shell.dynamicPicker.noPathsTitle': '{pattern} non ha percorsi da mostrare in anteprima: getStaticPaths non ha restituito nulla.',
   'shell.dynamicPicker.search': 'Cerca voci…',
   'shell.dynamicPicker.title': 'Quale voce sta mostrando il canvas',
+  'shell.localeSwitcher.title': 'La lingua mostrata nel canvas',
+  'shell.localeSwitcher.primary': 'Principale',
   'shell.flush.conflictNamed': '{name} ha modifiche non salvate in conflitto con una modifica su disco. Ricaricalo o controllalo prima nel codice.',
   'shell.flush.conflictPage': 'Questa pagina ha modifiche non salvate in conflitto con una modifica su disco. Ricaricala o controllala prima nel codice.',
   'shell.history.codeUpdateFailed': 'Impossibile aggiornare il codice: {message}',

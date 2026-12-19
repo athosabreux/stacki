@@ -81,6 +81,8 @@ export const messages = {
   'shell.dynamicPicker.noPathsTitle': '{pattern} has no paths to preview — getStaticPaths returned nothing.',
   'shell.dynamicPicker.search': 'Search entries…',
   'shell.dynamicPicker.title': 'Which entry the canvas is showing',
+  'shell.localeSwitcher.title': 'Which language the canvas shows',
+  'shell.localeSwitcher.primary': 'Primary',
   'shell.flush.conflictNamed': '{name} has unsaved edits that conflict with a change on disk. Reload it or review it in code first.',
   'shell.flush.conflictPage': 'This page has unsaved edits that conflict with a change on disk. Reload it or review it in code first.',
   'shell.history.codeUpdateFailed': 'Couldn’t update code: {message}',
