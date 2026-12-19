@@ -217,14 +217,28 @@ export async function sanityWriteDraft(target: SanityDataset, write: RemoteWrite
   await sanityRequest(target, `actions/${target.dataset}`, { actions: [action] });
 }
 
+/**
+ * The types a reference may point at, with the site's languages (the primary one first) where a translated
+ * title is to read in one. The types alone ask for titles as they are stored.
+ */
+export interface SanityReferenceAsk {
+  readonly types: readonly string[];
+  readonly languages: readonly string[];
+}
+
+// `Array.isArray` does not narrow a readonly array out of a union; this does.
+function isReferenceAsk(asked: readonly string[] | SanityReferenceAsk): asked is SanityReferenceAsk {
+  return !Array.isArray(asked);
+}
+
 /** Published documents of these types, to pick one for a reference. */
 export async function sanityReferenceOptions(
   target: SanityDataset,
-  types: readonly string[],
-  languages: readonly string[] = [],
+  asked: readonly string[] | SanityReferenceAsk,
   mediaOf: (type: string) => string | undefined = () => undefined,
   titleOf: (type: string) => string | undefined = () => undefined,
 ): Promise<RemoteReferenceOption[]> {
+  const { types, languages } = isReferenceAsk(asked) ? asked : { types: asked, languages: [] };
   if (types.length === 0) {
     return [];
   }

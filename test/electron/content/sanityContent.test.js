@@ -189,7 +189,7 @@ test('reference options are published documents of the named types, by title, wi
     };
   });
   try {
-    const options = await sanityReferenceOptions(TARGET, ['campus'], [], (type) => (type === 'campus' ? 'image' : undefined));
+    const options = await sanityReferenceOptions(TARGET, ['campus'], (type) => (type === 'campus' ? 'image' : undefined));
     assert.deepEqual(
       options.map((option) => [option.title, option.imageURL]),
       [
@@ -200,8 +200,15 @@ test('reference options are published documents of the named types, by title, wi
     );
     await sanityReferenceOptions(TARGET, ['campus']);
     assert.equal(sanity.calls[1].body.query.includes('"media"'), false, 'a type with no picture asks for none');
+    assert.equal(sanity.calls[1].body.query.includes('language == "de"'), false, 'asked by types alone, no language is read');
+    await sanityReferenceOptions(TARGET, { types: ['campus'], languages: ['de'] });
+    assert.ok(
+      sanity.calls[2].body.query.includes('title[defined(value) && (language == "de" || _key == "de")][0].value'),
+      'a translated title reads in the primary language',
+    );
     assert.deepEqual(await sanityReferenceOptions(TARGET, []), [], 'no types, no request');
-    assert.equal(sanity.calls.length, 2);
+    assert.deepEqual(await sanityReferenceOptions(TARGET, { types: [], languages: ['de'] }), [], 'nor with languages');
+    assert.equal(sanity.calls.length, 3);
   } finally {
     sanity.restore();
   }

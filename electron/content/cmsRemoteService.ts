@@ -126,8 +126,7 @@ export function cmsRemoteService(root: string, target: SanityDataset): CmsRemote
       const named = sanityNamedTypes(root);
       return sanityReferenceOptions(
         target,
-        types,
-        languageIds(types),
+        { types, languages: languageIds(types) },
         (type) => sanityDocumentSchema(named, type)?.preview?.media,
         (type) => sanityDocumentSchema(named, type)?.preview?.title,
       );
