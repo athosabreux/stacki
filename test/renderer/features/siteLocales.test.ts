@@ -1,11 +1,14 @@
 // Goal: the title bar's language switcher (Webflow's locale switcher) knows the site's languages from its astro.config
 // `i18n` block, tells which language a route is written in, and finds the same page in another language — the
 // default language at the root unless `prefixDefaultLocale` is set, `{ path, codes }` languages by their folder.
+// A site's `base`, its `trailingSlash`, a default language written by its path and a code with an underscore are
+// held too: each was a case the first version got wrong.
 // Method: bundle the pure module through the renderer's bundler and call it with Config option views shaped as the
 // Config screen reads them, valid and invalid.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import type * as CanvasLocalesModule from '../../../src/features/siteLocales/canvasLocales.ts';
 import type * as SiteLocalesModule from '../../../src/features/siteLocales/siteLocales.ts';
 import type { OptionView } from '../../../shared/properties/configOptions/configOptionsContract.ts';
 import type { ConfigLiteral } from '../../../shared/properties/configOptions/optionTypes.ts';
@@ -19,7 +22,7 @@ const isModule = (value: unknown): value is typeof SiteLocalesModule =>
 assert.ok(isLoader(loadRenderer), 'the renderer loader is a function');
 const loaded = loadRenderer('src/features/siteLocales/siteLocales.ts');
 assert.ok(isModule(loaded), 'the module exports what this test calls');
-const { siteLocalesOf, localeOfRoute, routeInLocale } = loaded;
+const { siteLocalesOf, localeOfRoute, routeInLocale, siteRouteOf, addressInLocale, localeName } = loaded;
 
 const set = (id: string, value: ConfigLiteral): OptionView => ({ id, state: 'value', value, code: JSON.stringify(value) });
 
@@ -40,6 +43,8 @@ test('a site in several languages is read in the order its config lists them', (
     ],
     defaultCode: 'de',
     prefixDefault: false,
+    base: '',
+    trailingSlash: 'ignore',
   });
 });
 
@@ -88,4 +93,97 @@ test('with prefixDefaultLocale the default language has its folder too', () => {
     { id: 'i18n.routing', state: 'code', code: '{ prefixDefaultLocale: true, redirectToDefaultLocale: false }' },
   ]);
   assert.equal(byCode.prefixDefault, true);
+});
+
+test('a default language written as the path of a { path, codes } language is found, and named by its code', () => {
+  const byPath = site([set('i18n.locales', [{ path: 'deutsch', codes: ['de', 'de-CH'] }, 'en']), set('i18n.defaultLocale', 'deutsch')]);
+  assert.equal(byPath.defaultCode, 'de');
+  assert.equal(localeOfRoute('/about', byPath).code, 'de');
+  assert.equal(routeInLocale('/en/about', byPath, { code: 'de', folder: 'deutsch' }), '/about');
+  // A code is taken too, since that is what a person reading the config would write.
+  const byCode = site([set('i18n.locales', [{ path: 'deutsch', codes: ['de'] }, 'en']), set('i18n.defaultLocale', 'de')]);
+  assert.equal(byCode.defaultCode, 'de');
+  assert.equal(siteLocalesOf([set('i18n.locales', [{ path: 'deutsch', codes: ['de'] }, 'en']), set('i18n.defaultLocale', 'german')]), undefined);
+});
+
+test('the site’s base is left out before the language folder is read and put back after it is swapped', () => {
+  const based = site([set('i18n.locales', ['de', 'en']), set('i18n.defaultLocale', 'de'), set('base', '/docs/')]);
+  assert.equal(based.base, '/docs');
+  assert.equal(siteRouteOf('/docs/en/about', based), '/en/about');
+  assert.equal(siteRouteOf('/docs', based), '/');
+  assert.equal(siteRouteOf('/docs/', based), '/');
+  assert.equal(siteRouteOf('/documents/en', based), '/documents/en', 'only whole segments are the base');
+  assert.equal(localeOfRoute(siteRouteOf('/docs/en/about', based), based).code, 'en');
+  assert.equal(addressInLocale('/docs/about', based, { code: 'en', folder: 'en' }), '/docs/en/about');
+  assert.equal(addressInLocale('/docs/en/about', based, { code: 'de', folder: 'de' }), '/docs/about');
+  assert.equal(addressInLocale('/docs/en', based, { code: 'de', folder: 'de' }), '/docs/');
+  assert.equal(addressInLocale('/en/about', based, { code: 'de', folder: 'de' }), '/about', 'an address without the base gains none');
+  for (const written of ['docs', '/docs', 'docs/']) {
+    assert.equal(site([set('i18n.locales', ['de', 'en']), set('i18n.defaultLocale', 'de'), set('base', written)]).base, '/docs', written);
+  }
+  assert.equal(site([set('i18n.locales', ['de', 'en']), set('i18n.defaultLocale', 'de'), set('base', '/')]).base, '');
+  assert.equal(addressInLocale('/about', plain, { code: 'en', folder: 'en' }), '/en/about');
+});
+
+test('trailingSlash decides how an address ends, and a language’s root follows it', () => {
+  const sited = (choice: string) => site([set('i18n.locales', ['de', 'en']), set('i18n.defaultLocale', 'de'), set('trailingSlash', choice)]);
+  const en = { code: 'en', folder: 'en' };
+  const de = { code: 'de', folder: 'de' };
+  assert.equal(routeInLocale('/', sited('always'), en), '/en/');
+  assert.equal(routeInLocale('/about', sited('always'), en), '/en/about/');
+  assert.equal(routeInLocale('/en/about/', sited('never'), de), '/about');
+  assert.equal(routeInLocale('/', sited('never'), en), '/en');
+  assert.equal(routeInLocale('/en/', sited('always'), de), '/');
+  assert.equal(routeInLocale('/about/', sited('ignore'), en), '/en/about/');
+  assert.equal(routeInLocale('/about', sited('ignore'), en), '/en/about');
+  assert.equal(sited('sometimes').trailingSlash, 'ignore', 'a value Astro does not know is its default');
+  const based = site([set('i18n.locales', ['de', 'en']), set('i18n.defaultLocale', 'de'), set('base', '/docs'), set('trailingSlash', 'never')]);
+  assert.equal(addressInLocale('/docs/en', based, de), '/docs');
+});
+
+test('a language is named in its own words whatever its code looks like, and nothing throws', () => {
+  assert.equal(localeName('de'), 'Deutsch');
+  assert.equal(localeName('en'), 'English');
+  assert.equal(localeName('pt_BR'), localeName('pt-BR'));
+  assert.notEqual(localeName('pt_BR'), 'pt_BR', 'an underscore is read as the tag it means');
+  for (const code of ['', 'x', 'not a code', '123', 'zz_ZZ_zz_zz', '-']) {
+    assert.doesNotThrow(() => localeName(code), code);
+    assert.equal(typeof localeName(code), 'string');
+  }
+  const underscored = site([set('i18n.locales', ['en', 'pt_BR']), set('i18n.defaultLocale', 'en')]);
+  assert.equal(localeOfRoute('/pt_BR/sobre', underscored).code, 'pt_BR');
+});
+
+const isStore = (value: unknown): value is typeof CanvasLocalesModule =>
+  isRecord(value) && typeof value['setCanvasSite'] === 'function' && typeof value['setCanvasAddress'] === 'function';
+const store: unknown = isLoader(loadRenderer) ? loadRenderer('src/features/siteLocales/canvasLocales.ts') : undefined;
+
+test('the store says the canvas’s language from the site and the address alone, with no switcher on screen', () => {
+  assert.ok(isStore(store), 'the store module exports what this test calls');
+  const { setCanvasSite, setCanvasAddress, canvasLocales, canvasSite } = store;
+  const heard: (string | undefined)[] = [];
+  const stop = canvasLocales.subscribe(() => heard.push(canvasLocales.get()?.current));
+  assert.equal(canvasLocales.get(), undefined, 'nothing is known before a project says its languages');
+  setCanvasAddress('/docs/en/about');
+  assert.equal(canvasLocales.get(), undefined, 'an address alone names no language');
+  setCanvasSite(site([set('i18n.locales', ['de', { path: 'english', codes: ['en'] }]), set('i18n.defaultLocale', 'de'), set('base', '/docs')]));
+  assert.equal(canvasLocales.get()?.current, 'de', '/docs/en is no language folder of this site');
+  setCanvasAddress('/docs/english/about');
+  assert.deepEqual(canvasLocales.get(), {
+    all: [
+      { code: 'de', names: ['de'] },
+      { code: 'en', names: ['en', 'english'] },
+    ],
+    primary: 'de',
+    current: 'en',
+  });
+  assert.equal(canvasSite.get()?.route, '/english/about', 'the route is the site’s own, without its base');
+  // Another page of the same language tells no one; another language does.
+  setCanvasAddress('/docs/english/contact');
+  setCanvasAddress('/docs/kontakt');
+  assert.deepEqual(heard, ['de', 'en', 'de']);
+  setCanvasSite(undefined);
+  assert.equal(canvasLocales.get(), undefined, 'a site in one language has no language to edit text for');
+  setCanvasAddress(undefined);
+  stop();
 });

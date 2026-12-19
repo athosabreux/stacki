@@ -19,7 +19,14 @@ export interface SiteLocales {
   readonly locales: readonly SiteLocale[];
   readonly defaultCode: string;
   readonly prefixDefault: boolean;
+  /** The site's `base` as a path prefix without a trailing slash (`/docs`), or `''` for a site at the root. */
+  readonly base: string;
+  /** Astro's `trailingSlash`: whether an address ends in a slash. `ignore` keeps what the address it came from did. */
+  readonly trailingSlash: TrailingSlash;
 }
+
+export const TRAILING_SLASHES = ['always', 'never', 'ignore'] as const;
+export type TrailingSlash = (typeof TRAILING_SLASHES)[number];
 
 const SEGMENT = /^[\w-]+$/;
 
@@ -30,13 +37,49 @@ export function siteLocalesOf(options: readonly OptionView[]): SiteLocales | und
     return view?.state === 'value' ? view.value : undefined;
   };
   const locales = localesOf(value('i18n.locales'));
-  const defaultCode = value('i18n.defaultLocale');
+  const written = value('i18n.defaultLocale');
+  // Astro matches `defaultLocale` against a language's path where it is written as `{ path, codes }`; a code is taken too.
+  const primary =
+    typeof written === 'string' ? (locales.find((locale) => locale.folder === written) ?? locales.find((locale) => locale.code === written)) : undefined;
   if (locales.length < 2) {
     return undefined;
-  } else if (typeof defaultCode === 'string' && locales.some((locale) => locale.code === defaultCode)) {
-    return { locales, defaultCode, prefixDefault: prefixesDefault(options) };
+  } else if (primary !== undefined) {
+    return {
+      locales,
+      defaultCode: primary.code,
+      prefixDefault: prefixesDefault(options),
+      base: baseOf(value('base')),
+      trailingSlash: trailingSlashOf(value('trailingSlash')),
+    };
   } else {
     return undefined;
+  }
+}
+
+/** A canvas address's path without the site's `base`: the route the site's own pages are written as. */
+export function siteRouteOf(pathname: string, site: Pick<SiteLocales, 'base'>): string {
+  if (site.base === '') {
+    return pathname;
+  } else if (pathname === site.base) {
+    return '/';
+  } else if (pathname.startsWith(`${site.base}/`)) {
+    return pathname.slice(site.base.length);
+  } else {
+    return pathname;
+  }
+}
+
+/** The same page's address in another language, for an address that may carry the site's `base`: the base is kept as it was. */
+export function addressInLocale(pathname: string, site: SiteLocales, target: SiteLocale): string {
+  const route = siteRouteOf(pathname, site);
+  const swapped = routeInLocale(route, site, target);
+  const based = route !== pathname || pathname === site.base;
+  if (!based) {
+    return swapped;
+  } else if (swapped === '/') {
+    return site.trailingSlash === 'never' ? site.base : `${site.base}/`;
+  } else {
+    return `${site.base}${swapped}`;
   }
 }
 
@@ -61,8 +104,13 @@ export function routeInLocale(route: string, site: SiteLocales, target: SiteLoca
   const isDefault = target.code === site.defaultCode;
   const folder = isDefault && !site.prefixDefault ? [] : [target.folder];
   const joined = [...folder, ...rest].join('/');
-  const trailing = route.length > 1 && route.endsWith('/') && joined !== '' ? '/' : '';
-  return `/${joined}${trailing}`;
+  if (joined === '') {
+    return '/';
+  }
+  // A page that had no folder to show its slash by (`/`, the default language's root) takes it where the site always writes one.
+  const kept = route.length > 1 && route.endsWith('/');
+  const slashed = site.trailingSlash === 'always' ? true : site.trailingSlash === 'never' ? false : kept;
+  return `/${joined}${slashed ? '/' : ''}`;
 }
 
 type ConfigRecord = { readonly [key: string]: ConfigLiteral };
@@ -127,17 +175,34 @@ function prefixesDefault(options: readonly OptionView[]): boolean {
   }
 }
 
+// `base: '/docs/'` and `base: 'docs'` both mean the prefix `/docs`; a base of `/` is none.
+function baseOf(value: ConfigLiteral | undefined): string {
+  if (typeof value !== 'string') {
+    return '';
+  }
+  const segments = value.split('/').filter((segment) => segment !== '');
+  return segments.length === 0 ? '' : `/${segments.join('/')}`;
+}
+
+function trailingSlashOf(value: ConfigLiteral | undefined): TrailingSlash {
+  return TRAILING_SLASHES.find((choice) => choice === value) ?? 'ignore';
+}
+
 function firstSegment(route: string): string {
   return route.split('/').find((segment) => segment !== '') ?? '';
 }
 
-/** The language's own name ("Deutsch", "English"), as Webflow lists them; its code where the platform knows no name. */
+/**
+ * The language's own name ("Deutsch", "English"), as Webflow lists them; its code where the platform knows no name.
+ * A code written with an underscore (`pt_BR`) is read as the tag it means (`pt-BR`), and a code that is no language tag
+ * at all is shown as it is written: nothing here throws for what a config holds.
+ */
 export function localeName(code: string): string {
-  let name: string = code;
+  const tag = code.replaceAll('_', '-');
   try {
-    name = new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? code;
+    const name = new Intl.DisplayNames([tag], { type: 'language' }).of(tag) ?? code;
+    return name.charAt(0).toLocaleUpperCase(tag) + name.slice(1);
   } catch {
-    name = code;
+    return code;
   }
-  return name.charAt(0).toLocaleUpperCase(code) + name.slice(1);
 }

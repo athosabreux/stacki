@@ -80,6 +80,7 @@ export const messages = {
   'shell.localeSwitcher.primary': '主要',
   'shell.localeSwitcher.current': '目前語言：{name}',
   'shell.localeSwitcher.manage': '管理所有語言',
+  'shell.localeSwitcher.noPage': '此頁面在 {route} 沒有{language}版本。',
   'shell.localeSwitcher.search': '搜尋語言',
   'shell.flush.conflictNamed': '{name} 有未儲存的編輯與磁碟上的變更衝突。請重新載入，或先在程式碼中檢查。',
   'shell.flush.conflictPage': '此頁面有未儲存的編輯與磁碟上的變更衝突。請重新載入，或先在程式碼中檢查。',

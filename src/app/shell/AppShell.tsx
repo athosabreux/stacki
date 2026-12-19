@@ -54,6 +54,9 @@ import LeftRail from '../LeftRail';
 import PageSwitcher from '../../features/pages/PageSwitcher';
 import DynamicPicker from '../DynamicPicker';
 import { LocaleSwitcher } from '../../features/siteLocales/LocaleSwitcher';
+import { useCanvasLocalesSource } from '../../features/siteLocales/canvasLocales';
+import { localeName } from '../../features/siteLocales/siteLocales';
+import { canvasLandingFor } from '../model/previewPage';
 import { DesktopInsertSearch } from './DesktopInsertSearch';
 import AssetsPanel from '../../features/assets/AssetsPanel';
 import { AssetsCover, AssetsTab, useAssetsRail, useFillingPanel } from './DesktopAssets';
@@ -137,6 +140,8 @@ export function AppShell({ app }: { readonly app: ShellView }) {
   // The style selectors check reads every project file and installed package;
   // done once in the background, opening its panel shows a finished report.
   useEffect(() => prewarmSelectorReport(projectPath), [projectPath]);
+  // The site's languages and the one the canvas shows, for the switcher and for text edited per language.
+  useCanvasLocalesSource(projectPath, app.liveUrl);
   // The style panel's font picker lists astro.config's fonts and offers "Add a font" (src/lib/siteFonts.ts).
   const { setLeftTab } = app;
   useEffect(() => {
@@ -522,9 +527,14 @@ export function UrlGroup({ app, trailing, beside }: { readonly app: ShellView; r
       {beside}
       {/* Which language the canvas shows, on a site built in several (Webflow's locale switcher). */}
       <LocaleSwitcher
-        projectPath={app.project.path}
-        liveUrl={liveUrl}
-        onRoute={(route) => followCanvasRoute(app, route)}
+        onRoute={(route, target) => {
+          // A language the page is not built in has no address to open: the canvas stays where it is and says so.
+          if (canvasLandingFor(app.scan.pages, route) === undefined) {
+            app.showToast(translate('shell.localeSwitcher.noPage', { language: localeName(target.code), route }), 'info');
+          } else {
+            followCanvasRoute(app, route);
+          }
+        }}
         onManage={() => {
           requestSettingsSection('config');
           app.setLeftTab('projectSettings');

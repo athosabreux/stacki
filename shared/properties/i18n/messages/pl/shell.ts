@@ -90,6 +90,7 @@ export const messages = {
   'shell.localeSwitcher.primary': 'Główny',
   'shell.localeSwitcher.current': 'Bieżący język: {name}',
   'shell.localeSwitcher.manage': 'Zarządzaj wszystkimi językami',
+  'shell.localeSwitcher.noPage': 'Ta strona nie ma wersji w języku {language} pod adresem {route}.',
   'shell.localeSwitcher.search': 'Szukaj języków',
   'shell.flush.conflictNamed': '{name} ma niezapisane edycje, które kolidują ze zmianą na dysku. Najpierw wczytaj go ponownie lub przejrzyj w kodzie.',
   'shell.flush.conflictPage': 'Ta strona ma niezapisane edycje, które kolidują ze zmianą na dysku. Najpierw wczytaj ją ponownie lub przejrzyj w kodzie.',

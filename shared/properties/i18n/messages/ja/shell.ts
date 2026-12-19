@@ -86,6 +86,7 @@ export const messages = {
   'shell.localeSwitcher.primary': 'メイン',
   'shell.localeSwitcher.current': '現在の言語: {name}',
   'shell.localeSwitcher.manage': 'すべての言語を管理',
+  'shell.localeSwitcher.noPage': 'このページには {route} に {language} 版がありません。',
   'shell.localeSwitcher.search': '言語を検索',
   'shell.flush.conflictNamed': '{name}には、ディスク上の変更と競合する未保存の編集があります。先に再読み込みするか、コードで確認してください。',
   'shell.flush.conflictPage': 'このページには、ディスク上の変更と競合する未保存の編集があります。先に再読み込みするか、コードで確認してください。',

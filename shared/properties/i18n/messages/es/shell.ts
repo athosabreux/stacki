@@ -85,6 +85,7 @@ export const messages = {
   'shell.localeSwitcher.primary': 'Principal',
   'shell.localeSwitcher.current': 'Idioma actual: {name}',
   'shell.localeSwitcher.manage': 'Gestionar todos los idiomas',
+  'shell.localeSwitcher.noPage': 'Esta página no tiene versión en {language} en {route}.',
   'shell.localeSwitcher.search': 'Buscar idiomas',
   'shell.flush.conflictNamed': '{name} tiene ediciones sin guardar que entran en conflicto con un cambio en el disco. Recárgalo o revísalo antes en el código.',
   'shell.flush.conflictPage':

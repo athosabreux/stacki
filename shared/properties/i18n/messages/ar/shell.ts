@@ -102,6 +102,7 @@ export const messages = {
   'shell.localeSwitcher.primary': 'الأساسية',
   'shell.localeSwitcher.current': 'اللغة الحالية: {name}',
   'shell.localeSwitcher.manage': 'إدارة كل اللغات',
+  'shell.localeSwitcher.noPage': 'لا توجد نسخة بلغة {language} من هذه الصفحة على {route}.',
   'shell.localeSwitcher.search': 'ابحث في اللغات',
   'shell.flush.conflictNamed': 'يحتوي {name} على تعديلات غير محفوظة تتعارض مع تغيير على القرص. أعد تحميله أو راجعه في الشيفرة أولًا.',
   'shell.flush.conflictPage': 'تحتوي هذه الصفحة على تعديلات غير محفوظة تتعارض مع تغيير على القرص. أعد تحميلها أو راجعها في الشيفرة أولًا.',
