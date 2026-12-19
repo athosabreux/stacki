@@ -11,7 +11,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { localizedArrayMember, pascalCase, sanityLocalization, NO_LOCALIZATION } = require('#dist/electron/content/sanityLocalization.js');
-const { sanityDocumentSchema, sanityNamedTypes, UNSETTLED_TRANSLATION } = require('#dist/electron/content/sanitySchema.js');
+const { sanityDocumentSchema, sanityNamedTypes } = require('#dist/electron/content/sanitySchema.js');
 const { documentFields, inferType } = require('#dist/electron/content/sanityFields.js');
 const { shapeOf } = require('#dist/electron/content/sanitySite.js');
 const { parseSanitySiteType } = require('#dist/shared/properties/sanitySite.js');
@@ -34,7 +34,7 @@ export default defineConfig({
         { id: "en", title: "English" },
       ],
       defaultLanguages: ["de"],
-      fieldTypes: ["string", "text", "blockContent", { name: "lead", type: "array", of: [{ type: "block" }] }],
+      fieldTypes: ["string", "text", "blockContent", { name: "lead", type: "array", of: [{ type: "block" }] }, { name: "URL", type: "url" }],
     }),
   ],
 });
@@ -53,6 +53,8 @@ export const suite = defineType({
     defineField({ name: "body", type: "internationalizedArrayBlockContent" }),
     defineField({ name: "lead", type: "internationalizedArrayLead" }),
     defineField({ name: "odd", type: "internationalizedArrayMystery" }),
+    defineField({ name: "bare", type: "internationalizedArrayArray" }),
+    defineField({ name: "address", type: "internationalizedArrayUrl" }),
     defineField({ name: "entry", type: "internationalizedArrayStringValue" }),
     defineField({
       name: "claim", type: "object",
@@ -104,7 +106,7 @@ test('the plugin’s languages and field types are read from the config, in its 
   withProject({ 'sanity.config.ts': CONFIG }, (root) => {
     const read = sanityLocalization(root);
     assert.deepEqual(read.languages, LANGUAGES);
-    assert.deepEqual([...read.fieldTypes.keys()], ['String', 'Text', 'BlockContent', 'Lead']);
+    assert.deepEqual([...read.fieldTypes.keys()], ['String', 'Text', 'BlockContent', 'Lead', 'Url']);
     assert.deepEqual(read.fieldTypes.get('BlockContent'), { kind: 'name', name: 'blockContent' });
     assert.equal(read.fieldTypes.get('Lead').kind, 'definition');
     assert.equal(read.languageIn, 'field', 'no version found: entries name their language in `language`');
@@ -134,7 +136,7 @@ test('languages a constant names are read, here or in another file; languages fr
   withProject({ 'sanity.config.ts': fetched }, (root) => {
     const read = sanityLocalization(root);
     assert.deepEqual(read.languages, [], 'only running the code would give them');
-    assert.equal(read.fieldTypes.size, 4, 'the field types are still read');
+    assert.equal(read.fieldTypes.size, 5, 'the field types are still read');
   });
 });
 
@@ -182,6 +184,13 @@ test('names: the plugin’s list type, never its entry type or anything else', (
   assert.equal(pascalCase('block-content'), 'BlockContent');
   assert.equal(pascalCase('blockContent'), 'BlockContent');
   assert.equal(pascalCase('seo_title'), 'SeoTitle');
+  // As lodash's upperFirst(camelCase(name)) says them: an acronym keeps only its first capital.
+  assert.equal(pascalCase('URL'), 'Url');
+  assert.equal(pascalCase('seoURL'), 'SeoUrl');
+  assert.equal(pascalCase('HTMLBlock'), 'HtmlBlock');
+  assert.equal(pascalCase('h1Title'), 'H1Title');
+  assert.equal(pascalCase('string'), 'String');
+  assert.equal(pascalCase('--'), '');
 });
 
 test('schema: the plugin’s types are translated fields of the right inner kind', () => {
@@ -193,7 +202,11 @@ test('schema: the plugin’s types are translated fields of the right inner kind
     assert.deepEqual(types.body.of, { kind: 'richText' }, 'a named inner type resolves through the project’s schema');
     assert.deepEqual(types.lead.of, { kind: 'richText' }, 'a field type defined in the config');
     assert.equal(types.odd.kind, 'localized');
-    assert.equal(types.odd.of, UNSETTLED_TRANSLATION, 'an inner type the code does not settle is left to the value');
+    assert.equal(types.odd.unsettled, true, 'an inner type the code does not settle is left open, for the value to settle');
+    assert.equal(types.bare.unsettled, true, 'a bare list says nothing about what it holds');
+    assert.equal(types.title.unsettled, undefined);
+    assert.equal(types.address.kind, 'localized');
+    assert.deepEqual(types.address.of, { kind: 'url', options: [] }, 'the plugin names `URL` as `Url`, as lodash does');
     assert.equal(types.entry, undefined, 'the entry type is not a translated field');
     assert.deepEqual(types.plain, text);
   });
@@ -257,9 +270,10 @@ test('documents: values sit in their translated fields; an unsettled inner type 
     const fields = Object.fromEntries(documentFields(document, schema).map((field) => [field.name, field]));
     assert.deepEqual(fields.title.value, document.title);
     assert.equal(fields.title.type.kind, 'localized');
-    assert.deepEqual(fields.odd.type.of, { kind: 'richText' });
+    assert.deepEqual(fields.odd.type.of, { kind: 'richText' }, 'the value says what a language holds');
+    assert.equal(fields.odd.type.unsettled, undefined, 'and the field is settled');
     const empty = Object.fromEntries(documentFields({ _id: 'b', _type: 'suite' }, schema).map((field) => [field.name, field]));
-    assert.deepEqual(empty.odd.type.of, text, 'with no value it is edited as text');
+    assert.equal(empty.odd.type.unsettled, true, 'with no value it stays open, and the panel offers no editor to write the wrong kind with');
   });
 });
 

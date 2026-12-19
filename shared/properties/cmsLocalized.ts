@@ -171,6 +171,7 @@ export function withLocalizedValue(
   newKey: () => string,
 ): RemoteValue | undefined {
   assert(isLanguageId(change.language), 'withLocalizedValue: a translation is written under a language code');
+  assert(type.unsettled !== true, 'withLocalizedValue: a field whose kind is not known is never written');
   switch (type.storage.shape) {
     case 'array':
       return withArrayEntry(type.storage, remoteList(value) ?? [], change, newKey);

@@ -129,6 +129,8 @@ export const messages = {
   'cmsRemote.localized.inherits': 'Neemt over van {language}', // review
   'cmsRemote.localized.language': 'Taal', // review
   'cmsRemote.localized.noLanguages': 'De talen van de site konden niet uit de Sanity-configuratie worden gelezen en dit veld bevat er nog geen.', // review
+  'cmsRemote.localized.unknownKind':
+    'Stacki kon niet lezen welk soort inhoud dit vertaalde veld bevat, en het heeft nog geen waarde waaraan dat te zien is. Vul het één keer in Sanity Studio in en bewerk het daarna hier.', // review
   'cmsRemote.pending.blocked': 'Vul eerst de verplichte velden en een vrije slug in',
   'cmsRemote.pending.copy': '{title} (kopie)',
   'cmsRemote.pending.create': 'Aanmaken',

@@ -128,6 +128,8 @@ export const messages = {
   'cmsRemote.localized.inherits': '{language} dilinden devralır', // review
   'cmsRemote.localized.language': 'Dil', // review
   'cmsRemote.localized.noLanguages': 'Sitenin dilleri Sanity yapılandırmasından okunamadı ve bu alanda henüz hiçbiri yok.', // review
+  'cmsRemote.localized.unknownKind':
+    'Stacki bu çevrilmiş alanın ne tür içerik tuttuğunu okuyamadı ve alanın bunu gösterecek bir değeri henüz yok. Bir kez Sanity Studio’da doldurun, sonra burada düzenleyin.', // review
   'cmsRemote.pending.blocked': 'Önce zorunlu alanları ve kullanılmayan bir slug’ı doldurun',
   'cmsRemote.pending.copy': '{title} (kopya)',
   'cmsRemote.pending.create': 'Oluştur',

@@ -128,6 +128,8 @@ export const messages = {
   'cmsRemote.localized.inherits': 'Inherits from {language}',
   'cmsRemote.localized.language': 'Language',
   'cmsRemote.localized.noLanguages': 'The site’s languages could not be read from its Sanity config, and this field holds none yet.',
+  'cmsRemote.localized.unknownKind':
+    'Stacki could not read what kind of content this translated field holds, and it has no value to tell yet. Fill it in once in Sanity Studio, then edit it here.',
   'cmsRemote.pending.blocked': 'Fill in the required fields and a free slug first',
   'cmsRemote.pending.copy': '{title} (copy)',
   'cmsRemote.pending.create': 'Create',

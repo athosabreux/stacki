@@ -47,7 +47,7 @@ import {
   type RemoteType,
 } from '../../shared/properties/cmsRemoteSchema';
 import { localizedObjectLanguages } from '../../shared/properties/cmsLocalized';
-import { localizedArrayMember, memberTypeName, NO_LOCALIZATION, type SanityLocalization } from './sanityLocalization';
+import { localizedArrayMember, memberTypeName, NO_LOCALIZATION, type SanityLocalization, type SanityLocalizedMember } from './sanityLocalization';
 import { rulesOf } from './sanityRules';
 import { projectSourceFiles } from './sanityStructure';
 import { closing, entries, entryObject, ownBracketed, ownKey, ownSource, ownString } from './sanitySource';
@@ -90,13 +90,6 @@ export interface SanityDocumentSchema {
 }
 
 const SCALARS: readonly RemoteScalarKind[] = ['string', 'text', 'url', 'email', 'number', 'boolean', 'date', 'datetime', 'slug'];
-
-/**
- * What one language of a translated field holds while the code does not say: the plugin's field type is neither in
- * its config nor a type the project defines. The field's value settles it (sanityFields.ts), and text is what such
- * a field holds until it has one. Compared by identity, so no type the schema really states is mistaken for it.
- */
-export const UNSETTLED_TRANSLATION: RemotePlainType = { kind: 'string', options: [] };
 
 /** Every type the project's source defines, by name: the body of its `defineType({…})`. */
 export function sanityNamedTypes(projectRoot: string): ReadonlyMap<string, string> {
@@ -532,15 +525,35 @@ function translatedList(name: string, context: Resolving): RemoteLocalizedType |
     return undefined;
   }
   const declared = localization.fieldTypes.get(member.pascal);
-  const of = declared?.kind === 'definition' ? typeOf(declared.own, context) : typeNamed(declared?.name ?? memberTypeName(member.pascal), '', context);
-  return {
+  const base = {
     kind: 'localized',
     storage: { shape: 'array', valueType: member.valueType, languageIn: localization.languageIn },
     languages: localization.languages,
-    // A language's value is never itself translated; a type that reads so is not what the plugin holds.
-    of: of === undefined || of.kind === 'localized' ? UNSETTLED_TRANSLATION : of,
-  };
+  } as const;
+  const of = translatedMember(declared, member.pascal, context);
+  // What the code does not settle is left open: the field's value settles it (sanityFields.ts), and until it has
+  // one the field is shown and not edited. The stand-in is never written.
+  return of === undefined ? { ...base, of: { kind: 'string', options: [] }, unsettled: true } : { ...base, of };
 }
+
+// What one language of the plugin's array type holds: the field type its config lists under that name, or, where
+// the config could not be read, the type the name itself most likely stands for. Undefined when neither says: a
+// type built by code, a bare group or list with nothing written in it, or (never the plugin's doing) a translation.
+function translatedMember(declared: SanityLocalizedMember | undefined, pascal: string, context: Resolving): RemotePlainType | undefined {
+  if (declared?.kind === 'definition') {
+    const defined = typeOf(declared.own, context);
+    return defined === undefined || defined.kind === 'localized' ? undefined : defined;
+  }
+  const name = declared?.name ?? memberTypeName(pascal);
+  if (BARE_CONTAINERS.includes(name)) {
+    return undefined;
+  }
+  const named = typeNamed(name, '', context);
+  return named === undefined || named.kind === 'localized' ? undefined : named;
+}
+
+// Types that say nothing by their name alone: what they hold is written where they are declared.
+const BARE_CONTAINERS: readonly string[] = ['object', 'document', 'array'];
 
 // Types that hold no words: short keys over them are units or parts (`km`/`mi`, `hr`/`mn`), not languages, unless
 // the site itself lists those keys as its languages (cmsLocalized.ts).

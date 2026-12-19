@@ -133,6 +133,8 @@ export const messages = {
   'cmsRemote.localized.inherits': 'Наследует из: {language}', // review
   'cmsRemote.localized.language': 'Язык', // review
   'cmsRemote.localized.noLanguages': 'Не удалось прочитать языки сайта из его конфигурации Sanity, и в этом поле пока нет ни одного.', // review
+  'cmsRemote.localized.unknownKind':
+    'Stacki не смог прочитать, какой тип содержимого хранит это переводимое поле, а значения, по которому это можно определить, в нём пока нет. Заполните его один раз в Sanity Studio, затем редактируйте здесь.', // review
   'cmsRemote.pending.blocked': 'Сначала заполните обязательные поля и укажите свободный slug',
   'cmsRemote.pending.copy': '{title} (копия)',
   'cmsRemote.pending.create': 'Создать',

@@ -128,6 +128,8 @@ export const messages = {
   'cmsRemote.localized.inherits': 'Mewarisi dari {language}', // review
   'cmsRemote.localized.language': 'Bahasa', // review
   'cmsRemote.localized.noLanguages': 'Bahasa situs tidak dapat dibaca dari konfigurasi Sanity-nya, dan bidang ini belum berisi satu pun.', // review
+  'cmsRemote.localized.unknownKind':
+    'Stacki tidak dapat membaca jenis konten apa yang disimpan bidang terjemahan ini, dan bidang ini belum memiliki nilai yang menunjukkannya. Isi sekali di Sanity Studio, lalu edit di sini.', // review
   'cmsRemote.pending.blocked': 'Isi dulu kolom wajib dan slug yang belum dipakai',
   'cmsRemote.pending.copy': '{title} (salinan)',
   'cmsRemote.pending.create': 'Buat',

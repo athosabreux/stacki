@@ -267,6 +267,17 @@ test('a translated group added to a list is an item like any other: keyed, and t
   }
 });
 
+test('a field whose kind is not known offers no editor, so nothing of the wrong kind can be written', async () => {
+  const mounted = await mountField({ ...listType, unsettled: true }, undefined);
+  try {
+    assert.equal(controls(mounted.container).length, 0, 'no text box to write a string into what may be rich text');
+    assert.match(mounted.container.textContent, /could not read what kind of content/);
+    assert.match(mounted.container.textContent, /Titel/, 'the field still shows under its name');
+  } finally {
+    await mounted.close();
+  }
+});
+
 test('a table reads a translated field as its primary language', () => {
   const stored = [entry('k2', 'en', 'Lake view'), entry('k1', 'de', 'Seeblick')];
   const translate = (key) => key;

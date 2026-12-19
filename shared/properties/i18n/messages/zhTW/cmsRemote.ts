@@ -128,6 +128,7 @@ export const messages = {
   'cmsRemote.localized.inherits': '繼承自{language}', // review
   'cmsRemote.localized.language': '語言', // review
   'cmsRemote.localized.noLanguages': '無法從網站的 Sanity 設定讀取其語言，此欄位中也尚無任何語言。', // review
+  'cmsRemote.localized.unknownKind': 'Stacki 無法讀取此翻譯欄位儲存的是哪種內容，而且它還沒有可供判斷的值。請先在 Sanity Studio 中填寫一次，然後在此處編輯。', // review
   'cmsRemote.pending.blocked': '請先填寫必填欄位，並使用未被佔用的 slug',
   'cmsRemote.pending.copy': '{title}（副本）',
   'cmsRemote.pending.create': '建立',

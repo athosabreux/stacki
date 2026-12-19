@@ -131,6 +131,8 @@ export const messages = {
   'cmsRemote.localized.language': 'Sprache',
   'cmsRemote.localized.noLanguages':
     'Die Sprachen der Website konnten nicht aus ihrer Sanity-Konfiguration gelesen werden, und dieses Feld enthält noch keine.',
+  'cmsRemote.localized.unknownKind':
+    'Stacki konnte nicht lesen, welche Art von Inhalt dieses übersetzte Feld enthält, und es hat noch keinen Wert, an dem es sich erkennen ließe. Fülle es einmal im Sanity Studio aus, dann lässt es sich hier bearbeiten.',
   'cmsRemote.pending.blocked': 'Fülle zuerst die Pflichtfelder und einen freien Slug aus',
   'cmsRemote.pending.copy': '{title} (Kopie)',
   'cmsRemote.pending.create': 'Erstellen',

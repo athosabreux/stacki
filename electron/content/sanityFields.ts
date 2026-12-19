@@ -25,7 +25,7 @@ import {
   type RemoteType,
   type RemoteValue,
 } from '../../shared/properties/cmsRemoteSchema';
-import { UNSETTLED_TRANSLATION, type SanityDocumentSchema } from './sanitySchema';
+import type { SanityDocumentSchema } from './sanitySchema';
 
 const ORDER_RANK = 'orderRank';
 const FIELD_NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
@@ -67,11 +67,15 @@ export function documentFields(document: object, schema: SanityDocumentSchema | 
 
 // A translated field whose inner type the code left open takes it from the first language that holds a value.
 function settledTranslation(type: RemoteType, value: RemoteValue | undefined): RemoteType {
-  if (type.kind !== 'localized' || type.of !== UNSETTLED_TRANSLATION) {
+  if (type.kind !== 'localized' || type.unsettled !== true) {
     return type;
   }
   const first = [...localizedValues(type, value).values()][0];
-  return first === undefined ? type : { ...type, of: untranslated(inferType(first, [])) };
+  if (first === undefined) {
+    // Nothing to read it from: it stays open, and the panel shows it without an editor.
+    return type;
+  }
+  return { kind: 'localized', storage: type.storage, languages: type.languages, of: untranslated(inferType(first, [])) };
 }
 
 /** A type still to be read, from every value found in its place, and where it goes. */

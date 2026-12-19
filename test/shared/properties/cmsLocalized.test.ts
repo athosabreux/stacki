@@ -387,6 +387,14 @@ test('the type crosses the wire whole, and each invalid form is refused', () => 
   assert.throws(bad({ languages: [LANGUAGES[0], LANGUAGES[0]] }), /listed twice/);
   assert.throws(bad({ languages: 'de' }), /Expected a list/);
   assert.throws(bad({ of: undefined }), /Expected/);
+  assert.equal(parseRemoteType({ ...list(), unsettled: true }).kind, 'localized');
+  assert.deepEqual(parseRemoteType({ ...list(), unsettled: true }), { ...list(), unsettled: true }, 'a field whose kind is not known says so across the wire');
+  assert.throws(bad({ unsettled: false }), /Invalid translated field/, 'settled is said by leaving it out');
+  assert.throws(bad({ unsettled: 'yes' }), /Invalid translated field/);
+});
+
+test('a field whose kind is not known is never written', () => {
+  assert.throws(() => write({ ...list(), unsettled: true }, undefined, 'de', 'text into what may be rich text'), /kind is not known/);
 });
 
 test('a document with a translated field survives the type table', () => {

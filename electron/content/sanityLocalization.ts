@@ -100,13 +100,17 @@ export function localizedArrayMember(typeName: string, localization: SanityLocal
   return { pascal, valueType: `${typeName}Value` };
 }
 
-/** The plugin's name for a field type inside its array type's name: `block-content` and `blockContent` are `BlockContent`. */
+// A name's words as lodash's `camelCase` finds them in plain letters and digits: a run of capitals (an acronym),
+// a capital with its lower-case letters, lower-case letters alone, or digits.
+const WORD = /[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+/g;
+
+/**
+ * The plugin's name for a field type inside its array type's name. The plugin makes it with lodash,
+ * `upperFirst(camelCase(name))`, so this says the same: `block-content` and `blockContent` are `BlockContent`,
+ * and an acronym keeps only its first capital (`URL` is `Url`, `seoURL` is `SeoUrl`, `HTMLBlock` is `HtmlBlock`).
+ */
 export function pascalCase(name: string): string {
-  return name
-    .split(/[^A-Za-z0-9]+/)
-    .filter((part) => part !== '')
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join('');
+  return (name.match(WORD) ?? []).map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join('');
 }
 
 /** The type name a Pascal-case member most likely stands for when `fieldTypes` could not be read: `BlockContent` is `blockContent`. */

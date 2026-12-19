@@ -131,6 +131,8 @@ export const messages = {
   'cmsRemote.localized.language': 'Lingua', // review
   'cmsRemote.localized.noLanguages':
     'Non è stato possibile leggere le lingue del sito dalla sua configurazione Sanity e questo campo non ne contiene ancora nessuna.', // review
+  'cmsRemote.localized.unknownKind':
+    'Stacki non è riuscito a leggere che tipo di contenuto contiene questo campo tradotto, e non ha ancora un valore che lo indichi. Compilalo una volta in Sanity Studio, poi modificalo qui.', // review
   'cmsRemote.pending.blocked': 'Compila prima i campi obbligatori e uno slug libero',
   'cmsRemote.pending.copy': '{title} (copia)',
   'cmsRemote.pending.create': 'Crea',

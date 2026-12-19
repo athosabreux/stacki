@@ -128,6 +128,8 @@ export const messages = {
   'cmsRemote.localized.inherits': 'יורש מ־{language}', // review
   'cmsRemote.localized.language': 'שפה', // review
   'cmsRemote.localized.noLanguages': 'לא ניתן היה לקרוא את שפות האתר מהגדרות Sanity שלו, והשדה הזה עדיין לא מכיל אף שפה.', // review
+  'cmsRemote.localized.unknownKind':
+    'Stacki לא הצליח לקרוא איזה סוג תוכן השדה המתורגם הזה מכיל, ועדיין אין בו ערך שמעיד על כך. מלאו אותו פעם אחת ב־Sanity Studio ואז ערכו אותו כאן.', // review
   'cmsRemote.pending.blocked': 'יש למלא קודם את שדות החובה ו-slug פנוי',
   'cmsRemote.pending.copy': '{title} (עותק)',
   'cmsRemote.pending.create': 'יצירה',

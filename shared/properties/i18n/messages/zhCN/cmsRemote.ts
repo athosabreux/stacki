@@ -128,6 +128,7 @@ export const messages = {
   'cmsRemote.localized.inherits': '继承自{language}', // review
   'cmsRemote.localized.language': '语言', // review
   'cmsRemote.localized.noLanguages': '无法从网站的 Sanity 配置中读取其语言，此字段中也尚无任何语言。', // review
+  'cmsRemote.localized.unknownKind': 'Stacki 无法读取此翻译字段保存的是哪种内容，而且它还没有可供判断的值。请先在 Sanity Studio 中填写一次，然后在此处编辑。', // review
   'cmsRemote.pending.blocked': '请先填写必填字段，并使用未被占用的 slug',
   'cmsRemote.pending.copy': '{title}（副本）',
   'cmsRemote.pending.create': '创建',

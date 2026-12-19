@@ -128,6 +128,8 @@ export const messages = {
   'cmsRemote.localized.inherits': '{language} से लिया गया', // review
   'cmsRemote.localized.language': 'भाषा', // review
   'cmsRemote.localized.noLanguages': 'साइट की भाषाएँ उसके Sanity कॉन्फ़िगरेशन से पढ़ी नहीं जा सकीं, और इस फ़ील्ड में अभी कोई नहीं है।', // review
+  'cmsRemote.localized.unknownKind':
+    'Stacki यह नहीं पढ़ सका कि इस अनूदित फ़ील्ड में किस प्रकार की सामग्री है, और इसमें अभी ऐसा कोई मान नहीं है जिससे यह पता चले। इसे एक बार Sanity Studio में भरें, फिर यहाँ संपादित करें।', // review
   'cmsRemote.pending.blocked': 'पहले ज़रूरी फ़ील्ड भरें और एक उपलब्ध स्लग दें',
   'cmsRemote.pending.copy': '{title} (कॉपी)',
   'cmsRemote.pending.create': 'बनाएँ',

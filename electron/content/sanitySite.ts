@@ -220,7 +220,7 @@ export function shapeOf(type: RemoteType): RemoteType {
 
 function memberShape(type: RemoteType): RemoteType {
   // A translated field keeps its languages and the shape of what one of them holds.
-  return type.kind === 'localized' ? { kind: 'localized', storage: type.storage, languages: type.languages, of: plainShape(type.of) } : plainShape(type);
+  return type.kind === 'localized' ? { ...type, of: plainShape(type.of) } : plainShape(type);
 }
 
 function plainShape(type: RemotePlainType): RemotePlainType {

@@ -47,6 +47,12 @@ export interface RemoteLocalizedType {
   /** The site's languages in its own order, the primary one first; a value may hold more (cmsLocalized.ts). */
   readonly languages: readonly RemoteLanguage[];
   readonly of: RemotePlainType;
+  /**
+   * Set while nothing says what one language holds: the schema names a kind its code does not settle, and the
+   * field has no value to read it from. `of` is then a stand-in, never a kind to write: such a field is shown,
+   * not edited (text written into what is really rich text or an image would be invalid content).
+   */
+  readonly unsettled?: true;
 }
 
 /** Every type but a translated one: what a field that is not translated holds, and what one language of a translated field does. */
@@ -334,7 +340,17 @@ function openType(value: Readonly<Record<string, unknown>>, pending: Reading[]):
       return { kind, of };
     }
     case 'localized': {
-      const type: OpenLocalized = { kind, storage: parseLocalizedStorage(value['storage']), languages: parseLanguages(value['languages']), of: UNREAD };
+      const unsettled = value['unsettled'];
+      if (unsettled !== undefined && unsettled !== true) {
+        throw new Error('Invalid translated field.');
+      }
+      const type: OpenLocalized = {
+        kind,
+        storage: parseLocalizedStorage(value['storage']),
+        languages: parseLanguages(value['languages']),
+        of: UNREAD,
+        ...(unsettled === true ? { unsettled } : {}),
+      };
       pending.push({
         input: value['of'],
         place: (inner) => {

@@ -142,6 +142,8 @@ export const messages = {
   'cmsRemote.localized.inherits': 'يرث من {language}', // review
   'cmsRemote.localized.language': 'اللغة', // review
   'cmsRemote.localized.noLanguages': 'تعذّرت قراءة لغات الموقع من إعدادات Sanity، وهذا الحقل لا يحتوي على أي لغة بعد.', // review
+  'cmsRemote.localized.unknownKind':
+    'تعذّر على Stacki قراءة نوع المحتوى الذي يحمله هذا الحقل المترجَم، ولا توجد فيه قيمة تدل على ذلك بعد. املأه مرة واحدة في Sanity Studio ثم عدّله هنا.', // review
   'cmsRemote.pending.blocked': 'املأ الحقول المطلوبة وأدخل slug غير مستخدم أولًا',
   'cmsRemote.pending.copy': '{title} (نسخة)',
   'cmsRemote.pending.create': 'إنشاء',

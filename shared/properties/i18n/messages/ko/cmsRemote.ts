@@ -128,6 +128,8 @@ export const messages = {
   'cmsRemote.localized.inherits': '{language}에서 상속', // review
   'cmsRemote.localized.language': '언어', // review
   'cmsRemote.localized.noLanguages': '사이트의 언어를 Sanity 설정에서 읽을 수 없었고, 이 필드에는 아직 언어가 없습니다.', // review
+  'cmsRemote.localized.unknownKind':
+    'Stacki가 이 번역 필드에 어떤 종류의 콘텐츠가 들어가는지 읽지 못했고, 이를 알려 줄 값도 아직 없습니다. Sanity Studio에서 한 번 입력한 뒤 여기에서 편집하세요.', // review
   'cmsRemote.pending.blocked': '먼저 필수 필드와 사용 가능한 슬러그를 입력하세요',
   'cmsRemote.pending.copy': '{title}(사본)',
   'cmsRemote.pending.create': '만들기',

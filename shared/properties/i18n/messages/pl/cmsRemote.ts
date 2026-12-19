@@ -134,6 +134,8 @@ export const messages = {
   'cmsRemote.localized.inherits': 'Dziedziczy z: {language}', // review
   'cmsRemote.localized.language': 'Język', // review
   'cmsRemote.localized.noLanguages': 'Nie udało się odczytać języków witryny z jej konfiguracji Sanity, a to pole nie zawiera jeszcze żadnego.', // review
+  'cmsRemote.localized.unknownKind':
+    'Stacki nie mógł odczytać, jaki rodzaj treści zawiera to tłumaczone pole, a nie ma ono jeszcze wartości, która by to wskazała. Wypełnij je raz w Sanity Studio, a potem edytuj tutaj.', // review
   'cmsRemote.pending.blocked': 'Najpierw wypełnij wymagane pola i podaj wolny slug',
   'cmsRemote.pending.copy': '{title} (kopia)',
   'cmsRemote.pending.create': 'Utwórz',

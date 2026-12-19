@@ -130,6 +130,8 @@ export const messages = {
   'cmsRemote.localized.inherits': 'Hereda de {language}', // review
   'cmsRemote.localized.language': 'Idioma', // review
   'cmsRemote.localized.noLanguages': 'No se pudieron leer los idiomas del sitio en su configuración de Sanity, y este campo aún no contiene ninguno.', // review
+  'cmsRemote.localized.unknownKind':
+    'Stacki no pudo leer qué tipo de contenido guarda este campo traducido, y aún no tiene un valor que lo indique. Rellénalo una vez en Sanity Studio y luego edítalo aquí.', // review
   'cmsRemote.pending.blocked': 'Completa primero los campos obligatorios y un slug libre',
   'cmsRemote.pending.copy': '{title} (copia)',
   'cmsRemote.pending.create': 'Crear',

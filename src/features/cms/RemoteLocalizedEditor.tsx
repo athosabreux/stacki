@@ -40,9 +40,13 @@ export function RemoteLocalizedEditor(props: {
   // A field that is not written in the chosen language shows all of its own, never nothing.
   const shown = languages.some((language) => language.id === chosen) ? languages.filter((language) => language.id === chosen) : languages;
   const context = { ...props.context, depth: props.context.depth + 1 };
+  if (type.unsettled === true) {
+    // Nothing says what a language of this field holds, so no editor is offered: a guess would write the wrong kind.
+    return <Notice message="cmsRemote.localized.unknownKind" />;
+  }
   if (primary === undefined) {
     // No language is known anywhere: neither the site's config nor the value names one, so there is nothing to label.
-    return <NoLanguages />;
+    return <Notice message="cmsRemote.localized.noLanguages" />;
   }
   return (
     <div className="remote-cms-group remote-cms-localized">
@@ -85,7 +89,8 @@ function Inherited(props: { readonly from: RemoteLanguage; readonly value: Remot
   );
 }
 
-function NoLanguages() {
+// Why the field shows no editor, in place of one.
+function Notice(props: { readonly message: 'cmsRemote.localized.noLanguages' | 'cmsRemote.localized.unknownKind' }) {
   const translate = useTranslate();
-  return <div className="remote-cms-locked remote-cms-locked-empty">{translate('cmsRemote.localized.noLanguages')}</div>;
+  return <div className="remote-cms-locked remote-cms-locked-empty">{translate(props.message)}</div>;
 }
