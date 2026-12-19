@@ -1,0 +1,307 @@
+// Goal: a Sanity site's translated fields are recognised from its own code and, where the code says nothing,
+// from its documents — both stored shapes, with the site's languages in its order — and nothing that only
+// resembles a translation is taken for one.
+// Method: project folders are written to a temp directory with a real-looking `sanity.config.ts` (languages in
+// place, in a constant, in another file, from a function) and schema files; the config and the schema are read
+// from them. Documents shaped like stored ones (current plugin entries, version 4 entries, groups keyed by
+// language, and mixed or invalid lists) are then typed with and without a schema.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { localizedArrayMember, pascalCase, sanityLocalization, NO_LOCALIZATION } = require('#dist/electron/content/sanityLocalization.js');
+const { sanityDocumentSchema, sanityNamedTypes, UNSETTLED_TRANSLATION } = require('#dist/electron/content/sanitySchema.js');
+const { documentFields, inferType } = require('#dist/electron/content/sanityFields.js');
+const { shapeOf } = require('#dist/electron/content/sanitySite.js');
+const { parseSanitySiteType } = require('#dist/shared/properties/sanitySite.js');
+
+const LANGUAGES = [
+  { id: 'de', title: 'Deutsch' },
+  { id: 'en', title: 'English' },
+];
+const CONFIG = `import { defineConfig } from "sanity";
+import { internationalizedArray } from "sanity-plugin-internationalized-array";
+export default defineConfig({
+  name: "default",
+  projectId: "abc123",
+  plugins: [
+    structureTool(),
+    // The languages every translated field is written in; the first is the primary one.
+    internationalizedArray({
+      languages: [
+        { id: "de", title: "Deutsch" },
+        { id: "en", title: "English" },
+      ],
+      defaultLanguages: ["de"],
+      fieldTypes: ["string", "text", "blockContent", { name: "lead", type: "array", of: [{ type: "block" }] }],
+    }),
+  ],
+});
+`;
+const SCHEMA = `import { defineField, defineType } from "sanity";
+export const blockContent = defineType({ name: "blockContent", type: "array", of: [{ type: "block" }] });
+export const localeString = defineType({
+  name: "localeString", type: "object",
+  fields: [{ name: "de", type: "string", title: "Deutsch" }, { name: "en", type: "string" }],
+});
+export const suite = defineType({
+  name: "suite", type: "document",
+  fields: [
+    defineField({ name: "title", title: "Titel", type: "internationalizedArrayString", validation: (r) => r.required() }),
+    defineField({ name: "summary", type: "internationalizedArrayText" }),
+    defineField({ name: "body", type: "internationalizedArrayBlockContent" }),
+    defineField({ name: "lead", type: "internationalizedArrayLead" }),
+    defineField({ name: "odd", type: "internationalizedArrayMystery" }),
+    defineField({ name: "entry", type: "internationalizedArrayStringValue" }),
+    defineField({
+      name: "claim", type: "object",
+      fields: [{ name: "en", type: "text" }, { name: "de", type: "text" }],
+    }),
+    defineField({ name: "named", type: "localeString" }),
+    defineField({ name: "place", type: "object", fields: [{ name: "lat", type: "number" }, { name: "lng", type: "number" }] }),
+    defineField({ name: "mixed", type: "object", fields: [{ name: "de", type: "string" }, { name: "en", type: "number" }] }),
+    defineField({ name: "single", type: "object", fields: [{ name: "de", type: "string" }] }),
+    defineField({ name: "labelled", type: "object", fields: [{ name: "de", type: "string" }, { name: "en", type: "string" }, { name: "note", type: "string" }] }),
+    defineField({ name: "plain", type: "string" }),
+  ],
+  preview: { select: { title: "title.0.value", subtitle: "summary", media: "photos.0" } },
+});
+`;
+
+function project(files) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'stacki-sanity-languages-'));
+  for (const [name, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+    fs.writeFileSync(path.join(root, name), text);
+  }
+  return root;
+}
+
+function withProject(files, run) {
+  const root = project(files);
+  try {
+    return run(root);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+const typesOf = (root) => {
+  const schema = sanityDocumentSchema(sanityNamedTypes(root), 'suite', new Map(), sanityLocalization(root));
+  return Object.fromEntries(schema.fields.map((field) => [field.name, field.type]));
+};
+const text = { kind: 'string', options: [] };
+const entry = (key, language, value) => ({ _key: key, _type: 'internationalizedArrayStringValue', language, value });
+
+test('the plugin’s languages and field types are read from the config, in its order', () => {
+  withProject({ 'sanity.config.ts': CONFIG }, (root) => {
+    const read = sanityLocalization(root);
+    assert.deepEqual(read.languages, LANGUAGES);
+    assert.deepEqual([...read.fieldTypes.keys()], ['String', 'Text', 'BlockContent', 'Lead']);
+    assert.deepEqual(read.fieldTypes.get('BlockContent'), { kind: 'name', name: 'blockContent' });
+    assert.equal(read.fieldTypes.get('Lead').kind, 'definition');
+    assert.equal(read.languageIn, 'field', 'no version found: entries name their language in `language`');
+  });
+});
+
+test('languages a constant names are read, here or in another file; languages from a function are not', () => {
+  const named = CONFIG.replace(/languages: \[[^\]]*\],/s, 'languages: LANGUAGES,');
+  assert.notEqual(named, CONFIG);
+  const constant =
+    'export const LANGUAGES = [{ id: "fr", title: "Français" }, { id: "it", title: "Italiano" }, { id: "fr", title: "twice" }, { id: "no good", title: "x" }] as const;\n';
+  const expected = [
+    { id: 'fr', title: 'Français' },
+    { id: 'it', title: 'Italiano' },
+  ];
+  withProject({ 'sanity.config.ts': constant + named }, (root) => {
+    assert.deepEqual(sanityLocalization(root).languages, expected, 'each language once; an id that is no code is left out');
+  });
+  withProject({ 'studio/sanity.config.ts': named, 'studio/languages.ts': constant }, (root) => {
+    assert.deepEqual(sanityLocalization(root).languages, expected);
+  });
+  const shorthand = CONFIG.replace(/languages: \[[^\]]*\],/s, 'languages,');
+  withProject({ 'sanity.config.ts': `const languages = [{ id: "nl", title: "Nederlands" }];\n${shorthand}` }, (root) => {
+    assert.deepEqual(sanityLocalization(root).languages, [{ id: 'nl', title: 'Nederlands' }]);
+  });
+  const fetched = CONFIG.replace(/languages: \[[^\]]*\],/s, 'languages: (client) => client.fetch("*[_type == \\"language\\"]{id,title}"),');
+  withProject({ 'sanity.config.ts': fetched }, (root) => {
+    const read = sanityLocalization(root);
+    assert.deepEqual(read.languages, [], 'only running the code would give them');
+    assert.equal(read.fieldTypes.size, 4, 'the field types are still read');
+  });
+});
+
+test('a project without the plugin has no languages; the document plugin’s list is read when it is the only one', () => {
+  withProject({ 'sanity.config.ts': 'export default defineConfig({ plugins: [structureTool()] });' }, (root) => {
+    assert.deepEqual(sanityLocalization(root), NO_LOCALIZATION);
+  });
+  const documents =
+    'export default defineConfig({ plugins: [documentInternationalization({ supportedLanguages: [{ id: "es", title: "Español" }], schemaTypes: ["page"] })] });';
+  withProject({ 'sanity.config.ts': documents }, (root) => {
+    assert.deepEqual(sanityLocalization(root).languages, [{ id: 'es', title: 'Español' }]);
+  });
+});
+
+test('the plugin version the project asks for says where a new entry names its language', () => {
+  const pkg = (range) => JSON.stringify({ dependencies: { 'sanity-plugin-internationalized-array': range } });
+  for (const [range, expected] of [
+    ['^5.1.0', 'field'],
+    ['5.0.0', 'field'],
+    ['^4.0.1', 'key'],
+    ['~3.2.0', 'key'],
+    ['latest', 'field'],
+  ]) {
+    withProject({ 'studio/sanity.config.ts': CONFIG, 'studio/package.json': pkg(range) }, (root) => {
+      assert.equal(sanityLocalization(root).languageIn, expected, range);
+    });
+  }
+  withProject({ 'studio/sanity.config.ts': CONFIG, 'package.json': pkg('^4.0.0'), 'studio/package.json': '{ not json' }, (root) => {
+    assert.equal(sanityLocalization(root).languageIn, 'key', 'a broken file is passed over for the one above it');
+  });
+});
+
+test('names: the plugin’s list type, never its entry type or anything else', () => {
+  assert.deepEqual(localizedArrayMember('internationalizedArrayString', NO_LOCALIZATION), { pascal: 'String', valueType: 'internationalizedArrayStringValue' });
+  assert.equal(localizedArrayMember('internationalizedArrayStringValue', NO_LOCALIZATION), undefined, 'an entry, not a list');
+  assert.equal(localizedArrayMember('internationalizedArray', NO_LOCALIZATION), undefined);
+  assert.equal(localizedArrayMember('internationalizedArraystring', NO_LOCALIZATION), undefined);
+  assert.equal(localizedArrayMember('myInternationalizedArrayString', NO_LOCALIZATION), undefined);
+  const valued = { ...NO_LOCALIZATION, fieldTypes: new Map([['SeoValue', { kind: 'name', name: 'seoValue' }]]) };
+  assert.deepEqual(
+    localizedArrayMember('internationalizedArraySeoValue', valued)?.valueType,
+    'internationalizedArraySeoValueValue',
+    'a field type the site really names so',
+  );
+  assert.equal(pascalCase('block-content'), 'BlockContent');
+  assert.equal(pascalCase('blockContent'), 'BlockContent');
+  assert.equal(pascalCase('seo_title'), 'SeoTitle');
+});
+
+test('schema: the plugin’s types are translated fields of the right inner kind', () => {
+  withProject({ 'sanity.config.ts': CONFIG, 'schemas/suite.ts': SCHEMA }, (root) => {
+    const types = typesOf(root);
+    const storage = (name) => ({ shape: 'array', valueType: `internationalizedArray${name}Value`, languageIn: 'field' });
+    assert.deepEqual(types.title, { kind: 'localized', storage: storage('String'), languages: LANGUAGES, of: text });
+    assert.deepEqual(types.summary, { kind: 'localized', storage: storage('Text'), languages: LANGUAGES, of: { kind: 'text', options: [] } });
+    assert.deepEqual(types.body.of, { kind: 'richText' }, 'a named inner type resolves through the project’s schema');
+    assert.deepEqual(types.lead.of, { kind: 'richText' }, 'a field type defined in the config');
+    assert.equal(types.odd.kind, 'localized');
+    assert.equal(types.odd.of, UNSETTLED_TRANSLATION, 'an inner type the code does not settle is left to the value');
+    assert.equal(types.entry, undefined, 'the entry type is not a translated field');
+    assert.deepEqual(types.plain, text);
+  });
+});
+
+test('schema: a group of nothing but languages is a translated field; any other group stays a group', () => {
+  withProject({ 'sanity.config.ts': CONFIG, 'schemas/suite.ts': SCHEMA }, (root) => {
+    const types = typesOf(root);
+    assert.deepEqual(
+      types.claim,
+      { kind: 'localized', storage: { shape: 'object' }, languages: LANGUAGES, of: { kind: 'text', options: [] } },
+      'the site’s order, not the schema’s',
+    );
+    assert.deepEqual(types.named, { kind: 'localized', storage: { shape: 'object', typeName: 'localeString' }, languages: LANGUAGES, of: text });
+    for (const name of ['place', 'mixed', 'single', 'labelled']) {
+      assert.equal(types[name].kind, 'object', name);
+    }
+  });
+  // With no config, codes the platform knows are languages, in the schema's own order and with no names.
+  withProject({ 'schemas/suite.ts': SCHEMA }, (root) => {
+    const types = typesOf(root);
+    assert.deepEqual(types.claim.languages, [
+      { id: 'en', title: '' },
+      { id: 'de', title: '' },
+    ]);
+    assert.deepEqual(types.title.languages, [], 'the plugin’s type is known by name; its languages come from the value');
+    assert.equal(types.place.kind, 'object');
+  });
+});
+
+test('documents: values sit in their translated fields; an unsettled inner type takes the value’s', () => {
+  withProject({ 'sanity.config.ts': CONFIG, 'schemas/suite.ts': SCHEMA }, (root) => {
+    const schema = sanityDocumentSchema(sanityNamedTypes(root), 'suite', new Map(), sanityLocalization(root));
+    const blocks = [{ _type: 'block', _key: 'b', children: [] }];
+    const document = {
+      _id: 'a',
+      _type: 'suite',
+      title: [entry('k1', 'de', 'Seeblick')],
+      odd: [{ _key: 'k', _type: 'internationalizedArrayMysteryValue', language: 'de', value: blocks }],
+    };
+    const fields = Object.fromEntries(documentFields(document, schema).map((field) => [field.name, field]));
+    assert.deepEqual(fields.title.value, document.title);
+    assert.equal(fields.title.type.kind, 'localized');
+    assert.deepEqual(fields.odd.type.of, { kind: 'richText' });
+    const empty = Object.fromEntries(documentFields({ _id: 'b', _type: 'suite' }, schema).map((field) => [field.name, field]));
+    assert.deepEqual(empty.odd.type.of, text, 'with no value it is edited as text');
+  });
+});
+
+test('values alone: the plugin’s list is a translated field, by `language` or a version 4 `_key`', () => {
+  const current = inferType([entry('k1', 'en', 'Hello'), entry('k2', 'de', 'Hallo')], LANGUAGES);
+  assert.deepEqual(current, {
+    kind: 'localized',
+    storage: { shape: 'array', valueType: 'internationalizedArrayStringValue', languageIn: 'field' },
+    languages: LANGUAGES,
+    of: text,
+  });
+  const version4 = inferType([
+    { _key: 'fr', _type: 'internationalizedArrayTextValue', value: 'Une longue\nphrase' },
+    { _key: 'de', _type: 'internationalizedArrayTextValue', value: 'Ein Satz' },
+  ]);
+  assert.deepEqual(version4.storage, { shape: 'array', valueType: 'internationalizedArrayTextValue', languageIn: 'key' });
+  assert.deepEqual(version4.languages, [
+    { id: 'fr', title: '' },
+    { id: 'de', title: '' },
+  ]);
+  assert.equal(version4.of.kind, 'text');
+  const rich = inferType([{ _key: 'k', _type: 'internationalizedArrayBodyValue', language: 'de', value: [{ _type: 'block', _key: 'b', children: [] }] }]);
+  assert.deepEqual(rich.of, { kind: 'richText' });
+  const extra = inferType([entry('k', 'fr', 'Salut')], LANGUAGES);
+  assert.deepEqual(
+    extra.languages.map((language) => language.id),
+    ['de', 'en', 'fr'],
+    'the site’s languages, then one only the value holds',
+  );
+});
+
+test('values alone: lists that are almost translations stay lists', () => {
+  const kinds = (value) => inferType(value, LANGUAGES).kind;
+  assert.equal(kinds([entry('k1', 'de', 'a'), 'loose']), 'array', 'mixed with text');
+  assert.equal(kinds([entry('k1', 'de', 'a'), { _key: 'k2', _type: 'cta', label: 'b' }]), 'array', 'mixed with another type');
+  assert.equal(kinds([{ _key: 'k1', _type: 'internationalizedArrayStringValue', value: 'a' }]), 'array', 'a random key and no language');
+  assert.equal(kinds([{ _key: 'de', _type: 'stat', language: 'de', value: '12' }]), 'array', 'not the plugin’s entry type');
+  assert.equal(kinds([]), 'array');
+  assert.equal(kinds([{ _type: 'block', _key: 'b', children: [] }]), 'richText');
+});
+
+test('values alone: a group keyed by nothing but languages is a translated field; any other group is a group', () => {
+  assert.deepEqual(inferType({ en: 'Hello', de: 'Hallo' }, LANGUAGES), { kind: 'localized', storage: { shape: 'object' }, languages: LANGUAGES, of: text });
+  assert.deepEqual(inferType({ _type: 'localeString', de: 'Hallo', en: 'Hello' }, LANGUAGES).storage, { shape: 'object', typeName: 'localeString' });
+  assert.equal(inferType({ fr: 'Salut', it: 'Ciao' }).kind, 'localized', 'codes the platform knows, with no config');
+  assert.equal(inferType({ de: 'Hallo' }, LANGUAGES).kind, 'object', 'one key alone');
+  assert.equal(inferType({ de: 'Hallo', en: 12 }, LANGUAGES).kind, 'object', 'two kinds of value');
+  assert.equal(inferType({ de: 'Hallo', en: 'Hello', note: 'x' }, LANGUAGES).kind, 'object', 'a key that is no language');
+  assert.equal(inferType({ lat: 1, lng: 2 }).kind, 'object');
+  assert.equal(inferType({ _type: 'slug', current: 'a' }).kind, 'slug');
+  assert.equal(inferType({ _type: 'reference', _ref: 'x' }).kind, 'reference');
+  const nested = inferType({ items: [{ _key: 'i', _type: 'card', title: [entry('k', 'de', 'Karte')] }] }, LANGUAGES);
+  assert.equal(nested.fields[0].type.of[0].fields[0].type.kind, 'localized', 'a translated field inside a list item is found too');
+});
+
+test('the site outline carries a translated field’s languages and inner kind across its boundary', () => {
+  const inner = { kind: 'object', name: 'seo', fields: [{ name: 'title', title: '', description: '', required: false, rules: [], type: text }] };
+  const type = { kind: 'localized', storage: { shape: 'object' }, languages: LANGUAGES, of: inner };
+  const shape = shapeOf(type);
+  assert.deepEqual(shape, { ...type, of: { kind: 'object', name: 'seo', fields: [] } }, 'what one language holds is reduced to its kind');
+  const listed = {
+    name: 'suite',
+    title: '',
+    icon: undefined,
+    fields: [{ name: 'title', title: '', required: false, type: shape }],
+    fieldsInCode: { kind: 'none' },
+  };
+  assert.deepEqual(parseSanitySiteType(JSON.parse(JSON.stringify(listed))).fields[0].type, shape);
+  const nested = { ...listed, fields: [{ name: 'title', title: '', required: false, type: { ...shape, of: shape } }] };
+  assert.throws(() => parseSanitySiteType(nested), /cannot hold a translated field/);
+});

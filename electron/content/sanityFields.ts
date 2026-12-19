@@ -2,19 +2,30 @@
 // each with the document's value, then any field the document holds that the
 // schema does not name. A field's type comes from the schema where the code
 // settles it (sanitySchema.ts) and from its value where it does not.
+//
+// A translated field is told from its value too (cmsLocalized.ts): a list
+// whose every item is one of the translation plugin's entries, or a group
+// whose keys are nothing but languages holding one kind of value. Anything
+// short of that, such as a list that mixes entries with other items, stays
+// the plain list or group it is.
 
 import { assert } from '../../shared/core/assert';
 import type { RemoteDocumentField } from '../../shared/properties/cmsRemote';
+import { entryLanguage, localizedListStorage, localizedObjectLanguages, localizedValues } from '../../shared/properties/cmsLocalized';
 import {
+  isLanguageId,
   parseRemoteValue,
   remoteList,
   remoteObject,
+  type RemoteLanguage,
+  type RemoteLocalizedType,
+  type RemotePlainType,
   type RemoteScalarKind,
   type RemoteSchemaField,
   type RemoteType,
   type RemoteValue,
 } from '../../shared/properties/cmsRemoteSchema';
-import type { SanityDocumentSchema } from './sanitySchema';
+import { UNSETTLED_TRANSLATION, type SanityDocumentSchema } from './sanitySchema';
 
 const ORDER_RANK = 'orderRank';
 const FIELD_NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
@@ -24,11 +35,13 @@ export function documentFields(document: object, schema: SanityDocumentSchema | 
   // the Studio never shows it, whatever a schema says or does not say.
   const values = new Map<string, unknown>(Object.entries(document).filter(([key]) => key !== ORDER_RANK));
   const named = new Set(schema?.fields.map((field) => field.name) ?? []);
+  const languages = schema?.languages ?? [];
   const declared = (schema?.fields ?? [])
     .filter((field) => field.name !== ORDER_RANK)
     .map(({ groups, ...field }): RemoteDocumentField => {
       const value = parseRemoteValue(values.get(field.name));
-      return { ...field, type: field.type ?? inferType(value), value, ...(groups.length === 0 ? {} : { groups }) };
+      const type = field.type === undefined ? inferType(value, languages) : settledTranslation(field.type, value);
+      return { ...field, type, value, ...(groups.length === 0 ? {} : { groups }) };
     });
   const extra = [...values.keys()]
     .filter((key) => FIELD_NAME.test(key) && !named.has(key) && !schema?.hidden.has(key))
@@ -40,7 +53,7 @@ export function documentFields(document: object, schema: SanityDocumentSchema | 
         description: '',
         required: false,
         rules: [],
-        type: inferType(value),
+        type: inferType(value, languages),
         value,
       };
     });
@@ -52,6 +65,15 @@ export function documentFields(document: object, schema: SanityDocumentSchema | 
   return fields;
 }
 
+// A translated field whose inner type the code left open takes it from the first language that holds a value.
+function settledTranslation(type: RemoteType, value: RemoteValue | undefined): RemoteType {
+  if (type.kind !== 'localized' || type.of !== UNSETTLED_TRANSLATION) {
+    return type;
+  }
+  const first = [...localizedValues(type, value).values()][0];
+  return first === undefined ? type : { ...type, of: untranslated(inferType(first, [])) };
+}
+
 /** A type still to be read, from every value found in its place, and where it goes. */
 interface Inferring {
   readonly values: readonly (RemoteValue | undefined)[];
@@ -59,27 +81,34 @@ interface Inferring {
 }
 
 // What a type's place holds until it is read.
-const UNREAD: RemoteType = { kind: 'string', options: [] };
+const UNREAD: RemotePlainType = { kind: 'string', options: [] };
 
 /**
  * A type for a value no schema describes, read from the value's own shape,
  * however deeply it nests. A list's items of one kind are read together, so a
  * page's blocks offer every field and every child block any one of them holds.
  */
-export function inferType(value: RemoteValue | undefined): RemoteType {
-  let result = UNREAD;
+export function inferType(value: RemoteValue | undefined, languages: readonly RemoteLanguage[] = []): RemoteType {
+  let result: RemoteType = UNREAD;
   const pending: Inferring[] = [{ values: [value], place: (type) => (result = type) }];
   // Each node of the value is queued once, so the value's own size bounds the queue.
   for (let at = 0; at < pending.length; at++) {
     const next = pending[at];
     assert(next !== undefined, 'A queued value is in bounds');
-    next.place(shapeOfValues(next.values, pending));
+    next.place(shapeOfValues(next.values, { pending, languages }));
   }
   return result;
 }
 
+/** What reading a value's shape carries along: the places still to read, and the site's languages. */
+interface Reading {
+  readonly pending: Inferring[];
+  readonly languages: readonly RemoteLanguage[];
+}
+
 // The type of one place, by the first value found there; the types inside it are queued.
-function shapeOfValues(values: readonly (RemoteValue | undefined)[], pending: Inferring[]): RemoteType {
+function shapeOfValues(values: readonly (RemoteValue | undefined)[], reading: Reading): RemoteType {
+  const { pending } = reading;
   const value = values.find((each) => each !== undefined);
   if (typeof value === 'boolean') {
     return { kind: 'boolean', options: [] };
@@ -97,13 +126,55 @@ function shapeOfValues(values: readonly (RemoteValue | undefined)[], pending: In
         items.push(item);
       }
     }
-    return listType(items, pending);
+    return translatedList(items, reading) ?? listType(items, pending);
   }
   const objects = values.flatMap((each) => {
     const object = remoteObject(each);
     return object === undefined ? [] : [object];
   });
-  return objectType(objects, pending);
+  return objectType(objects, reading);
+}
+
+/** A translated type while what one language holds is still being read. */
+type OpenTranslated = Omit<RemoteLocalizedType, 'of'> & { of: RemotePlainType };
+
+// A list of the translation plugin's entries, one a language: the languages the site lists, then any the list adds.
+function translatedList(items: readonly RemoteValue[], reading: Reading): RemoteType | undefined {
+  const storage = localizedListStorage(items);
+  if (storage === undefined) {
+    return undefined;
+  }
+  const found = items.map(entryLanguage).filter((id): id is string => id !== undefined);
+  const type: OpenTranslated = { kind: 'localized', storage, languages: languagesWith(reading.languages, found), of: UNREAD };
+  reading.pending.push({ values: items.map((item) => remoteObject(item)?.['value']), place: (of) => (type.of = untranslated(of)) });
+  return type;
+}
+
+// A group whose keys are nothing but languages, each holding the same kind of value.
+function translatedGroup(objects: readonly RemoteRecord[], typeName: string | undefined, reading: Reading): RemoteType | undefined {
+  const names = [...new Set(objects.flatMap((object) => Object.keys(object).filter((key) => !key.startsWith('_'))))];
+  const languages = names.every(isLanguageId) ? localizedObjectLanguages(names, reading.languages) : undefined;
+  if (languages === undefined) {
+    return undefined;
+  }
+  const values = objects.flatMap((object) => names.flatMap((name) => (object[name] === undefined ? [] : [object[name]])));
+  if (new Set(values.map(shapeKey)).size !== 1) {
+    return undefined;
+  }
+  const type: OpenTranslated = { kind: 'localized', storage: { shape: 'object', ...(typeName === undefined ? {} : { typeName }) }, languages, of: UNREAD };
+  reading.pending.push({ values, place: (of) => (type.of = untranslated(of)) });
+  return type;
+}
+
+// One language's value is never per language again; a value that reads so is shown as the text it is not, never edited as nested translations.
+function untranslated(type: RemoteType): RemotePlainType {
+  return type.kind === 'localized' ? UNREAD : type;
+}
+
+function languagesWith(configured: readonly RemoteLanguage[], found: readonly string[]): RemoteLanguage[] {
+  const known = new Set(configured.map((language) => language.id));
+  const extra = [...new Set(found)].filter((id) => !known.has(id)).map((id) => ({ id, title: '' }));
+  return [...configured, ...extra];
 }
 
 function listType(items: readonly RemoteValue[], pending: Inferring[]): RemoteType {
@@ -130,7 +201,8 @@ function listType(items: readonly RemoteValue[], pending: Inferring[]): RemoteTy
 
 type RemoteRecord = { readonly [key: string]: RemoteValue };
 
-function objectType(objects: readonly RemoteRecord[], pending: Inferring[]): RemoteType {
+function objectType(objects: readonly RemoteRecord[], reading: Reading): RemoteType {
+  const { pending } = reading;
   const typeName = objects[0]?.['_type'];
   switch (typeof typeName === 'string' ? typeName : '') {
     case 'slug':
@@ -144,6 +216,10 @@ function objectType(objects: readonly RemoteRecord[], pending: Inferring[]): Rem
     case 'image':
       return { kind: 'image', fields: fieldsInferred(objects, ['asset', 'crop', 'hotspot'], pending) };
     default: {
+      const translated = translatedGroup(objects, typeof typeName === 'string' ? typeName : undefined, reading);
+      if (translated !== undefined) {
+        return translated;
+      }
       const name = typeof typeName === 'string' ? typeName : 'object';
       // A `_type` names the item's type, which its row shows; the schema's title is not in the content.
       const named = name === 'object' ? {} : { typeTitle: '' };
@@ -169,7 +245,7 @@ function fieldsInferred(objects: readonly RemoteRecord[], skipped: readonly stri
     }
   }
   return [...found].map(([name, values]) => {
-    const field = { name, title: '', description: '', required: false, rules: [], type: UNREAD };
+    const field: Omit<RemoteSchemaField, 'type'> & { type: RemoteType } = { name, title: '', description: '', required: false, rules: [], type: UNREAD };
     pending.push({ values, place: (type) => (field.type = type) });
     return field;
   });

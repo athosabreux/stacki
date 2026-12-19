@@ -65,6 +65,7 @@
     "electron/content/sanityEdits.ts",
     "electron/content/sanityFields.ts",
     "electron/content/sanityHistory.ts",
+    "electron/content/sanityLocalization.ts",
     "electron/content/sanityPreview.ts",
     "electron/content/sanityRank.ts",
     "electron/content/sanityRules.ts",

@@ -30,6 +30,7 @@ import {
 } from './sanityContent';
 import { sanityAct, sanityCreateDraft, sanityDelete, sanityMove } from './sanityEdits';
 import { sanityRestore, sanityRevisions } from './sanityHistory';
+import { sanityLocalization } from './sanityLocalization';
 import { sanityConstantLists, sanityDocumentSchema, sanityNamedTypes, sanityTypeIcons } from './sanitySchema';
 import { inStructureOrder, sanityStructureOrder } from './sanityStructure';
 import { sanityUploadBytes } from './sanityUpload';
@@ -64,7 +65,8 @@ export function cmsRemoteService(root: string, target: SanityDataset): CmsRemote
   const schemaOf = () => {
     const named = sanityNamedTypes(root);
     const lists = sanityConstantLists(root);
-    return (type: string) => sanityDocumentSchema(named, type, lists);
+    const localization = sanityLocalization(root);
+    return (type: string) => sanityDocumentSchema(named, type, lists, localization);
   };
   const previewFor = (type: string) => sanityDocumentSchema(sanityNamedTypes(root), type)?.preview;
   const documents = (collection: string, columns: readonly string[] = []) => sanityDocuments(target, collection, previewFor(collection), columns);

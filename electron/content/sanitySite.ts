@@ -28,6 +28,7 @@ import type { SanityFieldsInCode, SanitySite, SanitySiteField, SanitySiteType, S
 import { readProjectEnv } from './projectEnv';
 import { siteConfigDataset, siteConfigProjectIds } from './sanityProjectSource';
 import { definedTypes, iconSymbol, sanityConstantLists, sanityTypeOutline, type SanitySchemaField } from './sanitySchema';
+import { sanityLocalization, type SanityLocalization } from './sanityLocalization';
 import { ownString } from './sanitySource';
 import { inStructureOrder, projectSourceFiles, sanityStructureOrder } from './sanityStructure';
 
@@ -156,7 +157,8 @@ function readSchema(projectRoot: string, schemaRoot: string): SchemaRead {
   // In the order the connected panel lists them: by name, then as the Studio's own structure orders them.
   const sorted = [...documents].sort((left, right) => left.localeCompare(right));
   const ordered = inStructureOrder(sorted, sanityStructureOrder(schemaRoot, sorted));
-  const types = ordered.map((name) => siteType(named, lists, { name, icon: icons.get(name) }));
+  const localization = sanityLocalization(schemaRoot);
+  const types = ordered.map((name) => siteType({ named, lists, localization }, { name, icon: icons.get(name) }));
   assert(types.length === documents.length, 'Every document type is listed');
   return { types, unread };
 }
@@ -172,12 +174,15 @@ function callCount(text: string): number {
 }
 
 function siteType(
-  named: ReadonlyMap<string, string>,
-  lists: ReadonlyMap<string, readonly string[]>,
+  schema: {
+    readonly named: ReadonlyMap<string, string>;
+    readonly lists: ReadonlyMap<string, readonly string[]>;
+    readonly localization: SanityLocalization;
+  },
   type: { readonly name: string; readonly icon: string | undefined },
 ): SanitySiteType {
-  const body = named.get(type.name);
-  const outline = sanityTypeOutline(named, type.name, lists);
+  const body = schema.named.get(type.name);
+  const outline = sanityTypeOutline(schema.named, type.name, schema.lists, schema.localization);
   assert(body !== undefined, 'A listed document type has a body');
   assert(outline !== undefined, 'A listed document type has an outline');
   return {

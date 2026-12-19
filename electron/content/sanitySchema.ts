@@ -23,13 +23,22 @@
 // as the Studio shows them: a group whose `hidden` is `true`, or that holds no
 // shown field, has no tab. The panel always opens on all fields, so the
 // group marked `default: true` is not read.
+//
+// A translated field is one type, edited a language at a time (cmsLocalized.ts):
+// a field of sanity-plugin-internationalized-array's `internationalizedArray…`
+// type, whose languages and inner types the project's config names
+// (sanityLocalization.ts), or a group whose fields are nothing but languages
+// (`fields: [{ name: "de", … }, { name: "en", … }]`), all of one type.
 
 import fs from 'node:fs';
 import { assert } from '../../shared/core/assert';
 import { type RemoteFieldGroup } from '../../shared/properties/cmsRemote';
 import { identifierMention, identifierMentionSource } from '../../shared/page/identifierMention';
 import {
+  type RemoteLanguage,
+  type RemoteLocalizedType,
   type RemoteOption,
+  type RemotePlainType,
   type RemoteReadOnly,
   type RemoteRowPreview,
   type RemoteRule,
@@ -37,6 +46,8 @@ import {
   type RemoteSchemaField,
   type RemoteType,
 } from '../../shared/properties/cmsRemoteSchema';
+import { localizedObjectLanguages } from '../../shared/properties/cmsLocalized';
+import { localizedArrayMember, memberTypeName, NO_LOCALIZATION, type SanityLocalization } from './sanityLocalization';
 import { rulesOf } from './sanityRules';
 import { projectSourceFiles } from './sanityStructure';
 import { closing, entries, entryObject, ownBracketed, ownKey, ownSource, ownString } from './sanitySource';
@@ -74,9 +85,18 @@ export interface SanityDocumentSchema {
   readonly hidden: ReadonlySet<string>;
   /** The tabs its fields are split into; absent when its schema names no groups. */
   readonly fieldGroups: readonly RemoteFieldGroup[] | undefined;
+  /** The site's languages, for a translated field only its value gives away (sanityFields.ts). */
+  readonly languages: readonly RemoteLanguage[];
 }
 
 const SCALARS: readonly RemoteScalarKind[] = ['string', 'text', 'url', 'email', 'number', 'boolean', 'date', 'datetime', 'slug'];
+
+/**
+ * What one language of a translated field holds while the code does not say: the plugin's field type is neither in
+ * its config nor a type the project defines. The field's value settles it (sanityFields.ts), and text is what such
+ * a field holds until it has one. Compared by identity, so no type the schema really states is mistaken for it.
+ */
+export const UNSETTLED_TRANSLATION: RemotePlainType = { kind: 'string', options: [] };
 
 /** Every type the project's source defines, by name: the body of its `defineType({…})`. */
 export function sanityNamedTypes(projectRoot: string): ReadonlyMap<string, string> {
@@ -150,16 +170,17 @@ export function sanityDocumentSchema(
   named: ReadonlyMap<string, string>,
   type: string,
   lists: ReadonlyMap<string, readonly string[]> = new Map(),
+  localization: SanityLocalization = NO_LOCALIZATION,
 ): SanityDocumentSchema | undefined {
   const body = named.get(type);
   if (body === undefined) {
     return undefined;
   }
   const hidden = new Set<string>();
-  const context = resolving(named, lists);
+  const context = resolving(named, lists, localization);
   const fields = fieldsOf(body, { ...context, top: true, hidden });
   readQueued(context);
-  return { preview: previewOf(body), fields, hidden, fieldGroups: fieldGroupsOf(body, fields) };
+  return { preview: previewOf(body), fields, hidden, fieldGroups: fieldGroupsOf(body, fields), languages: localization.languages };
 }
 
 // The type's `groups`, each with a tab only when a shown field names it.
@@ -338,6 +359,8 @@ interface Resolving {
   readonly named: ReadonlyMap<string, string>;
   /** The project's lists of text by constant name, for `options: { list: [...NAME] }`. */
   readonly lists: ReadonlyMap<string, readonly string[]>;
+  /** The site's languages and the translation plugin's field types (sanityLocalization.ts). */
+  readonly localization: SanityLocalization;
   /** Named types already read, by name; a name still being resolved holds undefined. */
   readonly resolved: Map<string, RemoteType | undefined>;
   /** The objects whose fields are still to be read. */
@@ -348,8 +371,8 @@ interface Resolving {
   readonly hidden: Set<string> | undefined;
 }
 
-function resolving(named: ReadonlyMap<string, string>, lists: ReadonlyMap<string, readonly string[]>): Resolving {
-  return { named, lists, resolved: new Map(), queued: [], top: false, hidden: undefined };
+function resolving(named: ReadonlyMap<string, string>, lists: ReadonlyMap<string, readonly string[]>, localization: SanityLocalization): Resolving {
+  return { named, lists, localization, resolved: new Map(), queued: [], top: false, hidden: undefined };
 }
 
 // Reads every queued object's fields; reading one may queue more. Each literal
@@ -429,6 +452,7 @@ export function sanityTypeOutline(
   named: ReadonlyMap<string, string>,
   type: string,
   lists: ReadonlyMap<string, readonly string[]> = new Map(),
+  localization: SanityLocalization = NO_LOCALIZATION,
 ): SanityTypeOutline | undefined {
   const body = named.get(type);
   if (body === undefined) {
@@ -438,7 +462,7 @@ export function sanityTypeOutline(
   if (list === undefined) {
     return { fields: [], unnamed: 0, fieldsInCode: ownKey(body, 'fields') !== undefined };
   }
-  const context: Resolving = { ...resolving(named, lists), top: true, hidden: new Set() };
+  const context: Resolving = { ...resolving(named, lists, localization), top: true, hidden: new Set() };
   const fields: SanitySchemaField[] = [];
   let unnamed = 0;
   const listed = entries(list);
@@ -458,7 +482,11 @@ export function sanityTypeOutline(
 // The type an entry's own object declares, resolved through named types. An
 // object's fields are filled in later (readQueued), so it is returned at once.
 function typeOf(own: string, context: Resolving): RemoteType | undefined {
-  const name = ownString(own, 'type');
+  return typeNamed(ownString(own, 'type'), own, context);
+}
+
+// The type `name` stands for, with what its entry's own object (`own`) adds to it: fields, members, choices.
+function typeNamed(name: string | undefined, own: string, context: Resolving): RemoteType | undefined {
   const inner: Resolving = { ...context, top: false, hidden: undefined };
   const scalar = SCALARS.find((candidate) => candidate === name);
   if (scalar !== undefined) {
@@ -474,14 +502,16 @@ function typeOf(own: string, context: Resolving): RemoteType | undefined {
       return { kind: 'image', fields: queuedFields(own, inner) };
     case 'object':
     case 'document':
-      return {
-        kind: 'object',
-        name: ownString(own, 'name') ?? 'object',
-        fields: queuedFields(own, inner),
-        ...typeTitleOf(ownString(own, 'name'), ownString(own, 'title')),
-        ...rowPreview(own),
-        ...columnsOf(own),
-      };
+      return (
+        translatedGroup(own, inner) ?? {
+          kind: 'object',
+          name: ownString(own, 'name') ?? 'object',
+          fields: queuedFields(own, inner),
+          ...typeTitleOf(ownString(own, 'name'), ownString(own, 'title')),
+          ...rowPreview(own),
+          ...columnsOf(own),
+        }
+      );
     case 'reference':
       return { kind: 'reference', to: referenceTargets(own) };
     case 'array':
@@ -489,8 +519,55 @@ function typeOf(own: string, context: Resolving): RemoteType | undefined {
     case undefined:
       return undefined;
     default:
-      return namedType(name, inner);
+      return translatedList(name, inner) ?? namedType(name, inner);
   }
+}
+
+// A field of the translation plugin's array type: one value a language, of the plugin's field type.
+function translatedList(name: string, context: Resolving): RemoteLocalizedType | undefined {
+  const { localization } = context;
+  const member = localizedArrayMember(name, localization);
+  if (member === undefined) {
+    return undefined;
+  }
+  const declared = localization.fieldTypes.get(member.pascal);
+  const of = declared?.kind === 'definition' ? typeOf(declared.own, context) : typeNamed(declared?.name ?? memberTypeName(member.pascal), '', context);
+  return {
+    kind: 'localized',
+    storage: { shape: 'array', valueType: member.valueType, languageIn: localization.languageIn },
+    languages: localization.languages,
+    // A language's value is never itself translated; a type that reads so is not what the plugin holds.
+    of: of === undefined || of.kind === 'localized' ? UNSETTLED_TRANSLATION : of,
+  };
+}
+
+// A group whose fields are nothing but languages, all of one type: one value a language, not a group of fields.
+function translatedGroup(own: string, context: Resolving): RemoteLocalizedType | undefined {
+  const list = ownBracketed(own, 'fields', '[');
+  if (list === undefined) {
+    return undefined;
+  }
+  const members = entries(list).map(entryObject);
+  const names = members.map((member) => ownString(member, 'name'));
+  if (!names.every((name): name is string => name !== undefined)) {
+    return undefined;
+  }
+  const languages = localizedObjectLanguages(names, context.localization.languages);
+  const first = members[0];
+  if (languages === undefined || first === undefined) {
+    return undefined;
+  }
+  const type = ownString(first, 'type');
+  // Fields of different types are a group that happens to use short names, not one value in several languages.
+  if (type === undefined || members.some((member) => ownString(member, 'type') !== type)) {
+    return undefined;
+  }
+  const of = typeOf(first, context);
+  if (of === undefined || of.kind === 'localized') {
+    return undefined;
+  }
+  assert(languages.length >= 2, 'A translated group is written in two languages or more');
+  return { kind: 'localized', storage: { shape: 'object' }, languages, of };
 }
 
 // An object with a name or a title is a type of its own, which a list row names.
@@ -537,7 +614,10 @@ function namedType(name: string, context: Resolving): RemoteType | undefined {
     return undefined;
   }
   context.resolved.set(name, undefined);
-  const type = typeOf(definition, context);
+  const read = typeOf(definition, context);
+  // A translated group that is a type of its own is stored with that type's name.
+  const type: RemoteType | undefined =
+    read?.kind === 'localized' && read.storage.shape === 'object' ? { ...read, storage: { shape: 'object', typeName: name } } : read;
   context.resolved.set(name, type);
   return type;
 }
