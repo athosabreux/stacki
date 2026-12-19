@@ -108,11 +108,12 @@ export function titleSelection(types: readonly string[], languages: readonly str
  * its translation in the first of `languages` where it is translated, and as itself where it is not.
  */
 export function fallbackTitle(languages: readonly string[]): string {
-  return [...NAME_KEYS.flatMap((key) => [...translatedReads(key, languages), asText(key)]), 'slug.current'].join(', ');
+  return [...NAME_KEYS.flatMap((key) => [...translatedReads(key, languages), key].map(asText)), 'slug.current'].join(', ');
 }
 
-// A value as a title only where it is text (or a number): an empty translated list or a group in languages the
-// site does not list is no title, and must not stop the next name field from being read.
+// A value as a title only where it is text (or a number): an empty translated list, a translation that is rich
+// text, or a group in languages the site does not list is no title, and must not stop the next name field (and
+// at last the id) from being read.
 function asText(value: string): string {
   return `string(${value})`;
 }
@@ -120,6 +121,8 @@ function asText(value: string): string {
 /**
  * The ways a query reads `value` as a translated field, best first; each is null for a value that is not one.
  * `value` is a query expression the caller built from checked names; every language is a checked code, quoted.
+ * An entry is told by what it holds, a `value` under a language, so one written without the plugin's `_type`
+ * (by a script) reads as well as one the Studio wrote.
  */
 export function translatedReads(value: string, languages: readonly string[]): string[] {
   assert(languages.every(isLanguageId), 'A language placed in a query is a language code');
@@ -127,8 +130,9 @@ export function translatedReads(value: string, languages: readonly string[]): st
   const quoted = primary === undefined ? undefined : JSON.stringify(primary);
   return [
     // The plugin's list: the primary language's entry, named in `language` or, up to its version 4, in `_key`.
-    ...(quoted === undefined ? [] : [`${value}[${TRANSLATED_ENTRY} && (language == ${quoted} || _key == ${quoted})][0].value`]),
-    `${value}[${TRANSLATED_ENTRY}][0].value`,
+    ...(quoted === undefined ? [] : [`${value}[defined(value) && (language == ${quoted} || _key == ${quoted})][0].value`]),
+    // Else its first entry: one that names a language, or is of the plugin's type (a version 4 entry names none).
+    `${value}[defined(value) && (defined(language) || ${TRANSLATED_ENTRY})][0].value`,
     // A group keyed by language: the first of the site's languages it holds.
     ...languages.map((language) => `${value}[${JSON.stringify(language)}]`),
   ];
@@ -158,7 +162,8 @@ function read(path: string, reading: Reading = {}): string {
     ways = INDEX.test(step) ? ways.map((way) => `${way}[${step}]`) : ways.flatMap((way) => [`${way}->${step}`, `${way}.${step}`]);
   }
   const reads = ways.flatMap((way) => [
-    ...(reading.languages === undefined ? [] : translatedReads(way, reading.languages)),
+    // A title's translation is passed over too when it is not text (translated rich text), so a name is still found.
+    ...(reading.languages === undefined ? [] : translatedReads(way, reading.languages).map((translated) => plainRead(translated, reading))),
     plainRead(entry ? `${way}[${written.at(-2) ?? '0'}].value` : `${way}${suffix}`, reading),
   ]);
   assert(reads.length >= ways.length, 'Every way into the path is read');

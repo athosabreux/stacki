@@ -201,10 +201,9 @@ function withArrayEntry(
   if (at !== -1) {
     return items.map((item, index) => (index === at ? { ...remoteObject(item), value: next } : item));
   }
+  const typed: RemoteRecord = storage.valueType === undefined ? {} : { _type: storage.valueType };
   const entry: RemoteRecord =
-    languageKeyed(storage, items) === 'key'
-      ? { _key: language, _type: storage.valueType, value: next }
-      : { _key: newKey(), _type: storage.valueType, language, value: next };
+    languageKeyed(storage, items) === 'key' ? { _key: language, ...typed, value: next } : { _key: newKey(), ...typed, language, value: next };
   return [...items, entry];
 }
 
@@ -255,20 +254,42 @@ export function entryLanguage(item: RemoteValue | undefined): string | undefined
 
 /**
  * A stored list read as translations with no schema to say so: its entry type, and where its entries name their
- * language. Undefined unless every item is an entry of one `internationalizedArray…Value` type that names a language.
+ * language. Every item must be an entry: one of a single `internationalizedArray…Value` type that names a language
+ * (in `language`, or in a version 4 `_key`), or one with no `_type` at all that is nothing but `{ _key, language,
+ * value }`, as content written by a script is. Anything else in the list, and the list is a list.
  */
 export function localizedListStorage(items: readonly RemoteValue[]): Extract<RemoteLocalizedType['storage'], { readonly shape: 'array' }> | undefined {
-  const first = remoteObject(items[0])?.['_type'];
-  if (typeof first !== 'string' || !LOCALIZED_ENTRY_TYPE.test(first)) {
-    return undefined;
-  }
+  const types = new Set<string>();
   for (const item of items) {
-    if (remoteObject(item)?.['_type'] !== first || entryLanguage(item) === undefined) {
+    const object = remoteObject(item);
+    if (object === undefined || entryLanguage(item) === undefined) {
+      return undefined;
+    }
+    const type = object['_type'];
+    if (typeof type === 'string') {
+      if (!LOCALIZED_ENTRY_TYPE.test(type)) {
+        return undefined;
+      }
+      types.add(type);
+    } else if (!isBareEntry(object)) {
       return undefined;
     }
   }
+  if (items.length === 0 || types.size > 1) {
+    return undefined;
+  }
+  const [valueType] = types;
   const languageIn = items.some((item) => typeof remoteObject(item)?.['language'] === 'string') ? 'field' : 'key';
-  return { shape: 'array', valueType: first, languageIn };
+  return { shape: 'array', ...(valueType === undefined ? {} : { valueType }), languageIn };
+}
+
+// An entry with no type to go by: a `language`, a `value`, at most a `_key`, and nothing else. A `_key` alone
+// is not believed to be a language without the plugin's type beside it.
+function isBareEntry(object: RemoteRecord): boolean {
+  if (typeof object['language'] !== 'string' || object['value'] === undefined) {
+    return false;
+  }
+  return Object.keys(object).every((key) => key === '_key' || key === 'language' || key === 'value');
 }
 
 // A code written like a language tag: two letters, then at most a script or a region (`de`, `de-CH`, `pt_BR`, `zh-Hans`).

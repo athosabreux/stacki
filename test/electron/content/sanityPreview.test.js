@@ -10,10 +10,15 @@ const assert = require('node:assert/strict');
 const { fallbackTitle, previewOf, previewProjection, titleSelection, translatedReads } = require('#dist/electron/content/sanityPreview.js');
 const { cellsProjection } = require('#dist/electron/content/sanityContent.js');
 
-// The plugin's entries, as a query tells them from any other list item.
-const ENTRY = 'string::startsWith(_type, "internationalizedArray")';
-const anyEntry = (value) => `${value}[${ENTRY}][0].value`;
-const entryIn = (value, language) => `${value}[${ENTRY} && (language == "${language}" || _key == "${language}")][0].value`;
+// A translated list's entries, as a query tells them from any other list item: a `value` under a language, or
+// under the plugin's own type where a version 4 entry names its language only in `_key`.
+const anyEntry = (value) => `${value}[defined(value) && (defined(language) || string::startsWith(_type, "internationalizedArray"))][0].value`;
+const entryIn = (value, language) => `${value}[defined(value) && (language == "${language}" || _key == "${language}")][0].value`;
+// How a title reads a field: each translation and the value itself, each only where it is text.
+const titled = (value, languages, last = value) =>
+  [...(languages.length > 0 ? [entryIn(value, languages[0])] : []), anyEntry(value), ...languages.map((language) => `${value}["${language}"]`), last]
+    .map((read) => `string(${read})`)
+    .join(', ');
 
 test('a projection reads title, subtitle and picture, through references', () => {
   const projection = previewProjection({
@@ -21,27 +26,27 @@ test('a projection reads title, subtitle and picture, through references', () =>
     media: 'image',
     parts: [{ key: 'campus', path: 'campus.name' }],
   });
-  assert.ok(
-    projection.includes(
-      `"title": coalesce(coalesce(${anyEntry('name')}, string(name)), ${anyEntry('title')}, string(title), ${anyEntry('name')}, string(name), `,
-    ),
-    projection,
-  );
+  assert.ok(projection.includes(`"title": coalesce(coalesce(${titled('name', [])}), ${titled('title', [])}, ${titled('name', [])}, `), projection);
   assert.match(projection, /"media": coalesce\(image\.asset->url\)/, 'a picture is never read as a translation');
   // A subtitle value is read as it is: a list there is counted, not passed over.
   assert.ok(projection.includes(`"part0_campus": coalesce(${anyEntry('campus->name')}, campus->name, ${anyEntry('campus.name')}, campus.name)`), projection);
-  assert.match(previewProjection(undefined), /^"preview": \{"title": coalesce\(title\[string::startsWith/);
+  assert.match(previewProjection(undefined), /^"preview": \{"title": coalesce\(string\(title\[defined\(value\)/);
   assert.match(previewProjection(undefined), /, slug\.current, _id\)\}$/, 'the slug and the id still close the title');
 });
 
 test('a translated value reads in the primary language: its entry, else the first, else the group’s key', () => {
-  assert.deepEqual(translatedReads('title', []), [anyEntry('title')], 'languages unknown: the first entry of the plugin’s list');
+  assert.deepEqual(translatedReads('title', []), [anyEntry('title')], 'languages unknown: the first entry of the list');
   assert.deepEqual(translatedReads('title', ['de', 'en']), [entryIn('title', 'de'), anyEntry('title'), 'title["de"]', 'title["en"]']);
   assert.deepEqual(translatedReads('a->b', ['pt_BR']), [entryIn('a->b', 'pt_BR'), anyEntry('a->b'), 'a->b["pt_BR"]']);
   assert.equal(
+    translatedReads('title', ['de']).join(' ').includes('_type =='),
+    false,
+    'an entry is told by what it holds, not by a type a script may not write',
+  );
+  assert.equal(
     fallbackTitle(['de']),
-    ['title', 'name', 'heading', 'label'].flatMap((key) => [entryIn(key, 'de'), anyEntry(key), `${key}["de"]`, `string(${key})`]).join(', ') + ', slug.current',
-    'a name field that is not text (an empty translated list) is passed over for the next',
+    ['title', 'name', 'heading', 'label'].map((key) => titled(key, ['de'])).join(', ') + ', slug.current',
+    'a name field that is not text (an empty translated list, translated rich text) is passed over for the next',
   );
 });
 
@@ -51,11 +56,11 @@ test('a title path into a translated list reads the primary language, then the p
     const projection = previewProjection({ title, media: undefined, parts: [] }, languages);
     assert.ok(projection.startsWith(`"preview": {"title": coalesce(coalesce(${expected}), `), `${title}: ${projection}`);
   };
-  reads('title.0.value', ['de', 'en'], `${entryIn('title', 'de')}, ${anyEntry('title')}, title["de"], title["en"], string(title[0].value)`);
-  reads('title', ['de'], `${entryIn('title', 'de')}, ${anyEntry('title')}, title["de"], string(title)`);
+  reads('title.0.value', ['de', 'en'], titled('title', ['de', 'en'], 'title[0].value'));
+  reads('title', ['de'], titled('title', ['de']));
   // Through a reference or a group, as any path is.
-  reads('hero.title.2.value', [], `${anyEntry('hero->title')}, string(hero->title[2].value), ${anyEntry('hero.title')}, string(hero.title[2].value)`);
-  reads('title.de', [], `${anyEntry('title->de')}, string(title->de), ${anyEntry('title.de')}, string(title.de)`);
+  reads('hero.title.2.value', [], `${titled('hero->title', [], 'hero->title[2].value')}, ${titled('hero.title', [], 'hero.title[2].value')}`);
+  reads('title.de', [], `${titled('title->de', [])}, ${titled('title.de', [])}`);
   const media = previewProjection({ title: undefined, media: 'photos.0', parts: [] });
   assert.match(media, /"media": coalesce\(photos\[0\]\.asset->url\)/, 'a place in a list is never a reference to follow');
 });
@@ -109,12 +114,11 @@ test("a reference choice is titled by its own type's preview title, before the u
   // Studio does, `title.0.value`: the choice then reads in the primary language, not as its id.
   const titleOf = (type) => ({ house: 'internalName', suite: 'title.0.value', room: 'owner.name' })[type];
   const selection = titleSelection(['house', 'suite', 'room', 'plain'], ['de'], titleOf);
-  const read = (value) => [entryIn(value, 'de'), anyEntry(value), `${value}["de"]`].join(', ');
   assert.equal(
     selection,
-    `select(_type == "house" => coalesce(${read('internalName')}, string(internalName)), ` +
-      `_type == "suite" => coalesce(${read('title')}, string(title[0].value)), ` +
-      `_type == "room" => coalesce(${read('owner->name')}, string(owner->name), ${read('owner.name')}, string(owner.name))), `,
+    `select(_type == "house" => coalesce(${titled('internalName', ['de'])}), ` +
+      `_type == "suite" => coalesce(${titled('title', ['de'], 'title[0].value')}), ` +
+      `_type == "room" => coalesce(${titled('owner->name', ['de'])}, ${titled('owner.name', ['de'])})), `,
     'a type with no preview title adds no case',
   );
   assert.equal(

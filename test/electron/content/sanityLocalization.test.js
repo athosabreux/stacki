@@ -310,6 +310,15 @@ test('values alone: lists that are almost translations stay lists', () => {
   assert.equal(kinds([entry('k1', 'de', 'a'), 'loose']), 'array', 'mixed with text');
   assert.equal(kinds([entry('k1', 'de', 'a'), { _key: 'k2', _type: 'cta', label: 'b' }]), 'array', 'mixed with another type');
   assert.equal(kinds([{ _key: 'k1', _type: 'internationalizedArrayStringValue', value: 'a' }]), 'array', 'a random key and no language');
+  assert.equal(
+    kinds([
+      { _key: 'k1', language: 'de', value: 'a' },
+      { _key: 'k2', language: 'en', value: 'b' },
+    ]),
+    'localized',
+    'entries a script wrote without a type',
+  );
+  assert.equal(kinds([{ _key: 'k1', language: 'de', value: 'a', icon: 'x' }]), 'array', 'more than language and value is some other item');
   assert.equal(kinds([{ _key: 'de', _type: 'stat', language: 'de', value: '12' }]), 'array', 'not the plugin’s entry type');
   assert.equal(kinds([]), 'array');
   assert.equal(kinds([{ _type: 'block', _key: 'b', children: [] }]), 'richText');

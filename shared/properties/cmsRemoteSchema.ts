@@ -99,11 +99,13 @@ export interface RemoteLanguage {
 /**
  * How a translated field is stored, so it is written back as it was read.
  * `array` is sanity-plugin-internationalized-array's list of `{ _key, _type, language, value }`: each entry is of
- * `valueType`, and names its language in `language`, or in `_key` as the plugin did up to its version 4.
+ * `valueType`, and names its language in `language`, or in `_key` as the plugin did up to its version 4. A list
+ * found in content whose entries carry no `_type` (data written by a script, as the plugin's own examples show
+ * it) has no `valueType`, and a new entry is then written without one, as the entries beside it are.
  * `object` is one key per language, `{ de: …, en: … }`, with the `_type` its schema names when it is a named type.
  */
 export type RemoteLocalizedStorage =
-  { readonly shape: 'array'; readonly valueType: string; readonly languageIn: 'field' | 'key' } | { readonly shape: 'object'; readonly typeName?: string };
+  { readonly shape: 'array'; readonly valueType?: string; readonly languageIn: 'field' | 'key' } | { readonly shape: 'object'; readonly typeName?: string };
 
 // A language code as a CMS stores one: `de`, `en`, `de-CH`, `pt_BR`, `zh-Hans`.
 const LANGUAGE_ID = /^[A-Za-z]{2,8}(?:[-_][A-Za-z0-9]{1,8})*$/;
@@ -376,7 +378,7 @@ function parseLocalizedStorage(input: unknown): RemoteLocalizedStorage {
     if (languageIn !== 'field' && languageIn !== 'key') {
       throw new Error('Invalid translated field storage.');
     }
-    return { shape, valueType: name(value['valueType']), languageIn };
+    return { shape, ...(value['valueType'] === undefined ? {} : { valueType: name(value['valueType']) }), languageIn };
   }
   if (shape !== 'object') {
     throw new Error('Invalid translated field storage.');

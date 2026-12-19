@@ -146,6 +146,15 @@ test('a version 4 list gets version 4 entries; an empty list follows the site’
   assert.deepEqual(write(list('key'), version4, 'de', 'Guten Tag'), [{ _key: 'de', _type: VALUE_TYPE, value: 'Guten Tag' }], 'an edit adds no `language`');
 });
 
+test('a list whose entries carry no type gets new entries without one', () => {
+  const bare: RemoteLocalizedType = { ...list(), storage: { shape: 'array', languageIn: 'field' } };
+  assert.deepEqual(write(bare, [{ _key: 'a1', language: 'de', value: 'Hallo' }], 'en', 'Hello'), [
+    { _key: 'a1', language: 'de', value: 'Hallo' },
+    { _key: 'fresh', language: 'en', value: 'Hello' },
+  ]);
+  assert.deepEqual(parseRemoteType(bare), bare, 'and crosses the wire so');
+});
+
 test('emptying a language removes its entry, and the last one removes the field', () => {
   const stored = [entry('k1', 'de', 'Hallo'), entry('k2', 'en', 'Hello'), entry('k3', 'en', 'stray')];
   const once = write(list(), stored, 'en', undefined);
@@ -205,6 +214,32 @@ test('a list is taken for translations only when every item is an entry that nam
   assert.equal(localizedListStorage([{ _key: '9f3c', _type: VALUE_TYPE, value: 'a' }]), undefined, 'an entry that names no language');
   assert.equal(localizedListStorage([{ _key: 'de', _type: 'internationalizedArrayString', value: 'a' }]), undefined, 'the list type is not the entry type');
   assert.equal(localizedListStorage([{ _key: 'de', _type: 'block', children: [] }]), undefined, 'rich text is not translations');
+  // Content a script wrote, as the plugin's own examples show it: no `_type`, a language and a value.
+  assert.deepEqual(
+    localizedListStorage([
+      { _key: 'a1', language: 'de', value: 'a' },
+      { language: 'en', value: 'b' },
+    ]),
+    { shape: 'array', languageIn: 'field' },
+  );
+  assert.deepEqual(
+    localizedListStorage([entry('k1', 'de', 'a'), { _key: 'k2', language: 'en', value: 'b' }]),
+    { shape: 'array', valueType: VALUE_TYPE, languageIn: 'field' },
+    'beside typed entries, the type they carry is the list’s',
+  );
+  assert.equal(localizedListStorage([{ _key: 'de', value: 'a' }]), undefined, 'a key alone is no language without the plugin’s type');
+  assert.equal(
+    localizedListStorage([{ _key: 'k', language: 'de', value: 'a', label: 'extra' }]),
+    undefined,
+    'anything more than language and value is some other item',
+  );
+  assert.equal(localizedListStorage([{ _key: 'k', language: 'de' }]), undefined, 'no value, no entry');
+  assert.equal(localizedListStorage([{ _key: 'k', language: 'JavaScript 2015', value: 3 }]), undefined, 'a `language` that is no code');
+  assert.equal(
+    localizedListStorage([entry('k1', 'de', 'a'), { _key: 'k2', _type: 'internationalizedArrayTextValue', language: 'en', value: 'b' }]),
+    undefined,
+    'two entry types are two fields’ content, not one',
+  );
 });
 
 test('a site that lists its languages: a group is a translation only when every key is one of them', () => {
