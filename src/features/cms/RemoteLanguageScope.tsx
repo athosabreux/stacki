@@ -13,9 +13,15 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { documentLanguages, languageTitle, localizedLanguages, localizedValues } from '../../../shared/properties/cmsLocalized';
 import type { RemoteDocumentField } from '../../../shared/properties/cmsRemote';
-import type { RemoteType, RemoteValue } from '../../../shared/properties/cmsRemoteSchema';
+import type { RemoteLanguage, RemoteType, RemoteValue } from '../../../shared/properties/cmsRemoteSchema';
 import { useLocale, useTranslate } from '../../lib/i18n/useTranslate';
 import Dropdown from '../../ui/Dropdown';
+
+/**
+ * Every language the document's translated fields are written in: what a field falls back on where the site's
+ * config lists no languages (cmsLocalized.ts, `editableLanguages`). Empty outside a document's form.
+ */
+export const DocumentLanguagesContext = createContext<readonly RemoteLanguage[]>([]);
 
 /** The one language translated fields show, by its code; undefined shows them all. */
 export const ShownLanguageContext = createContext<string | undefined>(undefined);
@@ -46,21 +52,23 @@ export function RemoteLanguageScope(props: { readonly fields: readonly RemoteDoc
   // A language chosen on one document stays chosen on the next that has it.
   const shown = languages.some((language) => language.id === chosen) ? chosen : ALL_LANGUAGES;
   return (
-    <ShownLanguageContext.Provider value={shown === ALL_LANGUAGES ? undefined : shown}>
-      <div className="remote-cms-language">
-        <Dropdown
-          value={shown}
-          ariaLabel={translate('cmsRemote.localized.language')}
-          // Choosing is a click: hovering a language must not switch the form.
-          livePreview={false}
-          options={[
-            { value: ALL_LANGUAGES, label: translate('cmsRemote.localized.allLanguages') },
-            ...languages.map((language) => ({ value: language.id, label: languageTitle(language, locale) })),
-          ]}
-          onChange={setChosen}
-        />
-      </div>
-      {props.children}
-    </ShownLanguageContext.Provider>
+    <DocumentLanguagesContext.Provider value={languages}>
+      <ShownLanguageContext.Provider value={shown === ALL_LANGUAGES ? undefined : shown}>
+        <div className="remote-cms-language">
+          <Dropdown
+            value={shown}
+            ariaLabel={translate('cmsRemote.localized.language')}
+            // Choosing is a click: hovering a language must not switch the form.
+            livePreview={false}
+            options={[
+              { value: ALL_LANGUAGES, label: translate('cmsRemote.localized.allLanguages') },
+              ...languages.map((language) => ({ value: language.id, label: languageTitle(language, locale) })),
+            ]}
+            onChange={setChosen}
+          />
+        </div>
+        {props.children}
+      </ShownLanguageContext.Provider>
+    </DocumentLanguagesContext.Provider>
   );
 }

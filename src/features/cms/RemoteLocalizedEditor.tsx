@@ -14,16 +14,19 @@
 // label takes the accent colour every filled field's label takes (CmsPropField.tsx),
 // and one that inherits keeps the plain label of an empty field.
 import { useContext } from 'react';
-import { languageTitle, localizedLanguages, localizedValues, withLocalizedValue } from '../../../shared/properties/cmsLocalized';
-import type { RemoteLanguage, RemoteLocalizedType, RemoteSchemaField, RemoteValue } from '../../../shared/properties/cmsRemoteSchema';
+import { editableLanguages, languageTitle, localizedValues, withLocalizedValue } from '../../../shared/properties/cmsLocalized';
+import {
+  remoteList,
+  type RemoteLanguage,
+  type RemoteLocalizedType,
+  type RemoteSchemaField,
+  type RemoteValue,
+} from '../../../shared/properties/cmsRemoteSchema';
 import { useLocale, useTranslate } from '../../lib/i18n/useTranslate';
 import { RemoteField } from './RemoteField';
-import { ShownLanguageContext } from './RemoteLanguageScope';
+import { DocumentLanguagesContext, ShownLanguageContext } from './RemoteLanguageScope';
 import type { RemoteEditContext } from './RemoteValueEditor';
 import { isEmptyValue, remoteKey } from './remoteValues';
-
-// How much of the primary language's text the line under an empty language shows.
-const INHERITED_CHARS_MAX = 140;
 
 export function RemoteLocalizedEditor(props: {
   readonly type: RemoteLocalizedType;
@@ -34,7 +37,7 @@ export function RemoteLocalizedEditor(props: {
   const { type, value } = props;
   const { locale } = useLocale();
   const chosen = useContext(ShownLanguageContext);
-  const languages = localizedLanguages(type, value);
+  const languages = editableLanguages(type, value, useContext(DocumentLanguagesContext));
   const values = localizedValues(type, value);
   const primary = languages[0];
   // A field that is not written in the chosen language shows all of its own, never nothing.
@@ -58,9 +61,7 @@ export function RemoteLocalizedEditor(props: {
               field={languageField(type, language, locale)}
               value={own}
               context={context}
-              onChange={(next) =>
-                props.onChange(withLocalizedValue(type, value, { language: language.id, next: isEmptyValue(next) ? undefined : next }, remoteKey))
-              }
+              onChange={(next) => props.onChange(withLocalizedValue(type, value, { language: language.id, next: cleared(next) ? undefined : next }, remoteKey))}
             />
             {language.id !== primary.id && isEmptyValue(own) && <Inherited from={primary} value={values.get(primary.id)} />}
           </div>
@@ -70,9 +71,25 @@ export function RemoteLocalizedEditor(props: {
   );
 }
 
-// One language's editor is a field of its own: named for the language, of the kind one language holds.
+// Whether an editor emptied its language: it says so with no value, or with a list that holds nothing. Text that
+// is only spaces is text, here as in every other field, so typing a space never deletes a translation.
+function cleared(next: RemoteValue | undefined): boolean {
+  return next === undefined || remoteList(next)?.length === 0;
+}
+
+// One language's editor is a field of its own: named for the language, of the kind one language holds, and held
+// to what the schema asks of that language where it asks anything (a group keyed by language may require `de`
+// alone). What a schema asks of the plugin's list is asked of the list, and stays on the field above.
 function languageField(type: RemoteLocalizedType, language: RemoteLanguage, locale: string): RemoteSchemaField {
-  return { name: language.id, title: languageTitle(language, locale), description: '', required: false, rules: [], type: type.of };
+  const checks = type.languageChecks?.find((check) => check.language === language.id);
+  return {
+    name: language.id,
+    title: languageTitle(language, locale),
+    description: '',
+    required: checks?.required ?? false,
+    rules: checks?.rules ?? [],
+    type: type.of,
+  };
 }
 
 function Inherited(props: { readonly from: RemoteLanguage; readonly value: RemoteValue | undefined }) {
@@ -82,9 +99,8 @@ function Inherited(props: { readonly from: RemoteLanguage; readonly value: Remot
   return (
     <div className="remote-cms-localized-inherits">
       <span>{translate('cmsRemote.localized.inherits', { language: languageTitle(props.from, locale) })}</span>
-      {text !== '' && (
-        <span className="remote-cms-localized-inherited">{text.length > INHERITED_CHARS_MAX ? `${text.slice(0, INHERITED_CHARS_MAX)}…` : text}</span>
-      )}
+      {/* The whole text, cut by the line's own width (remoteCms.css), never by a count. */}
+      {text !== '' && <span className="remote-cms-localized-inherited">{text}</span>}
     </div>
   );
 }

@@ -586,7 +586,14 @@ function translatedGroup(own: string, context: Resolving): RemoteLocalizedType |
     return undefined;
   }
   assert(languages.length >= 2, 'A translated group is written in two languages or more');
-  return { kind: 'localized', storage: { shape: 'object' }, languages, of };
+  // Each language is declared as a field of its own, which may be required or limited by itself.
+  const checks = members.map((member, index) => ({
+    language: names[index] ?? '',
+    required: /\.required\(\)/.test(ownSource(member, 'validation') ?? ''),
+    rules: rulesOf(ownSource(member, 'validation')),
+  }));
+  const stated = checks.some((check) => check.required || check.rules.length > 0);
+  return { kind: 'localized', storage: { shape: 'object' }, languages, of, ...(stated ? { languageChecks: checks } : {}) };
 }
 
 // An object with a name or a title is a type of its own, which a list row names.

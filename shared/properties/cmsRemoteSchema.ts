@@ -53,6 +53,19 @@ export interface RemoteLocalizedType {
    * not edited (text written into what is really rich text or an image would be invalid content).
    */
   readonly unsettled?: true;
+  /**
+   * The checks a schema states for single languages: a group keyed by language declares each language as a field
+   * of its own, which may be required or limited by itself (`de` required, `en` not). Absent where no language
+   * has any. The plugin's list has none: a check on such a field is on the list as a whole, and stays on the field.
+   */
+  readonly languageChecks?: readonly RemoteLanguageChecks[];
+}
+
+/** What a schema asks of one language of a translated field. */
+export interface RemoteLanguageChecks {
+  readonly language: string;
+  readonly required: boolean;
+  readonly rules: readonly RemoteRule[];
 }
 
 /** Every type but a translated one: what a field that is not translated holds, and what one language of a translated field does. */
@@ -352,6 +365,7 @@ function openType(value: Readonly<Record<string, unknown>>, pending: Reading[]):
         languages: parseLanguages(value['languages']),
         of: UNREAD,
         ...(unsettled === true ? { unsettled } : {}),
+        ...(value['languageChecks'] === undefined ? {} : { languageChecks: parseLanguageChecks(value['languageChecks']) }),
       };
       pending.push({
         input: value['of'],
@@ -384,6 +398,18 @@ function parseLocalizedStorage(input: unknown): RemoteLocalizedStorage {
     throw new Error('Invalid translated field storage.');
   }
   return { shape, ...(value['typeName'] === undefined ? {} : { typeName: name(value['typeName']) }) };
+}
+
+function parseLanguageChecks(input: unknown): RemoteLanguageChecks[] {
+  return list(input).map((entry) => {
+    const value = record(entry);
+    const language = text(value['language']);
+    const required = value['required'];
+    if (!isLanguageId(language) || typeof required !== 'boolean') {
+      throw new Error('Invalid language checks.');
+    }
+    return { language, required, rules: list(value['rules']).map(parseRemoteRule) };
+  });
 }
 
 function parseLanguages(input: unknown): RemoteLanguage[] {

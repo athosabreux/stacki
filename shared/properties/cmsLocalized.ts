@@ -72,6 +72,22 @@ export function localizedLanguages(type: RemoteLocalizedType, value: RemoteValue
   return [...type.languages, ...extra];
 }
 
+/**
+ * The languages a field is edited in on a form: its own, and where the site's config lists none (its languages
+ * come from code that only runs in the Studio), the ones the document's other translated fields are written in,
+ * before any only this field's value holds. Without them an empty field could be written in no language at all,
+ * and a field holding one language could never get a second. A group keyed by language has exactly the languages
+ * its schema declares, so nothing is added to it.
+ */
+export function editableLanguages(type: RemoteLocalizedType, value: RemoteValue | undefined, document: readonly RemoteLanguage[]): readonly RemoteLanguage[] {
+  const own = localizedLanguages(type, value);
+  if (type.storage.shape === 'object' || type.languages.length > 0) {
+    return own;
+  }
+  const listed = new Set(document.map((language) => language.id));
+  return [...document, ...own.filter((language) => !listed.has(language.id))];
+}
+
 /** The primary language's value; where it has none, the first language that has one. */
 export function localizedPrimary(type: RemoteLocalizedType, value: RemoteValue | undefined): RemoteValue | undefined {
   const values = localizedValues(type, value);

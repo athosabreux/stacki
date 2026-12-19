@@ -71,6 +71,13 @@ export const suite = defineType({
     defineField({ name: "other", type: "object", fields: [{ name: "fr", type: "string" }, { name: "es", type: "string" }] }),
     defineField({ name: "titled", type: "object", fields: [{ name: "it", type: "string", title: "Italiano" }, { name: "no", type: "string", title: "Norsk" }] }),
     defineField({ name: "mistitled", type: "object", fields: [{ name: "fr", type: "string", title: "From" }, { name: "es", type: "string", title: "Estimate" }] }),
+    defineField({
+      name: "checked", type: "object",
+      fields: [
+        { name: "de", type: "string", validation: (r) => r.required().max(60) },
+        { name: "en", type: "string" },
+      ],
+    }),
     defineField({ name: "plain", type: "string" }),
   ],
   preview: { select: { title: "title.0.value", subtitle: "summary", media: "photos.0" } },
@@ -221,6 +228,23 @@ test('schema: a group of nothing but languages is a translated field; any other 
       'the site’s order, not the schema’s',
     );
     assert.deepEqual(types.named, { kind: 'localized', storage: { shape: 'object', typeName: 'localeString' }, languages: LANGUAGES, of: text });
+    assert.deepEqual(
+      types.checked.languageChecks,
+      [
+        {
+          language: 'de',
+          required: true,
+          rules: [
+            { level: 'error', kind: 'required' },
+            { level: 'error', kind: 'max', limit: 60 },
+          ],
+        },
+        { language: 'en', required: false, rules: [] },
+      ],
+      'what the schema asks of one language is carried to that language',
+    );
+    assert.equal(types.claim.languageChecks, undefined, 'no language asked anything, nothing carried');
+    assert.equal(types.title.languageChecks, undefined, 'a check on the plugin’s list is on the list, and stays on the field');
     // With the site's languages known, no other key is ever guessed to be one.
     for (const name of ['place', 'mixed', 'single', 'labelled', 'distance', 'link', 'other', 'titled', 'mistitled']) {
       assert.equal(types[name].kind, 'object', name);

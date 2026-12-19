@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   documentLanguages,
+  editableLanguages,
   entryLanguage,
   languageTitle,
   localizedLanguages,
@@ -426,6 +427,32 @@ test('the type crosses the wire whole, and each invalid form is refused', () => 
   assert.deepEqual(parseRemoteType({ ...list(), unsettled: true }), { ...list(), unsettled: true }, 'a field whose kind is not known says so across the wire');
   assert.throws(bad({ unsettled: false }), /Invalid translated field/, 'settled is said by leaving it out');
   assert.throws(bad({ unsettled: 'yes' }), /Invalid translated field/);
+});
+
+test('checks a schema states for single languages cross the wire', () => {
+  const checked = { ...group(), languageChecks: [{ language: 'de', required: true, rules: [{ level: 'error', kind: 'max', limit: 60 }] }] };
+  assert.deepEqual(parseRemoteType(checked), checked);
+  const bad = (languageChecks: unknown) => () => parseRemoteType({ ...group(), languageChecks });
+  assert.throws(bad([{ language: 'de', rules: [] }]), /Invalid language checks/);
+  assert.throws(bad([{ language: 'not a code', required: true, rules: [] }]), /Invalid language checks/);
+  assert.throws(bad([{ language: 'de', required: true, rules: [{ level: 'error', kind: 'shout' }] }]), /Unknown rule/);
+  assert.throws(bad('de'), /Expected a list/);
+});
+
+test('a field of a site whose config lists no languages is edited in the document’s languages', () => {
+  const unlisted: RemoteLocalizedType = { ...list(), languages: [] };
+  const document = [
+    { id: 'de', title: '' },
+    { id: 'en', title: '' },
+  ];
+  const ids = (type: RemoteLocalizedType, value: RemoteValue | undefined, languages = document) =>
+    editableLanguages(type, value, languages).map((language) => language.id);
+  assert.deepEqual(ids(unlisted, undefined), ['de', 'en'], 'an empty field can be written in the languages its neighbours are');
+  assert.deepEqual(ids(unlisted, [entry('k', 'de', 'Hallo')]), ['de', 'en'], 'a field holding one language can get the second');
+  assert.deepEqual(ids(unlisted, [entry('k', 'fr', 'Salut')]), ['de', 'en', 'fr'], 'a language only this field holds comes after');
+  assert.deepEqual(ids(unlisted, undefined, []), [], 'no document around it, nothing added');
+  assert.deepEqual(ids(list(), undefined, [{ id: 'fr', title: '' }]), ['de', 'en'], 'a site that lists its languages is edited in those');
+  assert.deepEqual(ids(group(), undefined, [{ id: 'fr', title: '' }]), ['de', 'en'], 'a group has the languages its schema declares');
 });
 
 test('a field whose kind is not known is never written', () => {

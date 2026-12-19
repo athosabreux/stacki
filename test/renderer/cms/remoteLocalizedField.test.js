@@ -267,6 +267,70 @@ test('a translated group added to a list is an item like any other: keyed, and t
   }
 });
 
+test('text that is only spaces is text: it never deletes a translation', async () => {
+  const stored = [entry('k1', 'de', 'Seeblick'), entry('k2', 'en', 'Lake view')];
+  const mounted = await mountField(listType, stored);
+  try {
+    await type(controlOf(mounted.container, 'en'), ' ');
+    assert.deepEqual(mounted.changes.at(-1), [stored[0], entry('k2', 'en', ' ')], 'the entry stays, holding what was typed');
+    await type(controlOf(mounted.container, 'en'), '');
+    assert.deepEqual(mounted.changes.at(-1), [stored[0]], 'only an emptied editor removes it');
+  } finally {
+    await mounted.close();
+  }
+});
+
+test('the line under an inheriting language shows the primary text whole', async () => {
+  const long = 'Ein sehr langer Satz. '.repeat(40).trim();
+  const mounted = await mountField(listType, [entry('k1', 'de', long)]);
+  try {
+    assert.equal(mounted.container.querySelector('.remote-cms-localized-inherited').textContent, long, 'cut by the line’s width, never by a count');
+  } finally {
+    await mounted.close();
+  }
+});
+
+test('a field of a site whose config lists no languages takes them from the document around it', async () => {
+  const unlisted = { ...listType, languages: [] };
+  const neighbour = { ...field(unlisted), name: 'summary', value: [entry('n1', 'de', 'Kurz'), entry('n2', 'en', 'Short')] };
+  const empty = { ...field(unlisted), value: undefined };
+  const changes = [];
+  const element = React.createElement(
+    view.RemoteLanguageScope,
+    { fields: [neighbour, empty] },
+    React.createElement(view.RemoteField, { field: empty, value: undefined, context: CONTEXT, onChange: (next) => changes.push(next) }),
+  );
+  const mounted = await mount(element);
+  try {
+    assert.equal(controls(mounted.container).length, 2, 'an empty field can be typed into, in the languages its neighbours are written in');
+    await type(controlOf(mounted.container, 'en'), 'Lake view');
+    const { _key: key, ...added } = changes.at(-1)[0];
+    assert.deepEqual(added, { _type: VALUE_TYPE, language: 'en', value: 'Lake view' });
+    assert.ok(key);
+  } finally {
+    await mounted.close();
+  }
+  const alone = await mountField(unlisted, [entry('k1', 'de', 'Seeblick')]);
+  try {
+    assert.equal(controls(alone.container).length, 1, 'outside a document’s form a field knows only its own languages');
+  } finally {
+    await alone.close();
+  }
+});
+
+test('what the schema asks of one language is asked in that language’s editor', async () => {
+  const checked = { ...groupType, of: text, languageChecks: [{ language: 'de', required: true, rules: [{ level: 'error', kind: 'max', limit: 5 }] }] };
+  const mounted = await mountField(checked, { de: 'Zu lang hier', en: 'Fine at any length' });
+  try {
+    assert.ok(editorOf(mounted.container, 'de').querySelector('.remote-cms-field.is-required'), 'the required language says so');
+    assert.ok(editorOf(mounted.container, 'de').querySelector('.remote-cms-field.is-invalid'), 'and what breaks its rule is marked');
+    assert.ok(editorOf(mounted.container, 'en').querySelector('.remote-cms-field.is-required') === null);
+    assert.ok(editorOf(mounted.container, 'en').querySelector('.remote-cms-field.is-invalid') === null);
+  } finally {
+    await mounted.close();
+  }
+});
+
 test('a field whose kind is not known offers no editor, so nothing of the wrong kind can be written', async () => {
   const mounted = await mountField({ ...listType, unsettled: true }, undefined);
   try {
