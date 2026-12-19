@@ -83,6 +83,9 @@ export const messages = {
   'shell.dynamicPicker.title': 'Welchen Eintrag die Arbeitsfläche zeigt',
   'shell.localeSwitcher.title': 'Welche Sprache die Leinwand zeigt',
   'shell.localeSwitcher.primary': 'Primärsprache',
+  'shell.localeSwitcher.current': 'Aktuelle Sprache: {name}',
+  'shell.localeSwitcher.manage': 'Alle Sprachen verwalten',
+  'shell.localeSwitcher.search': 'Sprachen suchen',
   'shell.flush.conflictNamed':
     '{name} hat ungespeicherte Änderungen, die mit einer Änderung auf dem Datenträger in Konflikt stehen. Lade die Datei neu oder prüfe sie zuerst im Code.',
   'shell.flush.conflictPage':
@@ -209,6 +212,16 @@ export const messages = {
   'shell.titleBar.openInBrowser': 'Im Browser öffnen',
   'shell.titleBar.terminalHide': 'Terminal ausblenden ({shortcut})',
   'shell.titleBar.terminalShow': 'Terminal anzeigen ({shortcut})',
+  'shell.translation.inherited': 'Erbt von {primary}',
+  'shell.translation.own': 'Eigener Text für {language}',
+  'shell.translation.placeInherited': '{key} · {language}, erbt von {primary}',
+  'shell.translation.primary': '{language} ist die Primärsprache',
+  'shell.translation.readOnly': '{language} hat für diesen Text in {file} keinen Eintrag, der sich von hier aus anlegen lässt: Bearbeite die Datei direkt.',
+  'shell.translation.reset': 'Auf geerbten Text zurücksetzen',
+  'shell.translation.settingsInvalid': '.stacki/i18n.json wird nicht gelesen: {reason}',
+  'shell.translation.showCode': 'Code anzeigen',
+  'shell.translation.showText': 'Als Text bearbeiten',
+  'shell.translation.tip': '{key} in {file}', // same
   'shell.viewAs.back': 'Zurück zu Admin',
   'shell.viewAs.stop': 'Ansicht als andere Rolle beenden',
   'shell.viewAs.viewing': 'Ansicht als {name}',

@@ -83,6 +83,9 @@ export const messages = {
   'shell.dynamicPicker.title': 'Welk item het canvas toont',
   'shell.localeSwitcher.title': 'Welke taal het canvas toont',
   'shell.localeSwitcher.primary': 'Primair',
+  'shell.localeSwitcher.current': 'Huidige taal: {name}',
+  'shell.localeSwitcher.manage': 'Alle talen beheren',
+  'shell.localeSwitcher.search': 'Talen zoeken',
   'shell.flush.conflictNamed':
     '{name} heeft niet-opgeslagen bewerkingen die conflicteren met een wijziging op schijf. Laad het opnieuw of bekijk het eerst in code.',
   'shell.flush.conflictPage':
@@ -209,6 +212,16 @@ export const messages = {
   'shell.titleBar.openInBrowser': 'Openen in browser',
   'shell.titleBar.terminalHide': 'Terminal verbergen ({shortcut})',
   'shell.titleBar.terminalShow': 'Terminal tonen ({shortcut})',
+  'shell.translation.inherited': 'Overgenomen van {primary}',
+  'shell.translation.own': 'Eigen tekst in {language}',
+  'shell.translation.placeInherited': '{key} · {language}, overgenomen van {primary}',
+  'shell.translation.primary': '{language} is de primaire taal',
+  'shell.translation.readOnly': '{language} heeft voor deze tekst geen item in {file} dat hier kan worden toegevoegd: bewerk dat bestand.',
+  'shell.translation.reset': 'Terugzetten naar overgenomen tekst',
+  'shell.translation.settingsInvalid': '.stacki/i18n.json wordt niet gelezen: {reason}',
+  'shell.translation.showCode': 'Code tonen',
+  'shell.translation.showText': 'Als tekst bewerken',
+  'shell.translation.tip': '{key} in {file}', // same
   'shell.viewAs.back': 'Terug naar Admin',
   'shell.viewAs.stop': 'Stoppen met bekijken als andere rol',
   'shell.viewAs.viewing': 'Bekijken als {name}',

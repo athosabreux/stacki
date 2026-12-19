@@ -521,7 +521,15 @@ export function UrlGroup({ app, trailing, beside }: { readonly app: ShellView; r
       </div>
       {beside}
       {/* Which language the canvas shows, on a site built in several (Webflow's locale switcher). */}
-      <LocaleSwitcher projectPath={app.project.path} liveUrl={liveUrl} onRoute={(route) => followCanvasRoute(app, route)} />
+      <LocaleSwitcher
+        projectPath={app.project.path}
+        liveUrl={liveUrl}
+        onRoute={(route) => followCanvasRoute(app, route)}
+        onManage={() => {
+          requestSettingsSection('config');
+          app.setLeftTab('projectSettings');
+        }}
+      />
       {/* Which entry of a dynamic route the canvas is showing. The template
           is what gets edited either way — this only changes the data it's
           rendered against. */}

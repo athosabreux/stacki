@@ -130,3 +130,14 @@ function prefixesDefault(options: readonly OptionView[]): boolean {
 function firstSegment(route: string): string {
   return route.split('/').find((segment) => segment !== '') ?? '';
 }
+
+/** The language's own name ("Deutsch", "English"), as Webflow lists them; its code where the platform knows no name. */
+export function localeName(code: string): string {
+  let name: string = code;
+  try {
+    name = new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? code;
+  } catch {
+    name = code;
+  }
+  return name.charAt(0).toLocaleUpperCase(code) + name.slice(1);
+}
