@@ -8,14 +8,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TranslationLocales, TranslationText } from '../../editor/translationText';
 import { onCanvasTextRefresh, requestCanvasTextRefresh } from '../../features/preview/canvasTextRefresh';
-import type { PropFieldExtra, PropFieldExtras } from '../../features/props/propFieldExtras';
+import type { PropFieldExtra, PropFieldExtras, PropFieldTranslationOutcome } from '../../features/props/propFieldExtras';
 import { canvasLocales } from '../../features/siteLocales/canvasLocales';
 import type { Translator } from '../../lib/i18n/localeContext';
 import { projectRelativePath } from '../../lib/projectPath';
 import { useSameValue } from '../../lib/sameValue';
 import { useLiveValue } from '../../ui/liveValue';
 import type { ShellView } from '../App';
-import { commitTranslation, resetTranslation, translationSession, type TranslationDocument, type TranslationWords } from '../model/canvasTranslationText';
+import {
+  commitFreshTranslation,
+  resetFreshTranslation,
+  translationSession,
+  type TranslationDocument,
+  type TranslationWords,
+} from '../model/canvasTranslationText';
 import { expressionProps, translationField } from '../model/translationFieldModel';
 import { boundTextHost } from './desktopCanvasText';
 import { translationWords } from './translationWords';
@@ -51,6 +57,8 @@ export function useTranslationFields(
   const latest = useRef(app);
   latest.current = app;
   const [texts, setTexts] = useState<Texts>(NO_TEXTS);
+  // The complaint last made about `.stacki/i18n.json`, kept for this panel so it is said once.
+  const settingsIssue = useRef<string | undefined>(undefined);
   const [refreshes, setRefreshes] = useState(0);
   useEffect(() => onCanvasTextRefresh(() => setRefreshes((count) => (count + 1) % 1_000_000)), []);
   const context = useTranslationContext(latest, translate, path, source, locales);
@@ -61,7 +69,7 @@ export function useTranslationFields(
       return undefined;
     }
     const read = async (): Promise<void> => {
-      const session = translationSession(context.document, boundTextHost(latest.current), { locales: () => context.locales }, context.words);
+      const session = translationSession(context.document, boundTextHost(latest.current), { locales: () => context.locales, settingsIssue }, context.words);
       const found = new Map<string, TranslationText>();
       for (const { name, expression } of expressions) {
         const text = await session.resolve(expression);
@@ -82,26 +90,50 @@ export function useTranslationFields(
     return () => {
       current = false;
     };
-  }, [context, expressions, refreshes]);
+  }, [context, expressions, refreshes, settingsIssue]);
+  // Writes go one after another, each reading the files as the one before it left them: a second edit made before
+  // the panel has read the first one's result is still written against what is on disk, never against what was shown.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
   return useMemo(() => {
     if (context === undefined || texts.size === 0) {
       return base;
     }
-    const failed = (error: unknown): void => latest.current.showToast(error instanceof Error ? error.message : String(error));
+    const failed = (error: unknown): 'refused' => {
+      latest.current.showToast(error instanceof Error ? error.message : String(error));
+      return 'refused';
+    };
+    const fresh = (expression: string) => ({
+      document: freshDocument(context.document, latest.current),
+      host: boundTextHost(latest.current),
+      translations: { locales: () => context.locales, settingsIssue },
+      words: context.words,
+      expression,
+    });
+    const queued = (work: () => Promise<void>): Promise<PropFieldTranslationOutcome> => {
+      const run = queue.current.then(work).then((): PropFieldTranslationOutcome => 'written', failed);
+      queue.current = run;
+      return run;
+    };
     return (name: string): PropFieldExtra | undefined => {
       const extra = base?.(name);
       const text = texts.get(name);
-      if (text === undefined) {
+      const expression = expressions.find((entry) => entry.name === name)?.expression;
+      if (text === undefined || expression === undefined) {
         return extra;
       }
-      const commit = { document: context.document, host: boundTextHost(latest.current), words: context.words, text };
       const translation = translationField(text, context.words, translate, {
-        commit: (value) => void commitTranslation({ ...commit, value }).catch(failed),
-        reset: () => void resetTranslation(commit).catch(failed),
+        commit: (value) => queued(() => commitFreshTranslation({ ...fresh(expression), value })),
+        reset: () => void queued(() => resetFreshTranslation(fresh(expression))),
       });
       return { ...extra, translation };
     };
-  }, [base, context, texts, translate]);
+  }, [base, context, expressions, settingsIssue, texts, translate]);
+}
+
+// The open file as it is now: a dictionary kept in the page itself changes the page's source with every write.
+function freshDocument(document: TranslationDocument, app: ShellView): TranslationDocument {
+  const state = app.pageState;
+  return state?.editable === true && state.parsedFrom === state.source ? { ...document, source: state.source } : document;
 }
 
 interface TranslationContext {

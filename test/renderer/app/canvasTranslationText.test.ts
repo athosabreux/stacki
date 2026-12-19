@@ -30,7 +30,15 @@ function load<T>(file: string, check: (value: unknown) => value is T): T {
   return loaded;
 }
 
-const { canvasTranslationEdits, translationPropReader, translationSession, resetTranslation } = load('src/app/model/canvasTranslationText.ts', isCanvas);
+const {
+  canvasTranslationEdits,
+  translationPropReader,
+  translationSession,
+  resetTranslation,
+  commitTranslation,
+  commitFreshTranslation,
+  resetFreshTranslation,
+} = load('src/app/model/canvasTranslationText.ts', isCanvas);
 const { translationField, expressionProps } = load('src/app/model/translationFieldModel.ts', isField);
 
 const PAGE = 'src/pages/index.astro';
@@ -51,7 +59,7 @@ const UI = [
   '  "nav.about": { de: "Über uns" },',
   '  "card.title": { de: "Karte", en: "Card" },',
   '};',
-  'export const uebersetzer = (locale: string) => (key: keyof typeof ui) => ui[key][locale];',
+  'export const uebersetzer = (locale: string) => (key: keyof typeof ui) => ui[key][locale] ?? ui[key].de;',
   '',
 ].join('\n');
 
@@ -78,13 +86,17 @@ interface Project {
   readonly files: Map<string, string>;
   readonly history: { readonly file: string; readonly before: string; readonly after: string }[];
   readonly reports: string[];
+  /** The project's own memory of its last complaint about the settings file, as a window keeps one. */
+  readonly settingsIssue: { current: string | undefined };
   readonly host: BoundTextHost;
+  readonly redo: () => void;
   readonly document: CanvasTextDocument;
 }
 
 function project(page: ReturnType<typeof pageOf>, extra: Readonly<Record<string, string>> = { [DICTIONARY]: UI }): Project {
   const files = new Map<string, string>([[PAGE, page.source], ...Object.entries(extra)]);
   const history: Project['history'] = [];
+  const undone: Project['history'] = [];
   const reports: string[] = [];
   const host: BoundTextHost = {
     readModule: (fromFile, spec) => {
@@ -104,8 +116,16 @@ function project(page: ReturnType<typeof pageOf>, extra: Readonly<Record<string,
       const last = history.pop();
       assert.ok(last !== undefined, 'there is a step to undo');
       files.set(last.file, last.before);
+      undone.push(last);
       return Promise.resolve();
     },
+  };
+  const redo = (): void => {
+    const next = undone.pop();
+    assert.ok(next !== undefined, 'there is a step to redo');
+    assert.equal(files.get(next.file), next.before, 'a redo starts from the bytes its step started from');
+    files.set(next.file, next.after);
+    history.push(next);
   };
   const document: CanvasTextDocument = {
     file: PAGE,
@@ -121,11 +141,11 @@ function project(page: ReturnType<typeof pageOf>, extra: Readonly<Record<string,
     report: (message) => reports.push(message),
     loadContent: () => Promise.resolve([]),
   };
-  return { files, history, reports, host, document };
+  return { files, history, reports, settingsIssue: { current: undefined }, host, redo, document };
 }
 
 function edits(target: Project, shown: TranslationLocales | undefined) {
-  const session = translationSession(target.document, target.host, { locales: () => shown }, WORDS);
+  const session = translationSession(target.document, target.host, { locales: () => shown, settingsIssue: target.settingsIssue }, WORDS);
   return canvasTranslationEdits(target.document, target.host, WORDS, session);
 }
 
@@ -178,7 +198,7 @@ test('a language the dictionary has no part for is refused by name and never wri
     'export const ui = {',
     '  de: { "nav.home": "Start" },',
     '};',
-    'export const uebersetzer = (locale: string) => (key: string) => key;',
+    'export const uebersetzer = (locale: string) => (key: string) => ui[locale]?.[key] ?? ui.de[key];',
     '',
   ].join('\n');
   const target = project(pageOf(['txt("nav.home")']), { [DICTIONARY]: perLanguage });
@@ -217,7 +237,7 @@ test('a dictionary in the page’s own frontmatter is written through the page�
 
 test('a prop fed by a translation call is read as one; any other binding goes to the reader it had', async () => {
   const target = project(pageOf(['txt("nav.home")']));
-  const session = translationSession(target.document, target.host, { locales: () => locales('en') }, WORDS);
+  const session = translationSession(target.document, target.host, { locales: () => locales('en'), settingsIssue: target.settingsIssue }, WORDS);
   const asked: string[] = [];
   const read = translationPropReader({ document: target.document, host: target.host, words: WORDS, session }, (expression) => {
     asked.push(expression);
@@ -233,7 +253,7 @@ test('a prop fed by a translation call is read as one; any other binding goes to
 
 test('Reset removes the language’s entry as one undo step', async () => {
   const target = project(pageOf(['txt("nav.home")']));
-  const session = translationSession(target.document, target.host, { locales: () => locales('en') }, WORDS);
+  const session = translationSession(target.document, target.host, { locales: () => locales('en'), settingsIssue: target.settingsIssue }, WORDS);
   const text = await session.resolve('txt("nav.home")');
   assert.ok(text !== undefined);
   await resetTranslation({ document: target.document, host: target.host, words: WORDS, text });
@@ -251,9 +271,9 @@ test('a settings file that does not parse is said once and the texts are read wi
 test('the Settings panel’s field says whose words it shows and offers Reset only where there is an entry to remove', async () => {
   const translate: Parameters<typeof translationField>[2] = (key, values) => `${key}${values === undefined ? '' : ` ${JSON.stringify(values)}`}`;
   const target = project(pageOf(['txt("nav.home")']));
-  const actions = { commit: () => undefined, reset: () => undefined };
+  const actions = { commit: () => Promise.resolve('written' as const), reset: () => undefined };
   const fieldFor = async (current: string, expression: string, codes?: readonly string[]) => {
-    const session = translationSession(target.document, target.host, { locales: () => locales(current, codes) }, WORDS);
+    const session = translationSession(target.document, target.host, { locales: () => locales(current, codes), settingsIssue: target.settingsIssue }, WORDS);
     const text: TranslationText | undefined = await session.resolve(expression);
     assert.ok(text !== undefined);
     return translationField(text, WORDS, translate, actions);
@@ -284,4 +304,94 @@ test('only props set to an expression can be a translation call', () => {
     [{ name: 'heading', expression: 't("a")' }],
   );
   assert.deepEqual(expressionProps(undefined), []);
+});
+
+test('an edit, its Undo and its Redo each leave exactly the bytes they should, for a replaced and for an added entry', async () => {
+  const target = project(pageOf(['txt("nav.home")', 'txt("nav.about")']));
+  const [home, about] = await edits(target, locales('en'));
+  assert.ok(home !== undefined && about !== undefined);
+  const replaced = UI.replace('en: "Home"', 'en: "Homepage"');
+  await home.apply('Homepage');
+  assert.equal(target.files.get(DICTIONARY), replaced);
+  await target.host.undo?.();
+  assert.equal(target.files.get(DICTIONARY), UI);
+  target.redo();
+  assert.equal(target.files.get(DICTIONARY), replaced);
+  // The catalog is read again after a write (the host asks for it); the next edit is made against the new bytes.
+  const [, aboutNow] = await edits(target, locales('en'));
+  assert.ok(aboutNow !== undefined);
+  const added = replaced.replace('{ de: "Über uns" }', '{ de: "Über uns", en: "About us" }');
+  await aboutNow.apply('About us');
+  assert.equal(target.files.get(DICTIONARY), added);
+  await target.host.undo?.();
+  assert.equal(target.files.get(DICTIONARY), replaced);
+  await target.host.undo?.();
+  assert.equal(target.files.get(DICTIONARY), UI);
+  target.redo();
+  target.redo();
+  assert.equal(target.files.get(DICTIONARY), added);
+  // A text read before the other edit is stale, and is refused instead of written over the newer bytes.
+  await assert.rejects(about.apply('Stale'), /changed/);
+  assert.equal(target.files.get(DICTIONARY), added);
+});
+
+test('two quick edits from the Settings panel are each written against the file as the one before left it', async () => {
+  const target = project(pageOf(['txt("nav.home")']));
+  const fresh = (expression: string) => ({
+    document: target.document,
+    host: target.host,
+    translations: { locales: () => locales('en'), settingsIssue: target.settingsIssue },
+    words: WORDS,
+    expression,
+  });
+  // Both edits are asked for before the panel could have read the first one's result.
+  const stale = await translationSession(target.document, target.host, { locales: () => locales('en'), settingsIssue: target.settingsIssue }, WORDS).resolve(
+    'txt("nav.home")',
+  );
+  assert.ok(stale !== undefined);
+  await commitFreshTranslation({ ...fresh('txt("nav.home")'), value: 'Homepage' });
+  await commitFreshTranslation({ ...fresh('txt("nav.home")'), value: 'Welcome home' });
+  assert.equal(target.files.get(DICTIONARY), UI.replace('en: "Home"', 'en: "Welcome home"'));
+  assert.equal(target.history.length, 2);
+  // The same edit against the text read before either write is what used to be refused.
+  await assert.rejects(commitTranslation({ document: target.document, host: target.host, words: WORDS, text: stale, value: 'Third' }), /changed/);
+  // An added entry, then its Reset, then a Reset with nothing left to remove: one step each, and none for the last.
+  await commitFreshTranslation({ ...fresh('txt("nav.about")'), value: 'About us' });
+  await resetFreshTranslation(fresh('txt("nav.about")'));
+  await resetFreshTranslation(fresh('txt("nav.about")'));
+  assert.equal(target.files.get(DICTIONARY), UI.replace('en: "Home"', 'en: "Welcome home"'));
+  assert.equal(target.history.length, 4);
+  await assert.rejects(commitFreshTranslation({ ...fresh('other("x")'), value: 'x' }), /changed/, 'an expression that is no translation any more');
+});
+
+test('an entry that holds no words is the language’s own: the canvas shows the primary’s, the field is empty with Reset', async () => {
+  const empty = UI.replace('"nav.about": { de: "Über uns" }', '"nav.about": { de: "Über uns", en: "" }');
+  const target = project(pageOf(['txt("nav.about")']), { [DICTIONARY]: empty });
+  const [about] = await edits(target, locales('en'));
+  assert.ok(about !== undefined);
+  assert.equal(about.target.value, 'Über uns', 'the words the page shows in its place are the ones to find');
+  await about.apply('Über uns');
+  assert.equal(target.history.length, 0, 'typing the shown words back writes nothing');
+  const session = translationSession(target.document, target.host, { locales: () => locales('en'), settingsIssue: target.settingsIssue }, WORDS);
+  const text = await session.resolve('txt("nav.about")');
+  assert.ok(text !== undefined);
+  const field = translationField(text, WORDS, (key) => key, { commit: () => Promise.resolve('written' as const), reset: () => undefined });
+  assert.deepEqual([field.value, field.placeholder, field.state, field.onReset === undefined], ['', 'Über uns', 'own', false]);
+  await about.apply('About us');
+  assert.equal(target.files.get(DICTIONARY), empty.replace('en: ""', 'en: "About us"'));
+});
+
+test('a language that is another one’s object under a second name is refused by name on the canvas', async () => {
+  const aliased = [
+    'const de = { "nav.home": "Start" };',
+    'export const ui = { de, en: de };',
+    'export const uebersetzer = (locale: string) => (key: string) => ui[locale][key] ?? ui.de[key];',
+    '',
+  ].join('\n');
+  const target = project(pageOf(['txt("nav.home")']), { [DICTIONARY]: aliased });
+  const [home] = await edits(target, locales('en'));
+  assert.ok(home !== undefined);
+  assert.deepEqual(home.bound, { kind: 'blocked', expression: 'nav.home · en < de', file: DICTIONARY, reason: 'missing' });
+  await assert.rejects(home.apply('Home'), /en cannot be added/);
+  assert.equal(target.files.get(DICTIONARY), aliased);
 });

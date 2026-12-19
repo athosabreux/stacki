@@ -53,8 +53,15 @@ export function TranslationField({ state, translation, onShowCode }: Translation
   const commit = (): void => {
     const now = pending.current;
     if (now.commit !== undefined && now.draft !== now.value && now.draft !== handed.current) {
-      handed.current = now.draft;
-      now.commit(now.draft);
+      const words = now.draft;
+      handed.current = words;
+      // Words the host refused are forgotten, so the same words can be tried again.
+      const forget = (): void => {
+        if (handed.current === words) {
+          handed.current = undefined;
+        }
+      };
+      now.commit(words).then((outcome) => (outcome === 'refused' ? forget() : undefined), forget);
     }
   };
   // Words still in the field when it goes away (another element is selected) are written, as leaving the field writes them.
@@ -103,6 +110,7 @@ export function TranslationField({ state, translation, onShowCode }: Translation
       <AutoTextarea
         value={draft}
         aria-label={name}
+        placeholder={translation.placeholder}
         readOnly={onCommit === undefined}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={commit}

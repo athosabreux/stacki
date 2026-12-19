@@ -17,7 +17,7 @@ export function translationField(
   text: TranslationText,
   words: Pick<TranslationWords, 'readOnly'>,
   translate: Translator,
-  actions: { readonly commit: (value: string) => void; readonly reset: () => void },
+  actions: { readonly commit: NonNullable<PropFieldTranslation['onCommit']>; readonly reset: () => void },
 ): PropFieldTranslation {
   const language = localeName(text.locale);
   const primary = localeName(text.primary);
@@ -31,6 +31,8 @@ export function translationField(
         : translate('shell.translation.primary', { language });
   return {
     value: text.value,
+    // An entry of its own that holds no words stands for the primary's, which the page shows in their place.
+    placeholder: text.state === 'own' ? (text.inherited ?? '') : '',
     state: text.state,
     note,
     tip: translate('shell.translation.tip', { key: text.key, file: text.file }),

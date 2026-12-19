@@ -17,6 +17,7 @@ import { assert } from '../../../shared/core/assert';
 import {
   createTranslationResolver,
   removeTranslationText,
+  shownWords,
   writeTranslationText,
   type TranslationLocales,
   type TranslationResolver,
@@ -28,9 +29,15 @@ import { reportActionToast } from '../../ui/errorNotices';
 import { toastTicket } from '../../ui/toastRelevance';
 import type { BoundPropText, BoundTextHost } from './canvasBoundText';
 
-/** What the host says about the site's languages: which one the canvas shows now, or undefined on a site in one language. */
+/** What the host says about the site's languages, and what it remembers between readings. */
 export interface TranslationHost {
+  /** Which language the canvas shows now, or undefined on a site in one language. */
   readonly locales: () => TranslationLocales | undefined;
+  /**
+   * The complaint last made about `.stacki/i18n.json`, held by whoever owns the readings (a window, a test) so the same
+   * broken file is said once and not on every rebuild of the catalog.
+   */
+  readonly settingsIssue: { current: string | undefined };
 }
 
 /** The words this module raises, in the person's language. */
@@ -55,17 +62,21 @@ export interface TranslationSession {
   readonly resolve: (expression: string) => Promise<TranslationText | undefined>;
 }
 
-// A settings file that does not parse is said once per message, not on every rebuild of the catalog.
-let settingsComplaint: string | undefined;
-
-async function settingsOf(document: TranslationDocument, host: BoundTextHost, words: TranslationWords): Promise<TranslationSettings | undefined> {
+// A settings file that does not parse is said once per message, and the texts are read as if it were not there.
+async function settingsOf(
+  document: TranslationDocument,
+  host: BoundTextHost,
+  translations: TranslationHost,
+  words: TranslationWords,
+): Promise<TranslationSettings | undefined> {
   const read = readTranslationSettings(await host.readFile(TRANSLATION_SETTINGS_FILE));
+  const issue = translations.settingsIssue;
   if (read.ok) {
-    settingsComplaint = undefined;
+    issue.current = undefined;
     return read.value;
   }
-  if (settingsComplaint !== read.error) {
-    settingsComplaint = read.error;
+  if (issue.current !== read.error) {
+    issue.current = read.error;
     document.report(words.settingsInvalid(read.error));
   }
   return undefined;
@@ -88,7 +99,7 @@ export function translationSession(
       readModule: host.readModule,
       readFile: host.readFile,
       locales,
-      settings: await settingsOf(document, host, words),
+      settings: await settingsOf(document, host, translations, words),
     });
   };
   return {
@@ -150,17 +161,19 @@ export async function canvasTranslationEdits(
   }
   const edits: CanvasTextEdit[] = [];
   for (const { printed, text } of texts) {
-    if (!text.value.trim() || text.value.length > CANVAS_TEXT_LIMIT) {
+    // The words the page shows: the language's own, or the primary's where its own are missing or empty.
+    const shown = shownWords(text);
+    if (!shown.trim() || shown.length > CANVAS_TEXT_LIMIT) {
       continue;
     }
     const bound = boundOf(document, host, words, text, uses.get(text.key) ?? 1);
-    const target = canvasTextTarget(printed.node, printed.parent, text.value, 'Edit source', document.pathFor);
+    const target = canvasTextTarget(printed.node, printed.parent, shown, 'Edit source', document.pathFor);
     if (target !== undefined) {
       edits.push({
         // A text that cannot be written has no words to match: its double click says why (canvasBoundText.ts blockedEdit).
         target: bound.kind === 'blocked' ? { ...target, value: '' } : target,
         bound,
-        apply: (value) => commitTranslation({ document, host, words, text, value: canvasTypedText(text.value, value) }),
+        apply: (value) => commitTranslation({ document, host, words, text, value: canvasTypedText(shown, value) }),
       });
     }
   }
@@ -189,15 +202,16 @@ export function translationPropReader(
     if (text === undefined) {
       return otherwise(expression);
     }
-    if (!text.value.trim() || text.value.length > CANVAS_TEXT_LIMIT) {
+    const shown = shownWords(text);
+    if (!shown.trim() || shown.length > CANVAS_TEXT_LIMIT) {
       return undefined;
     }
     const bound = boundOf(document, host, words, text, 1);
     return {
-      value: bound.kind === 'blocked' ? '' : text.value,
+      value: bound.kind === 'blocked' ? '' : shown,
       source: `${text.file}\u0000${text.key}\u0000${text.locale}`,
       bound,
-      apply: (typed) => commitTranslation({ document, host, words, text, value: canvasTypedText(text.value, typed) }),
+      apply: (typed) => commitTranslation({ document, host, words, text, value: canvasTypedText(shown, typed) }),
     };
   };
 }
@@ -210,10 +224,16 @@ interface Commit {
   readonly value: string;
 }
 
-/** Writes the words to the language's entry as one undo step. The words already shown write nothing, so looking at an inherited text never creates an entry. */
+/**
+ * Writes the words to the language's entry as one undo step. The words the page already shows write nothing, so looking
+ * at an inherited text never creates an entry, and neither does emptying one that has none.
+ */
 export async function commitTranslation(commit: Commit): Promise<void> {
   const { words, text, value } = commit;
-  if (value === text.value) {
+  // An entry that is empty, or missing, shows the primary's words: typing those same words back changes nothing.
+  const sameAsShown = text.value === '' || text.state === 'inherited' ? value === shownWords(text) : false;
+  const unchanged = value === text.value || sameAsShown || (text.state === 'inherited' && value === '');
+  if (unchanged) {
     return;
   }
   const write = text.write;
@@ -227,7 +247,43 @@ export async function commitTranslation(commit: Commit): Promise<void> {
 export async function resetTranslation(commit: Omit<Commit, 'value'>): Promise<void> {
   const removal = commit.text.reset;
   assert(removal !== undefined, 'Only a text with an entry of its own is reset');
-  await writeFile(commit, removal.start, (before) => removeTranslationText(before, removal));
+  const [first] = removal.cuts;
+  assert(first !== undefined, 'A removal takes something out');
+  await writeFile(commit, first.start, (before) => removeTranslationText(before, removal));
+}
+
+interface FreshCommit {
+  readonly document: TranslationDocument;
+  readonly host: BoundTextHost;
+  readonly translations: TranslationHost;
+  readonly words: TranslationWords;
+  /** The expression the text is read from again, as the files are now. */
+  readonly expression: string;
+}
+
+// The text an expression reads now. A text read earlier may describe a file as it no longer is (an edit just before
+// this one changed it), and a write against it would be refused as "changed on disk".
+async function readAgain(fresh: FreshCommit): Promise<TranslationText> {
+  const text = await translationSession(fresh.document, fresh.host, fresh.translations, fresh.words).resolve(fresh.expression);
+  if (text === undefined) {
+    throw new Error(fresh.words.sourceChanged);
+  }
+  return text;
+}
+
+/** `commitTranslation` for the text the expression reads at the moment of the write: what the Settings panel's field does. */
+export async function commitFreshTranslation(fresh: FreshCommit & { readonly value: string }): Promise<void> {
+  const { document, host, words, value } = fresh;
+  await commitTranslation({ document, host, words, text: await readAgain(fresh), value });
+}
+
+/** `resetTranslation` for the text the expression reads now; a text that has no entry of its own any more is left as it is. */
+export async function resetFreshTranslation(fresh: FreshCommit): Promise<void> {
+  const { document, host, words } = fresh;
+  const text = await readAgain(fresh);
+  if (text.reset !== undefined) {
+    await resetTranslation({ document, host, words, text });
+  }
 }
 
 // The write itself: the open file through its own history, another file through the host, then the toast with Undo.

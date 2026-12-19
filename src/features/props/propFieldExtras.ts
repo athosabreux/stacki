@@ -57,17 +57,25 @@ export interface PropFieldExtra {
  * is the primary one, the source the others inherit from.
  */
 export interface PropFieldTranslation {
+  /** The language's words: its own, or the primary's while it inherits. Empty for an entry that holds no words. */
   readonly value: string;
+  /** What an empty field stands for: the primary language's words, which the page shows in their place. */
+  readonly placeholder: string;
   readonly state: 'primary' | 'own' | 'inherited';
-  /** One line under the field: whose words these are ("Inherited from Deutsch"). */
+  /** Whose words these are ("Inherited from Deutsch"): the label's tooltip. */
   readonly note: string;
-  /** The label's tooltip: the key and the file the words are written to. */
+  /** The key and the file the words are written to, in the "?" beside the label. */
   readonly tip: string;
-  /** Writes the words to the language's entry. Undefined: they cannot be written from here, and `note` says why. */
-  readonly onCommit: ((value: string) => void) | undefined;
+  /**
+   * Writes the words to the language's entry and says how it went, so words the host refused can be tried again.
+   * Undefined: they cannot be written from here, and `note` says why.
+   */
+  readonly onCommit: ((value: string) => Promise<PropFieldTranslationOutcome>) | undefined;
   /** Takes the language's own words out again, so it inherits. Undefined where there is nothing to take out. */
   readonly onReset: (() => void) | undefined;
 }
+
+export type PropFieldTranslationOutcome = 'written' | 'refused';
 
 /**
  * `inherited`: nothing is set here and the label turns orange. `noted`: set here, with something to say about it.

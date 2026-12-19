@@ -14,10 +14,11 @@ import { projectRelativePath } from '../../lib/projectPath';
 import { assetScopeOf, shownAssetNodes } from '../../editor/richAssetImports';
 import { requestCanvasTextRefresh } from '../../features/preview/canvasTextRefresh';
 import { canvasLocales } from '../../features/siteLocales/canvasLocales';
-import { canvasTranslationEdits, translationPropReader, translationSession } from '../model/canvasTranslationText';
+import { canvasTranslationEdits, translationPropReader, translationSession, type TranslationHost } from '../model/canvasTranslationText';
 import { translationWords } from './translationWords';
 
-export function desktopCanvasText(app: ShellView, translate: Translator): CanvasTextDocument | undefined {
+/** `settingsIssue` is the canvas's own memory of its last complaint about `.stacki/i18n.json` (canvasTranslationText.ts TranslationHost). */
+export function desktopCanvasText(app: ShellView, translate: Translator, settingsIssue: TranslationHost['settingsIssue']): CanvasTextDocument | undefined {
   const state = app.pageState;
   const file = app.openEditableFile?.path;
   if (!file || !state?.editable || state.parsedFrom !== state.source) {
@@ -46,7 +47,7 @@ export function desktopCanvasText(app: ShellView, translate: Translator): Canvas
     loadContent: async (document) => {
       // Translation texts (`t("key")`) in the language the canvas shows; the refusal the tracing gives a const set to
       // such a call is dropped for each one, since the text is offered here.
-      const session = translationSession(document, host, { locales: canvasLocales.get }, translationWords(translate));
+      const session = translationSession(document, host, { locales: canvasLocales.get, settingsIssue }, translationWords(translate));
       const translated = await canvasTranslationEdits(document, host, translationWords(translate), session);
       const claimed = new Set(translated.map((edit) => edit.target.path));
       const traced = (await canvasBoundEdits(document, host, words)).filter((edit) => !claimed.has(edit.target.path));

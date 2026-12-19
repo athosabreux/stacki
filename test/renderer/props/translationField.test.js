@@ -83,7 +83,7 @@ const FIELD = { name: 'heading', type: 'string' };
 const CODE = { type: 'expr', value: 't("card.title")' };
 
 // The field as the Settings panel draws it: the host's extras around it, the prop's own writes recorded.
-async function draw(translation, value = CODE) {
+async function draw(translation, value = CODE, outcomes = []) {
   const written = [];
   const propChanges = [];
   const resets = [];
@@ -97,7 +97,12 @@ async function draw(translation, value = CODE) {
           translation: {
             note: 'Inherited from Deutsch',
             tip: 'card.title in src/i18n/ui.ts',
-            onCommit: (text) => written.push(text),
+            placeholder: '',
+            // The host says how each write went; `outcomes` lists what it will say, in order, and then 'written'.
+            onCommit: (text) => {
+              written.push(text);
+              return Promise.resolve(outcomes.shift() ?? 'written');
+            },
             onReset: undefined,
             ...translation,
             ...(translation.onReset === 'offered' ? { onReset: () => resets.push('reset') } : {}),
@@ -202,4 +207,25 @@ test('a prop without a translation is drawn as it always was', async () => {
   assert.equal(container.querySelectorAll('.prop-translation').length, 0);
   assert.equal(container.querySelectorAll('button.prop-field-extra').length, 0);
   assert.match(container.textContent, /card\.title/);
+});
+
+test('words the host refused can be handed over again; an empty entry shows the primary’s words as its placeholder', async () => {
+  const { container, written } = await draw({ value: 'Card', state: 'own' }, CODE, ['refused']);
+  const textarea = textareaOf(container);
+  await type(textarea, 'Card title');
+  await act(async () => textarea.blur());
+  await act(async () => {
+    textarea.focus();
+    textarea.blur();
+  });
+  assert.deepEqual(written, ['Card title', 'Card title'], 'the refused words are tried again, and then once');
+  await act(async () => {
+    textarea.focus();
+    textarea.blur();
+  });
+  assert.deepEqual(written, ['Card title', 'Card title']);
+  const empty = await draw({ value: '', state: 'own', placeholder: 'Karte' });
+  assert.equal(textareaOf(empty.container).value, '');
+  assert.equal(textareaOf(empty.container).getAttribute('placeholder'), 'Karte');
+  assert.equal(empty.container.querySelector('.prop-translation .prop-label').classList.contains('set'), true);
 });

@@ -137,6 +137,8 @@ export function CanvasPane({ app }: { readonly app: ShellView }) {
   const guideSubject = useGuideSubject(app);
   // Translation texts are the words of the language the canvas shows: another language, another reading.
   useCanvasLocaleRefresh();
+  // What the canvas last said about a `.stacki/i18n.json` it could not read, so it says it once.
+  const translationSettingsIssue = useRef<string | undefined>(undefined);
   // The Fragments and loops whose own words select them on the canvas (wordHolders.ts), in the frame's paths.
   const holderNodes = app.model?.nodes;
   const holderScope = app.editedRel ? `${app.editedRel}|` : '';
@@ -155,7 +157,7 @@ export function CanvasPane({ app }: { readonly app: ShellView }) {
             {pins.overlay(frame)}
           </>
         )}
-        textDocument={desktopCanvasText(app, translate)}
+        textDocument={desktopCanvasText(app, translate, translationSettingsIssue)}
         spacingHover={app.spacingHover}
         devUrl={app.devUrl}
         devStatus={app.devStatus}
