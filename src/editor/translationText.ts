@@ -19,8 +19,9 @@
 // functions, the dictionary or the fallback where this reading is not enough.
 //
 // Reset removes a language's entry, which is only safe where the site then shows the primary language's words. It is
-// offered when the function is seen to fall back (`||`, `??`) or the settings say it does, and never for the primary
-// language. Anything else (a key that is not a literal, an entry that is not one plain string, a spread that may
+// offered when the function is seen to read the dictionary twice with a fallback between (`ui[lang][key] ||
+// ui[defaultLang][key]`) or the settings say it falls back, and never for the primary language. A fallback between
+// anything else (`lang ?? defaultLang`) says nothing about a missing entry and does not count. Anything else (a key that is not a literal, an entry that is not one plain string, a spread that may
 // supply it, a language that is another language's object under a second name) is not written.
 
 import type { SyntaxNode } from '@lezer/common';
@@ -32,6 +33,7 @@ import type { TranslationSettings } from './translationSettings';
 import {
   defaultExport,
   errorCount,
+  fallbackReadsIn,
   findKey,
   functionNamed,
   hasSpread,
@@ -52,6 +54,7 @@ import {
   unwrapped,
   walkSegments,
   withoutByteOrderMark,
+  type FallbackKind,
   type KeySegments,
   type SegmentWalk,
   type TranslationInsertion,
@@ -116,11 +119,26 @@ export interface TranslationText {
   readonly write: TranslationWrite | undefined;
   /** Takes this language's own entry out, so it inherits again. Undefined where that is not safe or there is nothing to take out. */
   readonly reset: TranslationRemoval | undefined;
+  /**
+   * What the site shows where this language has no words: `falsy`, the primary's for a missing and for an empty entry
+   * (`||`); `nullish`, the primary's for a missing entry only (`??`); `none`, nothing that is known.
+   */
+  readonly fallback: TranslationFallback;
 }
 
-/** The words a page shows for a translation: the language's own, and the primary's where its own are empty or missing. */
-export function shownWords(text: Pick<TranslationText, 'value' | 'inherited'>): string {
-  return text.value !== '' ? text.value : (text.inherited ?? '');
+export type TranslationFallback = FallbackKind | 'none';
+
+/**
+ * The words a page shows for a translation: the language's own, and the primary's in place of an entry that is empty
+ * only where the site falls back from an empty string too (`||`). With `??`, or no fallback that is known, an empty
+ * entry shows nothing.
+ */
+export function shownWords(text: Pick<TranslationText, 'value' | 'inherited' | 'fallback'>): string {
+  if (text.value !== '') {
+    return text.value;
+  } else {
+    return text.fallback === 'falsy' ? (text.inherited ?? '') : '';
+  }
 }
 
 export interface TranslationResolver {
@@ -332,14 +350,17 @@ export function createTranslationResolver(environment: TranslationEnvironment): 
   const readFunction = async (reading: Reading, at: FunctionAt, depth: number): Promise<void> => {
     const { unit, node } = at;
     const code = sourceOf(unit, node);
-    if (FALLBACK.test(code)) {
-      reading.seen.add('fallback');
-    }
     for (const candidate of await patternCandidates(unit, code)) {
       note(reading, candidate, 'indexed');
     }
     for (const use of namesUsedIn(unit, node)) {
       await readName(reading, unit, use.name, use.indexed ? 'indexed' : 'named', depth);
+    }
+    // A fallback counts where it is between two reads of a name that turned out to be a dictionary.
+    for (const read of fallbackReadsIn(unit, node)) {
+      if (reading.dictionaries.has(`${unit.file}\u0000${read.root}`)) {
+        reading.seen.add(read.kind);
+      }
     }
   };
   const readName = async (reading: Reading, unit: TranslationUnit, name: string, rank: Rank, depth: number): Promise<void> => {
@@ -360,6 +381,9 @@ export function createTranslationResolver(environment: TranslationEnvironment): 
       const candidate = rootCandidate(await rootOfValue(unit, constant.value, 0));
       const found = candidate === undefined ? await patternCandidates(unit, sourceOf(unit, constant.value)) : [candidate];
       found.forEach((entry) => note(reading, entry, rank));
+      if (found.length > 0) {
+        reading.dictionaries.add(`${unit.file}\u0000${name}`);
+      }
       return;
     }
     const imported = importsOf(unit).find((entry) => entry.local === name);
@@ -370,6 +394,7 @@ export function createTranslationResolver(environment: TranslationEnvironment): 
       const candidate = await dataCandidate(unit.file, imported.spec);
       if (candidate !== undefined) {
         note(reading, candidate, rank);
+        reading.dictionaries.add(`${unit.file}\u0000${name}`);
       }
       return;
     }
@@ -384,12 +409,13 @@ export function createTranslationResolver(environment: TranslationEnvironment): 
     const candidate = rootCandidate(await rootOfExport(unit.file, imported.spec, imported.imported, 0));
     if (candidate !== undefined) {
       note(reading, candidate, rank);
+      reading.dictionaries.add(`${unit.file}\u0000${name}`);
     }
   };
 
   // The function the frontmatter binds the callee to, read for its dictionary.
   const readBinding = async (binding: Binding | undefined): Promise<Reading> => {
-    const reading: Reading = { indexed: new Map(), named: new Map(), visited: new Set(), seen: new Set() };
+    const reading: Reading = { indexed: new Map(), named: new Map(), visited: new Set(), dictionaries: new Set(), seen: new Set() };
     if (binding === undefined || binding.kind === 'elsewhere' || page === undefined) {
       return reading;
     }
@@ -459,10 +485,12 @@ export function createTranslationResolver(environment: TranslationEnvironment): 
     const listed = settings?.functions;
     const binding = page === undefined ? undefined : calleeBinding(page, callee);
     if (listed === undefined ? binding === undefined : !listed.includes(callee)) {
-      return { ranks: [], fallback: false };
+      return { ranks: [], fallback: 'none' };
     }
     const reading = await readBinding(binding);
-    const fallback = settings?.fallback ?? reading.seen.has('fallback');
+    // The settings' word is taken for what the function does; `true` is the common case, a fallback from an empty string too.
+    const read: TranslationFallback = reading.seen.has('falsy') ? 'falsy' : reading.seen.has('nullish') ? 'nullish' : 'none';
+    const fallback: TranslationFallback = settings?.fallback === undefined ? read : settings.fallback ? 'falsy' : 'none';
     if (settings?.dictionary !== undefined) {
       return { ranks: [await settingsCandidates(settings.dictionary)], fallback };
     }
@@ -516,7 +544,7 @@ export function createTranslationResolver(environment: TranslationEnvironment): 
       if (found.size > 1) {
         return undefined;
       } else if (only !== undefined) {
-        return source.fallback ? only : { ...only, reset: undefined };
+        return { ...only, fallback: source.fallback, reset: source.fallback === 'none' ? undefined : only.reset };
       }
     }
     return undefined;
@@ -551,8 +579,6 @@ const YAML_FILE = /\.ya?ml$/i;
 const DATA_FILE = /\.(?:json|ya?ml)$/i;
 const LOCALE_PLACEHOLDER = '{locale}';
 const FUNCTION_NODES: readonly string[] = ['ArrowFunction', 'FunctionExpression', 'FunctionDeclaration'];
-// A function that offers a second value where the first is missing: how a translation falls back to the primary language.
-const FALLBACK = /\|\||\?\?/;
 
 // What holds a language's entries: an object literal of a script or JSON file, or a YAML file.
 type Root = { readonly kind: 'object'; readonly object: TranslationObject } | { readonly kind: 'yaml'; readonly file: string; readonly text: string };
@@ -571,13 +597,15 @@ interface Reading {
   readonly indexed: Map<string, Candidate>;
   readonly named: Map<string, Candidate>;
   readonly visited: Set<string>;
-  /** What the functions read were seen to do: `fallback`, offering a second value where the first is missing. */
-  readonly seen: Set<'fallback'>;
+  /** The names, by file, that turned out to stand for a candidate. */
+  readonly dictionaries: Set<string>;
+  /** The fallbacks seen between two reads of such a name. */
+  readonly seen: Set<FallbackKind>;
 }
 
 interface Source {
   readonly ranks: readonly (readonly Candidate[])[];
-  readonly fallback: boolean;
+  readonly fallback: TranslationFallback;
 }
 
 interface FunctionAt {
@@ -805,7 +833,14 @@ async function languageFirstText(
     const own = ownRoot === undefined ? undefined : leafOf(ownRoot, call.key);
     return own === undefined ? undefined : ownText(base, undefined, own.site, undefined);
   }
-  const inherited = { ...base, value: source.site.value, inherited: source.site.value, state: 'inherited' as const, reset: undefined };
+  const inherited = {
+    ...base,
+    value: source.site.value,
+    inherited: source.site.value,
+    state: 'inherited' as const,
+    reset: undefined,
+    fallback: 'none' as const,
+  };
   if (ownRoot === undefined || sameRoot(primaryRoot, ownRoot)) {
     return { ...inherited, file: source.site.file, write: undefined };
   } else if (ownRoot.kind === 'yaml') {
@@ -843,7 +878,16 @@ async function languageFirstText(
 type TextBase = Pick<TranslationText, 'callee' | 'key' | 'locale' | 'primary'>;
 
 function primaryText(base: TextBase, site: BoundTextSite): TranslationText {
-  return { ...base, value: site.value, inherited: undefined, state: 'primary', file: site.file, write: { kind: 'replace', site }, reset: undefined };
+  return {
+    ...base,
+    value: site.value,
+    inherited: undefined,
+    state: 'primary',
+    file: site.file,
+    write: { kind: 'replace', site },
+    reset: undefined,
+    fallback: 'none',
+  };
 }
 
 // This language's own entry: its words, which may be empty, over the primary's. Without a primary entry there is nothing to reset to.
@@ -856,6 +900,7 @@ function ownText(base: TextBase, source: BoundTextSite | undefined, own: BoundTe
     file: own.file,
     write: { kind: 'replace', site: own },
     reset: source === undefined ? undefined : removal,
+    fallback: 'none',
   };
 }
 
@@ -909,6 +954,7 @@ function keyFirstText(
     file: entry.unit.file,
     write: insertion === undefined ? undefined : { kind: 'insert', insertion },
     reset: undefined,
+    fallback: 'none',
   };
 }
 

@@ -163,7 +163,11 @@ test('key first: a language without an entry inherits, and typing adds its entry
 test('key first: an empty string is the language’s own entry: empty, over the primary’s words, with Reset', async () => {
   const text = await resolved(keyFirst, 'en', 'txt("nav.single")');
   assert.deepEqual([text.value, text.inherited, text.state, text.write?.kind], ['', 'Einzel', 'own', 'replace']);
-  assert.equal(shownWords(text), 'Einzel', 'the page shows the primary’s words in its place');
+  // This site falls back with `??`, which an empty string does not fall through: the page shows nothing there.
+  assert.deepEqual([text.fallback, shownWords(text)], ['nullish', '']);
+  const falsy: Files = { ...keyFirst, 'src/i18n/ui.ts': KEY_FIRST.replace('ui[key][locale] ?? ui[key].de', 'ui[key][locale] || ui[key].de') };
+  const shown = await resolved(falsy, 'en', 'txt("nav.single")');
+  assert.deepEqual([shown.fallback, shownWords(shown)], ['falsy', 'Einzel'], 'with || the page shows the primary’s words in its place');
   assert.equal(written(keyFirst, text, "It's single"), KEY_FIRST.replace("en: ''", "en: 'It\\'s single'"));
   assert.equal(removed(keyFirst, text), KEY_FIRST.replace("{ de: 'Einzel', en: '' }", "{ de: 'Einzel' }"));
 });
@@ -269,7 +273,7 @@ const JSON_INDEX = [
   "import de from './locales/de.json';",
   "import en from './locales/en.json';",
   'const messages = { de, en };',
-  'export const t = (key: string) => read(messages[currentLocale()], key) ?? read(messages.de, key);',
+  'export const t = (key: string) => messages[currentLocale()][key] ?? messages.de[key];',
   '',
 ].join('\n');
 const JSON_DE = [
@@ -482,22 +486,39 @@ test('a function that only hands the key to another function is read through to 
   ].join('\n');
   const files: Files = { 'src/pages/index.astro': FACTORY_PAGE, 'src/i18n/ui.ts': ui };
   const text = await resolved(files, 'en', 'txt("nav.home")');
-  assert.deepEqual([text.value, text.reset === undefined], ['Home', false]);
+  // `const entry = ui[key]` then `entry[locale] || entry.de`: the fallback is between two reads of the dictionary's entry.
+  assert.deepEqual([text.value, text.fallback, text.reset === undefined], ['Home', 'falsy', false]);
 });
 
-test('Reset is offered only where the site falls back to the primary language', async () => {
-  const strict = RECIPE_UTILITIES.replace(' || ui[defaultLang][key]', '');
-  assert.notEqual(strict, RECIPE_UTILITIES);
-  const text = await resolved(withUi(RECIPE_UI, strict), 'en', "t('nav.home')");
-  assert.deepEqual([text.value, text.state, text.reset], ['Home', 'own', undefined], 'removing the entry would leave the page without words');
-  assert.ok((await resolved(withUi(RECIPE_UI), 'en', "t('nav.home')")).reset !== undefined, 'a function with a fallback offers it');
+test('Reset is offered only where the function reads the dictionary twice with a fallback between', async () => {
+  const utilitiesWith = (body: string) =>
+    ["import { ui, defaultLang } from './ui';", 'export function useTranslations(lang: keyof typeof ui) {', ...body.split('\n'), '}', ''].join('\n');
+  const kindOf = async (body: string) => {
+    const text = await resolved(withUi(RECIPE_UI, utilitiesWith(body)), 'en', "t('nav.home')");
+    return [text.fallback, text.reset !== undefined];
+  };
+  // Both sides read the dictionary by the key: a missing entry shows the primary's words.
+  assert.deepEqual(await kindOf('  return (key: string) => ui[lang][key] || ui[defaultLang][key];'), ['falsy', true]);
+  assert.deepEqual(await kindOf('  return (key: string) => ui[lang]?.[key] ?? ui[defaultLang]?.[key];'), ['nullish', true]);
+  assert.deepEqual(await kindOf('  return (key: string) => (ui[lang][key] as string) ?? ui.de[key];'), ['nullish', true]);
+  assert.deepEqual(await kindOf('  return (key: string) => {\n    const own = ui[lang];\n    return own[key] || own.fallback;\n  };'), ['falsy', true]);
+  // A fallback between anything else says nothing about a missing entry: the reported shape, the key, a call, another object.
+  assert.deepEqual(await kindOf('  const l = lang ?? defaultLang;\n  return (key: string) => ui[l][key];'), ['none', false]);
+  assert.deepEqual(await kindOf('  return (key: string) => ui[lang][key] || key;'), ['none', false]);
+  assert.deepEqual(await kindOf('  return (key: string) => ui[lang][key] ?? missing(key);'), ['none', false]);
+  assert.deepEqual(await kindOf('  return (key: string) => ui[lang][key] || other[defaultLang][key];'), ['none', false]);
+  assert.deepEqual(await kindOf('  return (key: string) => options.lang || options.fallback ? ui[lang][key] : key;'), ['none', false]);
+  assert.deepEqual(await kindOf('  return (key: string) => ui[lang][key];'), ['none', false]);
   // The settings say what the function does where it cannot be read, either way.
+  const strict = utilitiesWith('  const l = lang ?? defaultLang;\n  return (key: string) => ui[l][key];');
   const yes = { functions: undefined, dictionary: undefined, fallback: true };
   const no = { functions: undefined, dictionary: undefined, fallback: false };
   assert.ok((await resolved(withUi(RECIPE_UI, strict), 'en', "t('nav.home')", { settings: yes })).reset !== undefined);
   assert.equal((await resolved(withUi(RECIPE_UI), 'en', "t('nav.home')", { settings: no })).reset, undefined);
   // An entry can still be added without a fallback: that only gives the language words.
   assert.equal((await resolved(withUi(RECIPE_UI, strict), 'en', "t('page.title')")).write?.kind, 'insert');
+  // The primary language is never reset, whatever the function does.
+  assert.equal((await resolved(withUi(RECIPE_UI), 'de', "t('nav.home')")).reset, undefined);
 });
 
 const COMMENTED = [
@@ -515,15 +536,27 @@ const COMMENTED = [
   '',
 ].join('\n');
 
-test('Reset cuts the entry’s own line, comma and comment, and no neighbour’s', async () => {
+test('Reset cuts the entry’s own line, its comma and the comments beside and directly above it, and no neighbour’s', async () => {
   const files = withUi(COMMENTED);
   const middle = await resolved(files, 'en', "t('nav.home')");
   assert.equal(removed(files, middle), COMMENTED.replace("    'nav.home': 'Home', // and me\n", ''));
   const first = await resolved(files, 'en', "t('nav.about')");
-  assert.equal(removed(files, first), COMMENTED.replace("    'nav.about': 'About', // keep me\n", ''));
-  // The last entry had no comma, so the comma before it goes with it; the comment above it is not the entry's.
+  // A comment on its own line directly above an entry is about that entry and goes with it.
+  assert.equal(removed(files, first), COMMENTED.replace("    // Navigation\n    'nav.about': 'About', // keep me\n", ''));
+  // The last entry had no comma, so the comma before it goes with it.
   const last = await resolved(files, 'en', "t('nav.rooms')");
-  assert.equal(removed(files, last), COMMENTED.replace("'Home', // and me", "'Home' // and me").replace("    'nav.rooms': 'Rooms' // no comma\n", ''));
+  assert.equal(
+    removed(files, last),
+    COMMENTED.replace("'Home', // and me", "'Home' // and me").replace("    /* the last one */\n    'nav.rooms': 'Rooms' // no comma\n", ''),
+  );
+  // A comment set off by a blank line, or one that shares its line with code, is not the entry's.
+  const apart = COMMENTED.replace('    // Navigation\n', '    // Navigation\n\n').replace('    /* the last one */\n', "    'nav.x': 'X', /* beside */\n");
+  const spaced = withUi(apart);
+  assert.equal(removed(spaced, await resolved(spaced, 'en', "t('nav.about')")), apart.replace("    'nav.about': 'About', // keep me\n", ''));
+  assert.equal(
+    removed(spaced, await resolved(spaced, 'en', "t('nav.rooms')")),
+    apart.replace("'nav.x': 'X', /* beside */", "'nav.x': 'X' /* beside */").replace("    'nav.rooms': 'Rooms' // no comma\n", ''),
+  );
 });
 
 test('an entry is added after the last one without moving the comment that stands beside it', async () => {

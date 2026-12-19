@@ -507,7 +507,7 @@ const OWN_LINE_TAIL = /^[ \t]*(?:\/\/[^\n]*|\/\*(?:[^*\n]|\*(?!\/))*\*\/[ \t]*)?
 
 /**
  * The cuts that take `property` out of its object and nothing else. An entry on a line of its own goes with that line:
- * its comma and its own comment, never a neighbour's. An entry written beside others goes with the one comma that
+ * its comma, the comment beside it and the comment lines directly above it, never a neighbour's. An entry written beside others goes with the one comma that
  * separated it. Where the removed entry was the last and had no comma after it, the comma before it goes too, so the
  * file keeps its style and JSON stays JSON. Undefined when the object does not parse cleanly.
  */
@@ -542,7 +542,7 @@ export function removalOf(object: TranslationObject, property: TranslationProper
   // The comma that separated a last entry from the one before it has nothing left to separate.
   const orphan = comma === undefined && commaBefore !== undefined ? [cut(commaBefore.from, commaBefore.to)] : [];
   if (ownLine && lineBreak !== undefined) {
-    return { file: unit.file, cuts: [...orphan, cut(lineStart, end + lineBreak.index + lineBreak[0].length)] };
+    return { file: unit.file, cuts: [...orphan, cut(commentStartAbove(code, lineStart, node.from), end + lineBreak.index + lineBreak[0].length)] };
   }
   if (comma !== undefined) {
     const blanks = /^[ \t]*/.exec(code.slice(comma.to))?.[0].length ?? 0;
@@ -552,6 +552,25 @@ export function removalOf(object: TranslationObject, property: TranslationProper
     return { file: unit.file, cuts: [cut(commaBefore.from, entry.to)] };
   }
   return { file: unit.file, cuts: [...orphan, cut(entry.from, entry.to)] };
+}
+
+// A comment on a line of its own directly above an entry is about that entry.
+const COMMENT_LINE = /^[ \t]*(?:\/\/[^\n]*|\/\*(?:[^*\n]|\*(?!\/))*\*\/[ \t]*)\r?$/;
+
+// Where the lines to remove with an entry start: at the entry's own line, or at the first of the comment lines that
+// stand directly above it with no blank line between. Lines at or before `floor` (the object's opening brace) are not
+// the entry's, and neither is a comment that shares its line with code.
+function commentStartAbove(code: string, lineStart: number, floor: number): number {
+  let start = lineStart;
+  // Each pass moves one line up, so the walk ends at the object's own first line at the latest.
+  while (start > 0) {
+    const above = code.lastIndexOf('\n', start - 2) + 1;
+    if (above <= floor || !COMMENT_LINE.test(code.slice(above, start - 1))) {
+      return start;
+    }
+    start = above;
+  }
+  return start;
 }
 
 /** The number of places the parser could not read, to tell an edit that broke a file from one that did not. */
@@ -606,4 +625,64 @@ export function namesUsedIn(unit: TranslationUnit, node: SyntaxNode): NameUse[] 
     }
   });
   return [...uses].map(([name, indexed]) => ({ name, indexed }));
+}
+
+/** How a function offers a second value: `falsy` for `||` (an empty string falls through too), `nullish` for `??`. */
+export type FallbackKind = 'falsy' | 'nullish';
+
+/** One place a function reads the same thing twice with a fallback between: `X[a][k] || X[b][k]`, by the name both read from. */
+export interface FallbackRead {
+  readonly root: string;
+  readonly kind: FallbackKind;
+}
+
+// The name a chain of member reads starts from (`ui` in `ui[key]?.[lang]`), and whether any step is computed.
+function memberChain(unit: TranslationUnit, node: SyntaxNode): { readonly root: string; readonly computed: boolean } | undefined {
+  let current = unwrapped(node);
+  let computed = false;
+  // Each pass steps into the object a member is read from, so the walk ends with the chain.
+  while (current.name === 'MemberExpression') {
+    const parts = partsOf(current);
+    const object = parts[0];
+    if (object === undefined) {
+      return undefined;
+    }
+    computed = computed || parts.some((part) => part.name === '[');
+    current = unwrapped(object);
+  }
+  return current.name === 'VariableName' ? { root: sourceOf(unit, current), computed } : undefined;
+}
+
+/**
+ * The fallbacks under `node` that read one thing twice: both sides of an `||` or `??` are member reads from the same
+ * name, the first of them by a computed step (`ui[lang][key] || ui[defaultLang][key]`, `entry[locale] ?? entry.de`).
+ * A fallback between anything else (`lang ?? defaultLang`, a call, the key itself) says nothing about what a missing
+ * entry shows and is left out. A name that is a `const` of the function set to a member read (`const entry = ui[key]`)
+ * is given as the name that read starts from.
+ */
+export function fallbackReadsIn(unit: TranslationUnit, node: SyntaxNode): FallbackRead[] {
+  const locals = new Map<string, string>();
+  const found: FallbackRead[] = [];
+  node.cursor().iterate((entry) => {
+    if (entry.name === 'VariableDeclaration') {
+      const parts = partsOf(entry.node);
+      const definition = parts.find((part) => part.name === 'VariableDefinition');
+      const equals = parts.findIndex((part) => part.name === 'Equals');
+      const value = equals === -1 ? undefined : parts[equals + 1];
+      const chain = value === undefined ? undefined : memberChain(unit, value);
+      if (definition !== undefined && chain !== undefined && unwrapped(value ?? definition).name === 'MemberExpression') {
+        locals.set(sourceOf(unit, definition), chain.root);
+      }
+    } else if (entry.name === 'BinaryExpression') {
+      const [left, operator, right] = partsOf(entry.node);
+      const word = operator?.name === 'LogicOp' ? sourceOf(unit, operator) : undefined;
+      const first = left === undefined ? undefined : memberChain(unit, left);
+      const second = right === undefined ? undefined : memberChain(unit, right);
+      const reads = left !== undefined && right !== undefined && unwrapped(left).name === 'MemberExpression' && unwrapped(right).name === 'MemberExpression';
+      if ((word === '||' || word === '??') && reads && first !== undefined && second !== undefined && first.root === second.root && first.computed) {
+        found.push({ root: first.root, kind: word === '||' ? 'falsy' : 'nullish' });
+      }
+    }
+  });
+  return found.map((read) => ({ root: locals.get(read.root) ?? read.root, kind: read.kind }));
 }
