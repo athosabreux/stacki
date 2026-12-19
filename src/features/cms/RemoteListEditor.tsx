@@ -558,8 +558,12 @@ function blank(member: RemoteType): RemoteValue {
     case 'richText':
       return [];
     case 'localized':
-      // No language holds anything yet; the first one written makes its entry (cmsLocalized.ts).
-      return member.storage.shape === 'array' ? [] : {};
+      // No language holds anything yet; the first one written makes its entry (cmsLocalized.ts). A group keyed
+      // by language is an item like any other group: keyed, and typed where its type has a name.
+      if (member.storage.shape === 'array') {
+        return [];
+      }
+      return { ...(member.storage.typeName === undefined ? {} : { _type: member.storage.typeName }), _key: remoteKey() };
     case 'string':
     case 'text':
     case 'url':

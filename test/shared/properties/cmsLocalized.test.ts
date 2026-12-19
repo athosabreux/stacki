@@ -167,6 +167,19 @@ test('a group is written back as a group, with its type name where it has one', 
   assert.deepEqual(write(group(), undefined, 'de', 'Hallo'), { de: 'Hallo' }, 'an unnamed group is given no type');
 });
 
+test('a translated group that is a list item keeps its key and type, even with no language left', () => {
+  const item = { _key: 'row1', _type: 'localeString' };
+  const written = write(group('localeString'), item, 'de', 'Hallo');
+  assert.deepEqual(written, { _type: 'localeString', _key: 'row1', de: 'Hallo' }, 'the first language written keeps the row’s identity');
+  assert.deepEqual(write(group('localeString'), written, 'de', undefined), { _type: 'localeString', _key: 'row1' }, 'emptied, the row stays in its list');
+  assert.deepEqual(write(group(), { _key: 'row2', de: 'Hallo' }, 'de', undefined), { _key: 'row2' });
+  assert.deepEqual(
+    write(group('localeString'), { _key: 'row3' }, 'en', 'Hello'),
+    { _type: 'localeString', _key: 'row3', en: 'Hello' },
+    'a row that had no type is given its name',
+  );
+});
+
 test('a write under anything but a language code is a programmer error', () => {
   assert.throws(() => write(list(), undefined, '_type', 'x'), /written under a language code/);
   assert.throws(() => write(group(), undefined, 'de.value', 'x'), /written under a language code/);

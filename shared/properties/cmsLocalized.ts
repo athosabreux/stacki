@@ -12,7 +12,8 @@
 // A language with no entry is simply empty. Writing one adds its entry and
 // leaves every other entry as it was, key for key; emptying one removes its
 // entry, and a field with no entry left is removed whole, as every emptied
-// field is. The first language of the site's list is its primary one: a table
+// field is. A translated group that is an item of a list keeps its `_key`
+// (and `_type`) even when empty, since the list tells its items apart by it. The first language of the site's list is its primary one: a table
 // cell, a list row and a reference show that language's value.
 
 import { assert } from '../core/assert';
@@ -214,11 +215,14 @@ function withObjectKey(
   const rest = Object.fromEntries(Object.entries(object).filter(([key]) => key !== change.language));
   const written: RemoteRecord = change.next === undefined ? rest : { ...rest, [change.language]: change.next };
   const languages = new Set([...type.languages.map((language) => language.id), change.language]);
-  if (!Object.keys(written).some((key) => languages.has(key))) {
-    return undefined;
-  }
   // The stored `_type` stands; a named type that had none yet is given its name, as the Studio writes it.
-  return storage.typeName === undefined ? written : { _type: storage.typeName, ...written };
+  const typed: RemoteRecord = storage.typeName === undefined ? written : { _type: storage.typeName, ...written };
+  if (Object.keys(written).some((key) => languages.has(key))) {
+    return typed;
+  }
+  // No language holds anything any more. A group that is an item of a list stays in its list, keyed and empty,
+  // to be removed there by the person; any other is removed whole, as every emptied field is.
+  return typeof written['_key'] === 'string' ? typed : undefined;
 }
 
 // Where a new entry names its language: as the entries beside it do, and in an empty list as the site's plugin does.

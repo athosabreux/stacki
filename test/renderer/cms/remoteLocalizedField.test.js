@@ -250,6 +250,23 @@ test('a field with no language anywhere says so instead of showing nothing', asy
   }
 });
 
+test('a translated group added to a list is an item like any other: keyed, and typed where its type has a name', async () => {
+  const named = { ...groupType, storage: { shape: 'object', typeName: 'localeString' } };
+  const mounted = await mountField({ kind: 'array', of: [named] }, undefined);
+  try {
+    const add = mounted.container.querySelector('button.cms-add');
+    assert.ok(add, 'the list offers to add one');
+    await act(async () => add.click());
+    const written = mounted.changes.at(-1);
+    assert.equal(written.length, 1);
+    const { _key: key, ...rest } = written[0];
+    assert.deepEqual(rest, { _type: 'localeString' });
+    assert.match(key, /^[0-9a-f]{12}$/, 'without a key the list could not tell the row apart, nor keep it');
+  } finally {
+    await mounted.close();
+  }
+});
+
 test('a table reads a translated field as its primary language', () => {
   const stored = [entry('k2', 'en', 'Lake view'), entry('k1', 'de', 'Seeblick')];
   const translate = (key) => key;
