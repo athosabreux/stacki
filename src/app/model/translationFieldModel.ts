@@ -31,12 +31,28 @@ export function translationField(
         : translate('shell.translation.primary', { language });
   return {
     value: text.value,
-    // An entry of its own that holds no words stands for the primary's, which the page shows in their place.
-    placeholder: text.state === 'own' ? (text.inherited ?? '') : '',
+    // An entry of its own that holds no words stands for the primary's where the page shows those in its place.
+    placeholder: text.state === 'own' && text.fallback === 'falsy' ? (text.inherited ?? '') : '',
     state: text.state,
     note,
     tip: translate('shell.translation.tip', { key: text.key, file: text.file }),
     onCommit: writable ? actions.commit : undefined,
     onReset: text.reset === undefined ? undefined : actions.reset,
   };
+}
+
+/** A write this panel made to the open file itself: the text it was made against, and the text it left. */
+export interface PageWrite {
+  readonly from: string;
+  readonly to: string;
+}
+
+/**
+ * The open file's text as it is now, for a write that follows another at once. The app's own copy is a render behind a
+ * write just made (a dictionary kept in the page's frontmatter changes the page with every write): while it still shows
+ * the text that write was made against, the text the write left is the current one. Any other text the app shows is
+ * newer than the write (another edit, an Undo) and is taken as it is.
+ */
+export function pageSourceNow(shown: string, written: PageWrite | undefined): string {
+  return written !== undefined && shown === written.from ? written.to : shown;
 }

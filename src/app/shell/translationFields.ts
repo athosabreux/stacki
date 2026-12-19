@@ -22,7 +22,7 @@ import {
   type TranslationDocument,
   type TranslationWords,
 } from '../model/canvasTranslationText';
-import { expressionProps, translationField } from '../model/translationFieldModel';
+import { expressionProps, pageSourceNow, translationField, type PageWrite } from '../model/translationFieldModel';
 import { boundTextHost } from './desktopCanvasText';
 import { translationWords } from './translationWords';
 
@@ -94,6 +94,8 @@ export function useTranslationFields(
   // Writes go one after another, each reading the files as the one before it left them: a second edit made before
   // the panel has read the first one's result is still written against what is on disk, never against what was shown.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  // The last write this panel made to the open file itself, for the write that follows it at once.
+  const pageWrite = useRef<PageWrite | undefined>(undefined);
   return useMemo(() => {
     if (context === undefined || texts.size === 0) {
       return base;
@@ -103,7 +105,12 @@ export function useTranslationFields(
       return 'refused';
     };
     const fresh = (expression: string) => ({
-      document: freshDocument(context.document, latest.current),
+      document: freshDocument(context.document, latest.current, {
+        last: pageWrite.current,
+        remember: (write) => {
+          pageWrite.current = write;
+        },
+      }),
       host: boundTextHost(latest.current),
       translations: { locales: () => context.locales, settingsIssue },
       words: context.words,
@@ -130,10 +137,24 @@ export function useTranslationFields(
   }, [base, context, expressions, settingsIssue, texts, translate]);
 }
 
-// The open file as it is now: a dictionary kept in the page itself changes the page's source with every write.
-function freshDocument(document: TranslationDocument, app: ShellView): TranslationDocument {
+// The open file as it is now, and its writes remembered: a dictionary kept in the page itself changes the page's
+// source with every write, and the app's own copy is a render behind the write just made (pageSourceNow).
+function freshDocument(
+  document: TranslationDocument,
+  app: ShellView,
+  written: { readonly last: PageWrite | undefined; readonly remember: (write: PageWrite) => void },
+): TranslationDocument {
   const state = app.pageState;
-  return state?.editable === true && state.parsedFrom === state.source ? { ...document, source: state.source } : document;
+  const shown = state?.editable === true && state.parsedFrom === state.source ? state.source : document.source;
+  const source = pageSourceNow(shown, written.last);
+  return {
+    ...document,
+    source,
+    apply: async (next, position) => {
+      await document.apply(next, position);
+      written.remember({ from: source, to: next });
+    },
+  };
 }
 
 interface TranslationContext {

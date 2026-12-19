@@ -39,7 +39,7 @@ const {
   commitFreshTranslation,
   resetFreshTranslation,
 } = load('src/app/model/canvasTranslationText.ts', isCanvas);
-const { translationField, expressionProps } = load('src/app/model/translationFieldModel.ts', isField);
+const { translationField, expressionProps, pageSourceNow } = load('src/app/model/translationFieldModel.ts', isField);
 
 const PAGE = 'src/pages/index.astro';
 const DICTIONARY = 'src/i18n/ui.ts';
@@ -364,21 +364,76 @@ test('two quick edits from the Settings panel are each written against the file 
   await assert.rejects(commitFreshTranslation({ ...fresh('other("x")'), value: 'x' }), /changed/, 'an expression that is no translation any more');
 });
 
-test('an entry that holds no words is the language’s own: the canvas shows the primary’s, the field is empty with Reset', async () => {
+test('an entry that holds no words is the language’s own: what the canvas and the field show follows the site’s fallback', async () => {
   const empty = UI.replace('"nav.about": { de: "Über uns" }', '"nav.about": { de: "Über uns", en: "" }');
-  const target = project(pageOf(['txt("nav.about")']), { [DICTIONARY]: empty });
+  const fieldOf = async (target: Project) => {
+    const session = translationSession(target.document, target.host, { locales: () => locales('en'), settingsIssue: target.settingsIssue }, WORDS);
+    const text = await session.resolve('txt("nav.about")');
+    assert.ok(text !== undefined);
+    return translationField(text, WORDS, (key) => key, { commit: () => Promise.resolve('written' as const), reset: () => undefined });
+  };
+  // `??` does not fall through an empty string: the page shows nothing there, so the canvas has no words to find.
+  const nullish = project(pageOf(['txt("nav.about")']), { [DICTIONARY]: empty });
+  assert.deepEqual(await edits(nullish, locales('en')), []);
+  const strict = await fieldOf(nullish);
+  assert.deepEqual([strict.value, strict.placeholder, strict.state, strict.onReset === undefined], ['', '', 'own', false]);
+  // `||` does: the page shows the primary's words in the entry's place, and those are the ones to find.
+  const falsyUi = empty.replace('ui[key][locale] ?? ui[key].de', 'ui[key][locale] || ui[key].de');
+  assert.notEqual(falsyUi, empty);
+  const target = project(pageOf(['txt("nav.about")']), { [DICTIONARY]: falsyUi });
   const [about] = await edits(target, locales('en'));
   assert.ok(about !== undefined);
-  assert.equal(about.target.value, 'Über uns', 'the words the page shows in its place are the ones to find');
+  assert.equal(about.target.value, 'Über uns');
   await about.apply('Über uns');
   assert.equal(target.history.length, 0, 'typing the shown words back writes nothing');
-  const session = translationSession(target.document, target.host, { locales: () => locales('en'), settingsIssue: target.settingsIssue }, WORDS);
-  const text = await session.resolve('txt("nav.about")');
-  assert.ok(text !== undefined);
-  const field = translationField(text, WORDS, (key) => key, { commit: () => Promise.resolve('written' as const), reset: () => undefined });
+  const field = await fieldOf(target);
   assert.deepEqual([field.value, field.placeholder, field.state, field.onReset === undefined], ['', 'Über uns', 'own', false]);
   await about.apply('About us');
-  assert.equal(target.files.get(DICTIONARY), empty.replace('en: ""', 'en: "About us"'));
+  assert.equal(target.files.get(DICTIONARY), falsyUi.replace('en: ""', 'en: "About us"'));
+});
+
+test('two writes in a row to a dictionary kept in the page itself: the second is made against what the first left', async () => {
+  const frontmatter = [
+    '---',
+    'const ui = { "nav.home": { de: "Start", en: "Home" }, "nav.about": { de: "Über uns" } };',
+    'const txt = (key: keyof typeof ui) => ui[key][Astro.currentLocale] || ui[key].de;',
+    '---',
+    '',
+  ].join('\n');
+  const page = pageOf(['txt("nav.home")', 'txt("nav.about")'], frontmatter);
+  const target = project(page, {});
+  // The app's copy of the page stays a render behind: it still shows the text the first write was made against.
+  const shownByApp = page.source;
+  let written: FieldModule.PageWrite | undefined;
+  const fresh = (expression: string) => {
+    const source = pageSourceNow(shownByApp, written);
+    return {
+      document: {
+        ...target.document,
+        source,
+        apply: async (next: string, position: number) => {
+          await target.document.apply(next, position);
+          written = { from: source, to: next };
+        },
+      },
+      host: target.host,
+      translations: { locales: () => locales('en'), settingsIssue: target.settingsIssue },
+      words: WORDS,
+      expression,
+    };
+  };
+  await commitFreshTranslation({ ...fresh('txt("nav.home")'), value: 'Homepage' });
+  await commitFreshTranslation({ ...fresh('txt("nav.about")'), value: 'About us' });
+  assert.equal(target.files.get(PAGE), page.source.replace('en: "Home"', 'en: "Homepage"').replace('{ de: "Über uns" }', '{ de: "Über uns", en: "About us" }'));
+  // What the remembered write prevents: read from the app's stale copy, the next edit is built on the page as it was
+  // before the first one, and writing it would take the first edit back out.
+  written = undefined;
+  await commitFreshTranslation({ ...fresh('txt("nav.about")'), value: 'Again' });
+  assert.equal(target.files.get(PAGE)?.includes('Homepage'), false, 'the stale reading loses the first edit');
+  // A text the app shows that is not the one written against is newer (another edit, an Undo) and is taken as it is.
+  assert.equal(pageSourceNow('newer', { from: 'old', to: 'written' }), 'newer');
+  assert.equal(pageSourceNow('old', { from: 'old', to: 'written' }), 'written');
+  assert.equal(pageSourceNow('old', undefined), 'old');
 });
 
 test('a language that is another one’s object under a second name is refused by name on the canvas', async () => {
