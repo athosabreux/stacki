@@ -86,27 +86,41 @@ string value“, kein rohes `language`-Feld, kein Hinzufügen/Entfernen von Zeil
 
 1. Aus dem Schema (`electron/content/sanitySchema.ts`): Typname `internationalizedArray<Pascal>`; der innere Typ
    kommt aus `fieldTypes` der Plugin-Konfiguration oder aus dem Namen (`BlockContent` → `blockContent`, aufgelöst
-   über das Schema des Projekts). Ein Objekt gilt als übersetzt, wenn **alle** Felder Sprachen sind, es mindestens
-   zwei sind und alle denselben Typ haben. „Sprache“ heißt: steht in der Sprachliste der Website, oder ist ein
-   zweibuchstabiger Code, den die Plattform kennt (optional mit Region/Schrift: `de-CH`, `pt_BR`). Dreibuchstabige
-   Codes zählen absichtlich nicht (`lat`, `lng`, `min`, `max`). Nur geratene Codes gelten außerdem nur für Text
-   (nicht für Zahlen/Schalter/Daten: `km`/`mi`, `hr`/`mn` sind Einheiten); Sprachen aus der Sprachliste der Website
-   gelten für jeden Typ.
+   über das Schema des Projekts; Schreibweise wie lodash `upperFirst(camelCase())`, also `URL` → `Url`). Ist der
+   innere Typ nicht lesbar, ist das Feld „offen“ (`unsettled`): Ein vorhandener Wert legt ihn fest; ohne Wert zeigt
+   das Panel einen Hinweis statt eines Editors, damit kein Text in ein Rich-Text- oder Bildfeld geschrieben wird.
+   Ein Objekt gilt als übersetzt, wenn **alle** Felder Sprachen sind, es mindestens zwei sind und alle denselben
+   Typ haben.
 2. Aus dem Wert, wenn das Schema nichts sagt (`electron/content/sanityFields.ts`): jede Zeile ist ein
-   `internationalizedArray…Value` mit Sprache; bzw. alle Schlüssel sind Sprachen mit gleichartigen Werten.
-   Gemischte oder unvollständige Listen bleiben normale Listen.
+   `internationalizedArray…Value` mit Sprache oder ein nacktes `{ _key, language, value }` ohne `_type`; bzw. alle
+   Schlüssel sind Sprachen mit gleichartigen Werten. Gemischte oder unvollständige Listen bleiben normale Listen.
+
+**Was als Sprache gilt** (`localizedObjectLanguages` in `shared/properties/cmsLocalized.ts`):
+
+- Listet die Website ihre Sprachen, zählen **nur** diese Schlüssel. Es wird nichts geraten.
+- Listet sie keine, wird vorsichtig geraten: zweibuchstabiger Code, den die Plattform kennt (optional mit
+  Region/Schrift: `de-CH`, `pt_BR`), nur über Text (nie Zahlen/Schalter/Daten), und nicht eines der Wörter oder
+  Einheiten, die auch Sprachcodes sind (`to`, `as`, `id`, `no`, `it`, `km`, `mi`, `hr` …). Hat das Feld im Schema
+  einen Titel, muss er die Sprache nennen („Deutsch“, „German“, „DE“); dann gilt auch ein mehrdeutiger Code.
+  Dreibuchstabige Codes zählen nie (`lat`, `lng`, `min`, `max`).
+- Beim Lesen eines Objekts zählen nur die Schlüssel, die der Typ als Sprachen nennt; `alt`, `caption` usw. bleiben
+  unangetastet im Wert.
 
 **Sprachen** (`electron/content/sanityLocalization.ts`): aus `internationalizedArray({ languages: [...] })` in
 `sanity.config.*`, als Literal oder über eine benannte Konstante; ersatzweise `supportedLanguages` von
 `documentInternationalization`. Reihenfolge wie konfiguriert, die erste ist die Primärsprache. Liefert nur
-laufender Code die Sprachen (Funktion), gelten die Sprachen aus den Werten. Namen: `title` aus der Konfiguration,
+laufender Code die Sprachen (Funktion), gelten die Sprachen aus den Werten, im Formular auch die der anderen
+übersetzten Felder desselben Dokuments. Sprachen, Feldtypen und Plugin-Version kommen aus **einer** Datei
+(`sanity.config.*` zuerst, dann die dem Projektstamm nächste); das Ergebnis wird behalten, solange diese Dateien
+unverändert sind. Namen: `title` aus der Konfiguration,
 sonst `Intl.DisplayNames` in der Oberflächensprache, sonst der Code.
 
 **Schreiben** (`shared/properties/cmsLocalized.ts`, `withLocalizedValue`): Ein Schreibvorgang setzt weiterhin das
 ganze Top-Level-Feld. Geändert wird nur der Eintrag der bearbeiteten Sprache; alle anderen bleiben Schlüssel für
 Schlüssel erhalten. Fehlende Sprache: neuer Eintrag mit frischem `_key`, richtigem `_type` und `language` (in einer
-alten Liste: `_key` = Sprache, wie die Nachbareinträge). Leeren entfernt den Eintrag; ist keine Sprache mehr
-gefüllt, wird das Feld entfernt.
+alten Liste: `_key` = Sprache, wie die Nachbareinträge). Leeren entfernt den gezeigten Eintrag (ein doppelter
+Eintrag derselben Sprache bleibt und rückt nach); ist keine Sprache mehr gefüllt, wird das Feld entfernt. Nur
+Leerzeichen sind Text und löschen nichts. Eine Sprach-Gruppe als Listenelement behält `_key` und `_type`, auch leer.
 
 **Oberfläche** (`src/features/cms/RemoteLocalizedEditor.tsx`, `RemoteLanguageScope.tsx`):
 
@@ -129,3 +143,23 @@ nur geprüfte Feldnamen, ganze Zahlen und Sprachcodes.
 **Bewusst nicht in diesem Schritt:** Slug folgt nicht automatisch einem übersetzten Titel; Loops auf der Leinwand
 binden ein übersetztes Feld noch nicht pro Sprache; Payload-Lokalisierung ist unverändert; ein Zurücksetzen-Knopf
 „wieder erben“ ist das Leeren des Feldes.
+
+## Abweichungen vom Original
+
+Stellen, an denen der Fork das Verhalten oder eine Signatur des Originals ändert (nicht nur etwas hinzufügt). Bei
+einem Rebase auf `upstream/main` sind das die Stellen, an denen Konflikte oder geänderte Tests zu erwarten sind.
+
+| Was | Wo | Warum |
+|---|---|---|
+| Vorschau-Pfade dürfen Zahlen-Schritte enthalten (`title.0.value`, `photos.0`) | `PREVIEW_PATH` in `electron/content/sanitySchema.ts` und `shared/properties/cmsRemoteSchema.ts`, `PATH` in `sanityPreview.ts` | Das Studio schreibt so in eine übersetzte Liste; vorher wurde der Pfad verworfen. Nebenwirkung: `media: "photos.0"` wird jetzt gelesen (erstes Bild) statt ignoriert. |
+| Test „the list preview names plain paths only“ erwartet `media: 'photos.0'` statt `undefined` | `test/electron/content/sanitySchema.test.js` | Folge der Zeile darüber. |
+| Titel-Abfrage: jedes Namensfeld wird als Text gelesen (`string(title)` …) und davor als Übersetzung | `fallbackTitle`/`read` in `sanityPreview.ts`; Verweis-Abfrage in `sanityContent.ts` | Ein Titel, der kein Text ist (Liste, Objekt), blockiert sonst das nächste Namensfeld; die Zeile zeigte dann die ID. Zahlen als Titel werden zu Text. |
+| Test „Sanity rows are still titled by title, name, heading, label, then slug“ prüft die Reihenfolge statt des genauen Abfragetexts | `test/electron/content/entryTitle.test.js` | Folge der Zeile darüber. |
+| Untertitel-Teile und Tabellenspalten lesen zuerst die Übersetzung, dann den Wert | `read` in `sanityPreview.ts`, `cellsProjection` in `sanityContent.ts` (jetzt exportiert, für den Test) | Primärsprache statt Rohliste. |
+| `sanityReferenceOptions(target, asked, …)`: zweiter Parameter ist die Typenliste **oder** `{ types, languages }` | `electron/content/sanityContent.ts` | Sprachen für übersetzte Titel; Aufrufe des Originals mit der Typenliste gelten unverändert. |
+| `sanityDocuments(…, columns, languages = [])`, `sanityDocumentSchema(…, lists, localization)`, `sanityTypeOutline(…, lists, localization)`: je ein zusätzlicher letzter Parameter mit Vorgabe | `sanityContent.ts`, `sanitySchema.ts` | Rein additiv. |
+| `titleSelection(types, languages, titleOf)` | `sanityPreview.ts` | Funktion stammt aus dem Fork (872150c24), nicht aus dem Original. |
+| `typeOf` ist in `typeOf`/`typeNamed` geteilt; `case 'object'` prüft zuerst auf eine Sprach-Gruppe | `sanitySchema.ts` | Eine Gruppe aus lauter Sprachen wird zu **einem** übersetzten Feld statt zu einer Gruppe (nur mit belegten Sprachen, siehe Entwurf). |
+| `inferType` erkennt Übersetzungen im Wert | `sanityFields.ts` | Vorher: normale Liste/Gruppe. |
+| `RemoteType` hat die Art `localized`; jede erschöpfende `switch`-Stelle hat einen Fall dafür | `shared/properties/cmsRemoteSchema.ts` und die Stellen in `src/features/cms/**`, `src/features/props/loopCatalog.ts`, `electron/content/sanitySite.ts` | Neue Feldart. Kommt im Original eine neue `switch`-Stelle dazu, meldet der Compiler sie. |
+| Neue Dateien in `studio/scripts/shared-source.json` | vier Einträge | Sonst baut Stacki Studio nicht. |

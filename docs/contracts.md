@@ -2604,8 +2604,12 @@ plugin did up to version 4, and a new entry is written the way the entries besid
 empty list, from the plugin version the project's `package.json` asks for). `storage.shape: 'object'` is one key per
 language. A field is recognised from the schema source (a type named `internationalizedArray<Pascal>`; a group whose
 two or more fields are all languages of one type) and, where the schema says nothing, from its value (every item an
-`internationalizedArray…Value` entry that names a language; a group whose keys are all languages holding one kind
-of value). `languages` are the site's own from `internationalizedArray({ languages })` (or
+`internationalizedArray…Value` entry that names a language, or a bare `{ _key, language, value }` with no `_type`; a
+group whose keys are all languages holding one kind of value). A key is a language when the site lists it as one;
+on a site that lists none, only a two-letter code the platform knows that is no common word or unit (`to`, `as`,
+`id`, `km`), over values that are words, and titled as that language where its schema titles it. `unsettled: true`
+says nothing tells what one language holds (no value yet, a kind only code gives): the field is shown, never
+written. `languageChecks` carries what a schema asks of single languages of a group. `languages` are the site's own from `internationalizedArray({ languages })` (or
 `documentInternationalization({ supportedLanguages })`), read as a literal list or through the constant it names,
 the primary one first; languages only code would give are taken from the value. A write still sets the whole
 top-level field: the panel sends the complete list or group with one language changed, every other entry key for
