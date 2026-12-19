@@ -130,6 +130,10 @@ export const messages = {
   'cmsRemote.list.namedNumber': '{name} {number}', // same
   'cmsRemote.list.showAll': 'Pokaż wszystkie ({count})',
   'cmsRemote.list.showFewer': 'Pokaż mniej',
+  'cmsRemote.localized.allLanguages': 'Wszystkie języki', // review
+  'cmsRemote.localized.inherits': 'Dziedziczy z: {language}', // review
+  'cmsRemote.localized.language': 'Język', // review
+  'cmsRemote.localized.noLanguages': 'Nie udało się odczytać języków witryny z jej konfiguracji Sanity, a to pole nie zawiera jeszcze żadnego.', // review
   'cmsRemote.pending.blocked': 'Najpierw wypełnij wymagane pola i podaj wolny slug',
   'cmsRemote.pending.copy': '{title} (kopia)',
   'cmsRemote.pending.create': 'Utwórz',

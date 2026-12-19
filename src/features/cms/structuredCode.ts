@@ -15,6 +15,7 @@ import {
   type RemoteType,
   type RemoteValue,
 } from '../../../shared/properties/cmsRemoteSchema';
+import { localizedValues } from '../../../shared/properties/cmsLocalized';
 import type { Translator } from '../../lib/i18n/localeContext';
 import { problemsOf } from './remoteValidation';
 
@@ -168,6 +169,20 @@ function* checking({ value, type, path }: Check): Checking {
         }
         if (!fits) {
           return first;
+        }
+      }
+      return undefined;
+    }
+    case 'localized': {
+      // Stored as the plugin's list or as a group keyed by language; each language's value is then held to its kind.
+      const stored = type.storage.shape === 'array' ? remoteList(value) : remoteObject(value);
+      if (stored === undefined) {
+        return path;
+      }
+      for (const [language, inner] of localizedValues(type, value)) {
+        const deeper = yield { value: inner, type: type.of, path: `${path}.${language}` };
+        if (deeper !== undefined) {
+          return deeper;
         }
       }
       return undefined;

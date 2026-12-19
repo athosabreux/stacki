@@ -10,6 +10,7 @@ import { assert } from '../../../../../shared/core/assert';
 import { BOUNDARY_LIMITS } from '../../../../../shared/core/boundary';
 import { err, ok } from '../../../../../shared/core/result';
 import { isLocked, remoteObject, type RemoteSchemaField, type RemoteType, type RemoteValue } from '../../../../../shared/properties/cmsRemoteSchema';
+import { plainTypeOf, primaryView } from '../../../../../shared/properties/cmsLocalized';
 import type { Translator } from '../../../../../shared/properties/i18n/messageRef';
 import { containsHTML } from '../../../../ui/htmlFieldModel';
 import { problemsOf, requiredMessage, saveRefused } from '../../remoteValidation';
@@ -52,6 +53,8 @@ function remoteEdit(type: RemoteType, look: { readonly html: boolean }): CellEdi
     case 'reference':
     case 'array':
     case 'richText':
+    case 'localized':
+      // Every language is edited in the field's own editor; the cell shows the primary one.
       return 'sheet';
     default: {
       const exhaustive: never = type;
@@ -81,6 +84,7 @@ function remotePasteable(type: RemoteType, look: { readonly html: boolean }): bo
     case 'reference':
     case 'array':
     case 'richText':
+    case 'localized':
       return false;
     default: {
       const exhaustive: never = type;
@@ -90,7 +94,9 @@ function remotePasteable(type: RemoteType, look: { readonly html: boolean }): bo
 }
 
 /** A value as text a spreadsheet reads back the same; undefined where no one line says it whole. */
-export function remoteText(type: RemoteType, value: RemoteValue | undefined): string | undefined {
+export function remoteText(given: RemoteType, stored: RemoteValue | undefined): string | undefined {
+  // A translated field reads as its primary language does.
+  const { type, value } = primaryView(given, stored);
   if (value === undefined) {
     return '';
   }
@@ -108,8 +114,9 @@ export function remoteText(type: RemoteType, value: RemoteValue | undefined): st
 }
 
 /** What the cell shows: a choice by its title, anything else as its text. */
-export function remoteShownText(type: RemoteType, value: RemoteValue | undefined): string | undefined {
-  const text = remoteText(type, value);
+export function remoteShownText(given: RemoteType, value: RemoteValue | undefined): string | undefined {
+  const text = remoteText(given, value);
+  const type = plainTypeOf(given);
   if (type.kind === 'string' && text !== undefined) {
     return type.options.find((option) => option.value === text)?.title ?? text;
   }
@@ -188,6 +195,7 @@ function readRemote(type: RemoteType, text: string, translate: Translator): Pars
     case 'reference':
     case 'array':
     case 'richText':
+    case 'localized':
       return err(translate('cms.table.notPasteable'));
     default: {
       const exhaustive: never = type;
@@ -254,6 +262,7 @@ const WIDTHS: Readonly<Record<RemoteType['kind'], number>> = {
   reference: 200,
   array: 220,
   richText: 280,
+  localized: 240,
 };
 
 export function remoteWidth(type: RemoteType): number {

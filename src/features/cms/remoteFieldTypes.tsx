@@ -1,6 +1,7 @@
 // What each kind of connected-CMS field is called and the icon beside its name,
 // so a field's type reads at a glance before its value does.
 import type { ReactElement } from 'react';
+import { plainTypeOf } from '../../../shared/properties/cmsLocalized';
 import type { RemoteType } from '../../../shared/properties/cmsRemoteSchema';
 import type { MessageKey } from '../../lib/i18n/localeContext';
 import type { IconProps } from '../../ui/IconBase';
@@ -27,8 +28,9 @@ export interface FieldTypeLook {
   readonly labelKey: MessageKey;
 }
 
-/** The icon and name for a field of this type. */
-export function fieldTypeOf(type: RemoteType): FieldTypeLook {
+/** The icon and name for a field of this type. A translated field is what one of its languages holds: translated text reads as text. */
+export function fieldTypeOf(given: RemoteType): FieldTypeLook {
+  const type = plainTypeOf(given);
   switch (type.kind) {
     case 'string':
       if (type.asset === 'image') {

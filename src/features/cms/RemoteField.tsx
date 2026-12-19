@@ -52,6 +52,7 @@ import { FieldChecksContext } from './remoteCmsShared';
 import { NoticeToast } from '../../ui/NoticeToast';
 import { FieldMarksContext, RequiredRevealContext, type FieldMarks, type RequiredReveal } from '../../ui/fieldIssue';
 import { RemoteVideoField } from './RemoteVideoField';
+import { useShownValue } from './RemoteLanguageScope';
 
 export function RemoteField(props: {
   readonly field: RemoteSchemaField;
@@ -81,6 +82,7 @@ export function RemoteField(props: {
   // A list or a group offers its value as code where code is offered at all (never to a content-only role).
   const structured = useCodeAccess() && (field.type.kind === 'array' || field.type.kind === 'object');
   const [structuredOpen, setStructuredOpen] = useState(false);
+  const shown = useShownValue(field.type, value);
   const leave = (event: FocusEvent<HTMLDivElement>) => {
     if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) {
       setLeft(true);
@@ -161,7 +163,8 @@ export function RemoteField(props: {
             )}
           </CmsFieldFrame>
         ) : (
-          <CmsFieldFrame name={name} help={help} icon={<Icon size={12} />} set={!isEmptyValue(value)}>
+          // A translated field is marked as filled by the language the form shows (RemoteLanguageScope.tsx).
+          <CmsFieldFrame name={name} help={help} icon={<Icon size={12} />} set={!isEmptyValue(shown)}>
             <RemoteValueEditor type={field.type} label={name} value={value} context={props.context} onChange={props.onChange} />
           </CmsFieldFrame>
         )}
@@ -511,6 +514,7 @@ function scalarOf(type: RemoteType): Scalar | undefined {
     case 'reference':
     case 'array':
     case 'richText':
+    case 'localized':
       return undefined;
     default: {
       const exhaustive: never = type;

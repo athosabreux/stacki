@@ -125,6 +125,10 @@ export const messages = {
   'cmsRemote.list.namedNumber': '{name} {number}', // same
   'cmsRemote.list.showAll': 'Alle {count} tonen',
   'cmsRemote.list.showFewer': 'Minder tonen',
+  'cmsRemote.localized.allLanguages': 'Alle talen', // review
+  'cmsRemote.localized.inherits': 'Neemt over van {language}', // review
+  'cmsRemote.localized.language': 'Taal', // review
+  'cmsRemote.localized.noLanguages': 'De talen van de site konden niet uit de Sanity-configuratie worden gelezen en dit veld bevat er nog geen.', // review
   'cmsRemote.pending.blocked': 'Vul eerst de verplichte velden en een vrije slug in',
   'cmsRemote.pending.copy': '{title} (kopie)',
   'cmsRemote.pending.create': 'Aanmaken',

@@ -124,6 +124,10 @@ export const messages = {
   'cmsRemote.list.namedNumber': '{name} {number}', // same
   'cmsRemote.list.showAll': '{count}개 모두 보기',
   'cmsRemote.list.showFewer': '간략히 보기',
+  'cmsRemote.localized.allLanguages': '모든 언어', // review
+  'cmsRemote.localized.inherits': '{language}에서 상속', // review
+  'cmsRemote.localized.language': '언어', // review
+  'cmsRemote.localized.noLanguages': '사이트의 언어를 Sanity 설정에서 읽을 수 없었고, 이 필드에는 아직 언어가 없습니다.', // review
   'cmsRemote.pending.blocked': '먼저 필수 필드와 사용 가능한 슬러그를 입력하세요',
   'cmsRemote.pending.copy': '{title}(사본)',
   'cmsRemote.pending.create': '만들기',

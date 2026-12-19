@@ -124,6 +124,10 @@ export const messages = {
   'cmsRemote.list.namedNumber': '{name} {number}', // same
   'cmsRemote.list.showAll': '{count} 件すべて表示',
   'cmsRemote.list.showFewer': '表示を減らす',
+  'cmsRemote.localized.allLanguages': 'すべての言語', // review
+  'cmsRemote.localized.inherits': '{language}から継承', // review
+  'cmsRemote.localized.language': '言語', // review
+  'cmsRemote.localized.noLanguages': 'サイトの言語を Sanity の設定から読み取れず、このフィールドにもまだ言語がありません。', // review
   'cmsRemote.pending.blocked': '先に必須フィールドと未使用のスラッグを入力してください',
   'cmsRemote.pending.copy': '{title}（コピー）',
   'cmsRemote.pending.create': '作成',

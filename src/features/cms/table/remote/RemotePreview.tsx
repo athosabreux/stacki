@@ -3,6 +3,7 @@
 // document's title, a list of references or pictures as chips or thumbnails
 // with a count, a group as its values in a line, rich text and Markdown as their first words, formatted.
 import type { RemoteAsset, RemoteReferenceOption } from '../../../../../shared/properties/cmsRemote';
+import { primaryView } from '../../../../../shared/properties/cmsLocalized';
 import { remoteList, remoteObject, type RemoteType, type RemoteValue } from '../../../../../shared/properties/cmsRemoteSchema';
 import { useFormat, useTranslate } from '../../../../lib/i18n/useTranslate';
 import { ElementImageIcon } from '../../../../ui/ElementIcons';
@@ -69,6 +70,11 @@ export function RemotePreview(props: { readonly type: RemoteType; readonly value
       return <ArrayPreview of={type.of} value={value} context={context} />;
     case 'richText':
       return <RichCellText source={richTextMarkup(value)} />;
+    case 'localized': {
+      // A cell has room for one language: the primary one, drawn as that language's own kind.
+      const primary = primaryView(type, value);
+      return <RemotePreview type={primary.type} value={primary.value} context={context} />;
+    }
     default: {
       const exhaustive: never = type;
       return exhaustive;

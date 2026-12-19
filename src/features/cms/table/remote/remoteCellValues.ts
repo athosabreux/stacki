@@ -3,13 +3,16 @@
 // its words, a date as calendar text. A row not read yet answers from the list's summary where the summary carries
 // the field (`cells`), and is "not read" otherwise.
 import type { RemoteCell, RemoteReferenceOption } from '../../../../../shared/properties/cmsRemote';
+import { plainTypeOf, primaryView } from '../../../../../shared/properties/cmsLocalized';
 import { remoteList, remoteObject, type RemoteType, type RemoteValue } from '../../../../../shared/properties/cmsRemoteSchema';
 import { plainText } from '../CellParts';
 import type { ChoiceOption } from '../tableTypes';
 import { EMPTY_VALUE, type CellValue, type ValueKind } from '../view/viewValues';
 import { remoteText } from './remoteCells';
 
-export function remoteKind(type: RemoteType): ValueKind {
+export function remoteKind(given: RemoteType): ValueKind {
+  // Compared as its primary language is: translated text sorts and filters as text.
+  const type = plainTypeOf(given);
   switch (type.kind) {
     case 'string':
       return type.options.length > 0 ? 'choice' : 'text';
@@ -42,7 +45,8 @@ export function remoteKind(type: RemoteType): ValueKind {
 }
 
 /** The values a filter offers for a column: a choice field's choices, a reference's documents by title. */
-export function remoteFilterOptions(type: RemoteType, references: (to: readonly string[]) => readonly RemoteReferenceOption[]): readonly ChoiceOption[] {
+export function remoteFilterOptions(given: RemoteType, references: (to: readonly string[]) => readonly RemoteReferenceOption[]): readonly ChoiceOption[] {
+  const type = plainTypeOf(given);
   if (type.kind === 'string') {
     return type.options.map((option) => ({ value: option.value, label: option.title }));
   }
@@ -59,10 +63,12 @@ export function remoteFilterOptions(type: RemoteType, references: (to: readonly 
 }
 
 export function remoteCellValue(
-  type: RemoteType,
-  value: RemoteValue | undefined,
+  given: RemoteType,
+  stored: RemoteValue | undefined,
   references: (to: readonly string[]) => readonly RemoteReferenceOption[],
 ): CellValue {
+  // A translated field is compared by its primary language's value.
+  const { type, value } = primaryView(given, stored);
   if (value === undefined) {
     return EMPTY_VALUE;
   }
@@ -120,7 +126,8 @@ export function summaryCellValue(type: RemoteType, cell: RemoteCell | undefined)
   return remoteKind(type) === 'list' ? undefined : { kind: 'text', text: cell };
 }
 
-function referenceTypes(type: RemoteType): readonly string[] {
+function referenceTypes(given: RemoteType): readonly string[] {
+  const type = plainTypeOf(given);
   if (type.kind === 'reference') {
     return type.to;
   }

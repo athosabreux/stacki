@@ -124,6 +124,10 @@ export const messages = {
   'cmsRemote.list.namedNumber': '{name} {number}', // same
   'cmsRemote.list.showAll': 'הצגת כל {count}',
   'cmsRemote.list.showFewer': 'הצגת פחות',
+  'cmsRemote.localized.allLanguages': 'כל השפות', // review
+  'cmsRemote.localized.inherits': 'יורש מ־{language}', // review
+  'cmsRemote.localized.language': 'שפה', // review
+  'cmsRemote.localized.noLanguages': 'לא ניתן היה לקרוא את שפות האתר מהגדרות Sanity שלו, והשדה הזה עדיין לא מכיל אף שפה.', // review
   'cmsRemote.pending.blocked': 'יש למלא קודם את שדות החובה ו-slug פנוי',
   'cmsRemote.pending.copy': '{title} (עותק)',
   'cmsRemote.pending.create': 'יצירה',

@@ -124,6 +124,10 @@ export const messages = {
   'cmsRemote.list.namedNumber': '{name} {number}', // same
   'cmsRemote.list.showAll': 'Tümünü göster ({count})',
   'cmsRemote.list.showFewer': 'Daha az göster',
+  'cmsRemote.localized.allLanguages': 'Tüm diller', // review
+  'cmsRemote.localized.inherits': '{language} dilinden devralır', // review
+  'cmsRemote.localized.language': 'Dil', // review
+  'cmsRemote.localized.noLanguages': 'Sitenin dilleri Sanity yapılandırmasından okunamadı ve bu alanda henüz hiçbiri yok.', // review
   'cmsRemote.pending.blocked': 'Önce zorunlu alanları ve kullanılmayan bir slug’ı doldurun',
   'cmsRemote.pending.copy': '{title} (kopya)',
   'cmsRemote.pending.create': 'Oluştur',

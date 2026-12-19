@@ -23,7 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { assert } from '../../shared/core/assert';
 import { toRecord } from '../../shared/core/record';
-import type { RemoteType } from '../../shared/properties/cmsRemoteSchema';
+import type { RemotePlainType, RemoteType } from '../../shared/properties/cmsRemoteSchema';
 import type { SanityFieldsInCode, SanitySite, SanitySiteField, SanitySiteType, SanitySiteUnread } from '../../shared/properties/sanitySite';
 import { readProjectEnv } from './projectEnv';
 import { siteConfigDataset, siteConfigProjectIds } from './sanityProjectSource';
@@ -214,6 +214,11 @@ export function shapeOf(type: RemoteType): RemoteType {
 }
 
 function memberShape(type: RemoteType): RemoteType {
+  // A translated field keeps its languages and the shape of what one of them holds.
+  return type.kind === 'localized' ? { kind: 'localized', storage: type.storage, languages: type.languages, of: plainShape(type.of) } : plainShape(type);
+}
+
+function plainShape(type: RemotePlainType): RemotePlainType {
   switch (type.kind) {
     case 'object':
       return { kind: 'object', name: type.name, fields: [] };

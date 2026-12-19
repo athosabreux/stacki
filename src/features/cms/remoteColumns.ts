@@ -118,7 +118,8 @@ function dateText(value: string, text: RemoteText): string | undefined {
 export function columnFields(fields: readonly RemoteSchemaField[]): readonly RemoteColumn[] {
   return fields
     .filter((field) => {
-      const { type } = field;
+      // A translated field shows as its primary language does, so it is a column where that language's value is.
+      const type = field.type.kind === 'localized' ? field.type.of : field.type;
       if (type.kind === 'string') {
         return type.asset === undefined;
       }

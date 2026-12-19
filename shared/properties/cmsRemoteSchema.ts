@@ -34,7 +34,23 @@ export function parseVideoFile(input: unknown): string {
 
 export type RemoteScalarKind = 'string' | 'text' | 'url' | 'email' | 'number' | 'boolean' | 'date' | 'datetime' | 'slug';
 
-export type RemoteType =
+/** A field's type: a plain one, or one written once per language. */
+export type RemoteType = RemotePlainType | RemoteLocalizedType;
+
+/**
+ * A value written once per language: one editor of `of` for each (cmsLocalized.ts). What one language holds is a
+ * plain type, so a translated field inside a translated field cannot be said.
+ */
+export interface RemoteLocalizedType {
+  readonly kind: 'localized';
+  readonly storage: RemoteLocalizedStorage;
+  /** The site's languages in its own order, the primary one first; a value may hold more (cmsLocalized.ts). */
+  readonly languages: readonly RemoteLanguage[];
+  readonly of: RemotePlainType;
+}
+
+/** Every type but a translated one: what a field that is not translated holds, and what one language of a translated field does. */
+export type RemotePlainType =
   | {
       readonly kind: RemoteScalarKind;
       readonly options: readonly RemoteOption[];
@@ -67,6 +83,29 @@ export type RemoteType =
   | { readonly kind: 'reference'; readonly to: readonly string[] }
   | { readonly kind: 'array'; readonly of: readonly RemoteType[] }
   | { readonly kind: 'richText' };
+
+/** A language a translated field is written in: its code as the CMS stores it, and its name where the site's config gives one, else ''. */
+export interface RemoteLanguage {
+  readonly id: string;
+  readonly title: string;
+}
+
+/**
+ * How a translated field is stored, so it is written back as it was read.
+ * `array` is sanity-plugin-internationalized-array's list of `{ _key, _type, language, value }`: each entry is of
+ * `valueType`, and names its language in `language`, or in `_key` as the plugin did up to its version 4.
+ * `object` is one key per language, `{ de: …, en: … }`, with the `_type` its schema names when it is a named type.
+ */
+export type RemoteLocalizedStorage =
+  { readonly shape: 'array'; readonly valueType: string; readonly languageIn: 'field' | 'key' } | { readonly shape: 'object'; readonly typeName?: string };
+
+// A language code as a CMS stores one: `de`, `en`, `de-CH`, `pt_BR`, `zh-Hans`.
+const LANGUAGE_ID = /^[A-Za-z]{2,8}(?:[-_][A-Za-z0-9]{1,8})*$/;
+
+/** Whether text is a language code a translated field may be keyed by. */
+export function isLanguageId(input: string): boolean {
+  return LANGUAGE_ID.test(input);
+}
 
 /** A row's title path and the paths its subtitle joins, in order (`campus.name`). */
 export interface RemoteRowPreview {
@@ -192,13 +231,16 @@ export interface RemoteTypeReader {
 /** A field while the types inside it are still being read. */
 type OpenField = Omit<RemoteSchemaField, 'type'> & { type: RemoteType };
 
+/** A translated type while its one inner type is still being read. */
+type OpenLocalized = Omit<RemoteLocalizedType, 'of'> & { of: RemotePlainType };
+
 interface Reading {
   readonly input: unknown;
   readonly place: (type: RemoteType) => void;
 }
 
 // What a type's place holds until it is read.
-const UNREAD: RemoteType = { kind: 'string', options: [] };
+const UNREAD: RemotePlainType = { kind: 'string', options: [] };
 
 /**
  * Reads the field types of one document. A type is made first and its inner
@@ -291,9 +333,54 @@ function openType(value: Readonly<Record<string, unknown>>, pending: Reading[]):
       }
       return { kind, of };
     }
+    case 'localized': {
+      const type: OpenLocalized = { kind, storage: parseLocalizedStorage(value['storage']), languages: parseLanguages(value['languages']), of: UNREAD };
+      pending.push({
+        input: value['of'],
+        place: (inner) => {
+          // One level only: a language's value that is itself per language has no editor and no stored shape.
+          if (inner.kind === 'localized') {
+            throw new Error('A translated field cannot hold a translated field.');
+          }
+          type.of = inner;
+        },
+      });
+      return type;
+    }
     default:
       throw new Error('Unknown field type.');
   }
+}
+
+function parseLocalizedStorage(input: unknown): RemoteLocalizedStorage {
+  const value = record(input);
+  const shape = value['shape'];
+  if (shape === 'array') {
+    const languageIn = value['languageIn'];
+    if (languageIn !== 'field' && languageIn !== 'key') {
+      throw new Error('Invalid translated field storage.');
+    }
+    return { shape, valueType: name(value['valueType']), languageIn };
+  }
+  if (shape !== 'object') {
+    throw new Error('Invalid translated field storage.');
+  }
+  return { shape, ...(value['typeName'] === undefined ? {} : { typeName: name(value['typeName']) }) };
+}
+
+function parseLanguages(input: unknown): RemoteLanguage[] {
+  const languages = list(input).map((entry) => {
+    const value = record(entry);
+    const id = text(value['id']);
+    if (!isLanguageId(id)) {
+      throw new Error('Invalid language code.');
+    }
+    return { id, title: text(value['title']) };
+  });
+  if (new Set(languages.map((language) => language.id)).size !== languages.length) {
+    throw new Error('A language is listed twice.');
+  }
+  return languages;
 }
 
 function openField(input: unknown, pending: Reading[]): RemoteSchemaField {
@@ -402,7 +489,8 @@ function parseFormat(value: Readonly<Record<string, unknown>>, kind: RemoteScala
   return { format };
 }
 
-const PREVIEW_PATH = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$/;
+// Field names joined by dots; a later step may be a place in a list (`title.0.value` into a translated title).
+const PREVIEW_PATH = /^[A-Za-z_][A-Za-z0-9_]*(?:\.(?:[A-Za-z_][A-Za-z0-9_]*|\d+))*$/;
 
 function parseTypeTitle(input: unknown): { readonly typeTitle?: string } {
   return input === undefined ? {} : { typeTitle: text(input) };

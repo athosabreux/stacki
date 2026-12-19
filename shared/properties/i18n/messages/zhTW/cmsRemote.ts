@@ -124,6 +124,10 @@ export const messages = {
   'cmsRemote.list.namedNumber': '{name} {number}', // same
   'cmsRemote.list.showAll': '顯示全部 {count} 個',
   'cmsRemote.list.showFewer': '顯示較少',
+  'cmsRemote.localized.allLanguages': '所有語言', // review
+  'cmsRemote.localized.inherits': '繼承自{language}', // review
+  'cmsRemote.localized.language': '語言', // review
+  'cmsRemote.localized.noLanguages': '無法從網站的 Sanity 設定讀取其語言，此欄位中也尚無任何語言。', // review
   'cmsRemote.pending.blocked': '請先填寫必填欄位，並使用未被佔用的 slug',
   'cmsRemote.pending.copy': '{title}（副本）',
   'cmsRemote.pending.create': '建立',

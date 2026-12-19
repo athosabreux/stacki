@@ -138,6 +138,10 @@ export const messages = {
   'cmsRemote.list.namedNumber': '{name} {number}', // same
   'cmsRemote.list.showAll': 'عرض الكل ({count})',
   'cmsRemote.list.showFewer': 'عرض أقل',
+  'cmsRemote.localized.allLanguages': 'كل اللغات', // review
+  'cmsRemote.localized.inherits': 'يرث من {language}', // review
+  'cmsRemote.localized.language': 'اللغة', // review
+  'cmsRemote.localized.noLanguages': 'تعذّرت قراءة لغات الموقع من إعدادات Sanity، وهذا الحقل لا يحتوي على أي لغة بعد.', // review
   'cmsRemote.pending.blocked': 'املأ الحقول المطلوبة وأدخل slug غير مستخدم أولًا',
   'cmsRemote.pending.copy': '{title} (نسخة)',
   'cmsRemote.pending.create': 'إنشاء',

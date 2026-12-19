@@ -2595,6 +2595,24 @@ its documents say `appliesLive`; a localized top-level field is one entry per lo
 editable only while it is plain paragraphs. docs/cms-testing.md lists what was proved against a real
 server.
 
+Translated Sanity fields (`shared/properties/cmsLocalized.ts`, `electron/content/sanityLocalization.ts`): a field
+written once per language is one type, `{ kind: 'localized', storage, languages, of }`, whose `of` is a plain type
+(`RemotePlainType`), so a translated field inside a translated field cannot be said and the parser refuses one. Two
+stored shapes are read and written back as found. `storage.shape: 'array'` is sanity-plugin-internationalized-array's
+list of `{ _key, _type: valueType, language, value }`; an entry names its language in `language`, or in `_key` as the
+plugin did up to version 4, and a new entry is written the way the entries beside it are (`languageIn` decides for an
+empty list, from the plugin version the project's `package.json` asks for). `storage.shape: 'object'` is one key per
+language. A field is recognised from the schema source (a type named `internationalizedArray<Pascal>`; a group whose
+two or more fields are all languages of one type) and, where the schema says nothing, from its value (every item an
+`internationalizedArray…Value` entry that names a language; a group whose keys are all languages holding one kind
+of value). `languages` are the site's own from `internationalizedArray({ languages })` (or
+`documentInternationalization({ supportedLanguages })`), read as a literal list or through the constant it names,
+the primary one first; languages only code would give are taken from the value. A write still sets the whole
+top-level field: the panel sends the complete list or group with one language changed, every other entry key for
+key as it was, and removes the field when no language holds anything. List rows, reference choices and table
+columns read a translated value in the primary language, by queries built only from checked field names, whole
+numbers and language codes (`electron/content/sanityPreview.ts`).
+
 Desktop keeps connections in `userData/cms-connections.json`, keyed by the project's real path,
 never in `.stacki/` (which is committed). Keys are encrypted with Electron `safeStorage`; where it
 is unavailable nothing is saved, and a key that cannot be decrypted reads as absent. The file is

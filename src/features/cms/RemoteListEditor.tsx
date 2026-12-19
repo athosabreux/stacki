@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import { assert } from '../../../shared/core/assert';
 import { isLocked, remoteList, remoteObject, type RemoteOption, type RemoteType, type RemoteValue } from '../../../shared/properties/cmsRemoteSchema';
+import { primaryView } from '../../../shared/properties/cmsLocalized';
 import type { RemoteReferenceOption } from '../../../shared/properties/cmsRemote';
 import { uploadRemoteAsset } from '../../ipc/cmsConnectionsBridge';
 import { useFormat, useLocale, useTranslate } from '../../lib/i18n/useTranslate';
@@ -556,6 +557,9 @@ function blank(member: RemoteType): RemoteValue {
     case 'array':
     case 'richText':
       return [];
+    case 'localized':
+      // No language holds anything yet; the first one written makes its entry (cmsLocalized.ts).
+      return member.storage.shape === 'array' ? [] : {};
     case 'string':
     case 'text':
     case 'url':
@@ -642,15 +646,18 @@ function itemContent(item: RemoteValue, member: RemoteType, known: RowKnown): st
     return known.assets.get(asset)?.filename ?? asset;
   }
   // A group whose schema says how it previews is titled as the Studio titles it.
-  const previewTitle = member.kind === 'object' && member.preview?.title ? pathText(object, member.preview.title, known.options, known.text) : undefined;
+  const previewTitle =
+    member.kind === 'object' && member.preview?.title ? pathText(primaryValues(member, object), member.preview.title, known.options, known.text) : undefined;
   if (previewTitle) {
     return previewTitle;
   }
-  const fields = member.kind === 'object' ? member.fields : [];
-  const text = fields.find((field) => titled(field.type, object[field.name]));
+  // A translated field titles its row in the primary language, as the text that language holds.
+  const fields = member.kind === 'object' ? member.fields.map((field) => ({ name: field.name, type: primaryView(field.type, undefined).type })) : [];
+  const shown = member.kind === 'object' ? primaryValues(member, object) : object;
+  const text = fields.find((field) => titled(field.type, shown[field.name]));
   const date = fields.find((field) => DATE_KINDS.has(field.type.kind) && filled(object[field.name]));
   const parts = [
-    text === undefined ? undefined : titleText(text.type, object[text.name], known.options, translate),
+    text === undefined ? undefined : titleText(text.type, shown[text.name], known.options, translate),
     date === undefined ? undefined : shortDate(String(object[date.name]), date.type.kind, format),
   ].filter((part): part is string => part !== undefined && part !== '');
   return parts.length > 0 ? parts.join(' · ') : undefined;
@@ -665,15 +672,44 @@ function itemSubtitle(item: RemoteValue, member: RemoteType, options: Parameters
   if (object === undefined || member.kind !== 'object' || member.preview === undefined) {
     return undefined;
   }
+  const shown = primaryValues(member, object);
   const line = member.preview.parts
-    .map((path) => pathText(object, path, options, text))
+    .map((path) => pathText(shown, path, options, text))
     .filter((part): part is string => part !== undefined && part !== '')
     .join(' · ');
   return line || undefined;
 }
 
+// A group's values as a row reads them: a translated field as its primary language's value (cmsLocalized.ts).
+function primaryValues(
+  member: Extract<RemoteType, { readonly kind: 'object' }>,
+  object: { readonly [key: string]: RemoteValue },
+): { readonly [key: string]: RemoteValue } {
+  const translated = new Map(member.fields.filter((field) => field.type.kind === 'localized').map((field) => [field.name, field.type]));
+  if (translated.size === 0) {
+    return object;
+  }
+  return Object.fromEntries(
+    Object.entries(object).flatMap(([key, value]): [string, RemoteValue][] => {
+      const type = translated.get(key);
+      if (type === undefined) {
+        return [[key, value]];
+      }
+      const primary = primaryView(type, value).value;
+      return primary === undefined ? [] : [[key, primary]];
+    }),
+  );
+}
+
+// The rest of a path the Studio writes into a translated list: a place in it, then `value`.
+function isTranslatedTail(steps: readonly string[]): boolean {
+  return steps.length === 2 && /^\d+$/.test(steps[0] ?? '') && steps[1] === 'value';
+}
+
 // A preview path's value as text: a step through a reference reads the
 // referenced document's title; a date reads as a date; a list as its count.
+// A path the Studio writes into a translated list (`title.0.value`) ends at the
+// text `primaryValues` already put in the field's place.
 function pathText(
   object: { readonly [key: string]: RemoteValue },
   path: string,
@@ -682,10 +718,14 @@ function pathText(
 ): string | undefined {
   const [first = '', ...rest] = path.split('.');
   let value: RemoteValue | undefined = object[first];
-  for (const step of rest) {
+  for (const [index, step] of rest.entries()) {
     const at = remoteObject(value);
     if (typeof at?.['_ref'] === 'string') {
       return referenceTitle(value, options, text.translate);
+    }
+    if (at === undefined && isTranslatedTail(rest.slice(index))) {
+      // The translated field already reads as its primary language's value; the path has nothing left to step into.
+      break;
     }
     value = at?.[step];
   }

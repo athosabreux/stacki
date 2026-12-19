@@ -14,7 +14,7 @@
 // could not settle is reported, never dropped in silence.
 
 import { record, text, pathText } from '../core/boundary';
-import type { RemoteOption, RemoteScalarKind, RemoteType } from './cmsRemoteSchema';
+import { parseRemoteType, type RemoteOption, type RemoteScalarKind, type RemoteType } from './cmsRemoteSchema';
 
 export type SanitySite =
   | { readonly kind: 'none' }
@@ -188,6 +188,9 @@ function parseMemberType(input: unknown): RemoteType {
     case 'array':
       // A member list's own members are not shown: only that it is a list.
       return { kind, of: [] };
+    case 'localized':
+      // A translated field's languages and the kind one of them holds; that reader keeps no call stack either.
+      return parseRemoteType(input);
     default:
       throw new Error('Sanity site: unknown field type.');
   }

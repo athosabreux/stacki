@@ -18,6 +18,7 @@ import { assert } from '../../../shared/core/assert';
 import { useTranslate } from '../../lib/i18n/useTranslate';
 import { SyncIcon } from '../../ui/Icons';
 import { RemoteFieldInput } from './RemoteFieldInput';
+import { RemoteLanguageScope } from './RemoteLanguageScope';
 import type { RemoteEditContext } from './RemoteValueEditor';
 import { slugInStep, slugify, slugPairOf, slugValue, type SlugPair } from './slugSync';
 
@@ -30,10 +31,11 @@ export function RemoteFieldList(props: {
   const [chosen, setChosen] = useState<string | undefined>(undefined);
   const tab = shownTab(document.fieldGroups, chosen);
   return (
-    <>
+    // A document with translated fields has a language switcher above them (RemoteLanguageScope.tsx).
+    <RemoteLanguageScope fields={document.fields}>
       {document.fieldGroups !== undefined && <FieldGroupTabs fieldGroups={document.fieldGroups} tab={tab} onTab={setChosen} />}
       <DocumentFields {...props} key={document.id} tab={tab} />
-    </>
+    </RemoteLanguageScope>
   );
 }
 

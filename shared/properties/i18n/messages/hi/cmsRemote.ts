@@ -124,6 +124,10 @@ export const messages = {
   'cmsRemote.list.namedNumber': '{name} {number}', // same
   'cmsRemote.list.showAll': 'सभी {count} दिखाएँ',
   'cmsRemote.list.showFewer': 'कम दिखाएँ',
+  'cmsRemote.localized.allLanguages': 'सभी भाषाएँ', // review
+  'cmsRemote.localized.inherits': '{language} से लिया गया', // review
+  'cmsRemote.localized.language': 'भाषा', // review
+  'cmsRemote.localized.noLanguages': 'साइट की भाषाएँ उसके Sanity कॉन्फ़िगरेशन से पढ़ी नहीं जा सकीं, और इस फ़ील्ड में अभी कोई नहीं है।', // review
   'cmsRemote.pending.blocked': 'पहले ज़रूरी फ़ील्ड भरें और एक उपलब्ध स्लग दें',
   'cmsRemote.pending.copy': '{title} (कॉपी)',
   'cmsRemote.pending.create': 'बनाएँ',

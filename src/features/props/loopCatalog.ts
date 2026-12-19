@@ -259,6 +259,8 @@ function catalogField(field: RemoteSchemaField, source: LoopSourceKind): Catalog
     case 'object':
     case 'file':
     case 'richText':
+    case 'localized':
+      // A translated field holds one value a language, so no one path reads it; it is offered as it is stored.
       return { ...base, path: field.name, kind: 'other' };
     default: {
       const exhaustive: never = type;

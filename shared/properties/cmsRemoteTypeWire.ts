@@ -19,7 +19,7 @@ export type RemoteWireDocument = Omit<RemoteDocument, 'fields'> & {
   readonly typeTable?: readonly unknown[];
 };
 
-type Composite = Extract<RemoteType, { readonly kind: 'object' | 'image' | 'array' }>;
+type Composite = Extract<RemoteType, { readonly kind: 'object' | 'image' | 'array' | 'localized' }>;
 
 export function wireRemoteDocument(document: RemoteDocument): RemoteWireDocument {
   const tabled = tabledTypes(document.fields.map((field) => field.type));
@@ -37,7 +37,19 @@ export function wireRemoteDocument(document: RemoteDocument): RemoteWireDocument
     if (!isComposite(type)) {
       return type;
     }
-    return type.kind === 'array' ? { ...type, of: type.of.map(child) } : { ...type, fields: type.fields.map(field) };
+    switch (type.kind) {
+      case 'array':
+        return { ...type, of: type.of.map(child) };
+      case 'localized':
+        return { ...type, of: child(type.of) };
+      case 'object':
+      case 'image':
+        return { ...type, fields: type.fields.map(field) };
+      default: {
+        const exhaustive: never = type;
+        return exhaustive;
+      }
+    }
   };
   return { ...document, fields: document.fields.map(field), typeTable: [...tabled].map(written) };
 }
@@ -71,9 +83,21 @@ function tabledTypes(roots: readonly RemoteType[]): ReadonlySet<Composite> {
 }
 
 function childTypes(type: Composite): readonly RemoteType[] {
-  return type.kind === 'array' ? type.of : type.fields.map((field) => field.type);
+  switch (type.kind) {
+    case 'array':
+      return type.of;
+    case 'localized':
+      return [type.of];
+    case 'object':
+    case 'image':
+      return type.fields.map((field) => field.type);
+    default: {
+      const exhaustive: never = type;
+      return exhaustive;
+    }
+  }
 }
 
 function isComposite(type: RemoteType): type is Composite {
-  return type.kind === 'object' || type.kind === 'image' || type.kind === 'array';
+  return type.kind === 'object' || type.kind === 'image' || type.kind === 'array' || type.kind === 'localized';
 }

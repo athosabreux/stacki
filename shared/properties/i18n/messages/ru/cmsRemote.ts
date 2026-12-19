@@ -129,6 +129,10 @@ export const messages = {
   'cmsRemote.list.namedNumber': '{name} {number}', // same
   'cmsRemote.list.showAll': 'Показать все ({count})',
   'cmsRemote.list.showFewer': 'Показать меньше',
+  'cmsRemote.localized.allLanguages': 'Все языки', // review
+  'cmsRemote.localized.inherits': 'Наследует из: {language}', // review
+  'cmsRemote.localized.language': 'Язык', // review
+  'cmsRemote.localized.noLanguages': 'Не удалось прочитать языки сайта из его конфигурации Sanity, и в этом поле пока нет ни одного.', // review
   'cmsRemote.pending.blocked': 'Сначала заполните обязательные поля и укажите свободный slug',
   'cmsRemote.pending.copy': '{title} (копия)',
   'cmsRemote.pending.create': 'Создать',

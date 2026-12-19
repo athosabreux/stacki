@@ -124,6 +124,10 @@ export const messages = {
   'cmsRemote.list.namedNumber': '{name} {number}', // same
   'cmsRemote.list.showAll': 'Tampilkan semua {count}',
   'cmsRemote.list.showFewer': 'Tampilkan lebih sedikit',
+  'cmsRemote.localized.allLanguages': 'Semua bahasa', // review
+  'cmsRemote.localized.inherits': 'Mewarisi dari {language}', // review
+  'cmsRemote.localized.language': 'Bahasa', // review
+  'cmsRemote.localized.noLanguages': 'Bahasa situs tidak dapat dibaca dari konfigurasi Sanity-nya, dan bidang ini belum berisi satu pun.', // review
   'cmsRemote.pending.blocked': 'Isi dulu kolom wajib dan slug yang belum dipakai',
   'cmsRemote.pending.copy': '{title} (salinan)',
   'cmsRemote.pending.create': 'Buat',

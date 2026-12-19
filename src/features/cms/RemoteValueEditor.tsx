@@ -1,7 +1,7 @@
 // The control for one connected-CMS value, by its type (cmsRemoteSchema.ts).
 // Every type is editable here: text, numbers, switches, dates and options in
 // place; a group or a location opens into its own fields; lists, images, files,
-// references and rich text have their own editors beside this one. A control
+// references, rich text and translated fields have their own editors beside this one. A control
 // reports the field's whole new value — `undefined` when emptied — and the field
 // above it decides when to save (RemoteFieldInput.tsx).
 import { useRef } from 'react';
@@ -18,6 +18,7 @@ import { RemoteObjectEditor } from './RemoteField';
 import { remoteKey } from './remoteValues';
 import { htmlPortableText, portableTextHTML } from './portableText';
 import { RemoteListEditor } from './RemoteListEditor';
+import { RemoteLocalizedEditor } from './RemoteLocalizedEditor';
 import { RemoteAssetInput } from './RemoteAssetInput';
 import { RemoteReferenceInput } from './RemoteReferenceInput';
 
@@ -74,6 +75,8 @@ export function RemoteValueEditor(props: RemoteValueProps) {
       return <RemoteListEditor {...props} of={type.of} />;
     case 'richText':
       return <RichTextControl value={value} label={props.label} onChange={onChange} />;
+    case 'localized':
+      return <RemoteLocalizedEditor type={type} value={value} context={props.context} onChange={onChange} />;
     default: {
       const exhaustive: never = type;
       return exhaustive;

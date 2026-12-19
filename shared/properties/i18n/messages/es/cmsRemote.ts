@@ -126,6 +126,10 @@ export const messages = {
   'cmsRemote.list.namedNumber': '{name} {number}', // same
   'cmsRemote.list.showAll': 'Mostrar los {count}',
   'cmsRemote.list.showFewer': 'Mostrar menos',
+  'cmsRemote.localized.allLanguages': 'Todos los idiomas', // review
+  'cmsRemote.localized.inherits': 'Hereda de {language}', // review
+  'cmsRemote.localized.language': 'Idioma', // review
+  'cmsRemote.localized.noLanguages': 'No se pudieron leer los idiomas del sitio en su configuración de Sanity, y este campo aún no contiene ninguno.', // review
   'cmsRemote.pending.blocked': 'Completa primero los campos obligatorios y un slug libre',
   'cmsRemote.pending.copy': '{title} (copia)',
   'cmsRemote.pending.create': 'Crear',
