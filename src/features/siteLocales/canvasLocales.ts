@@ -2,8 +2,8 @@
 // bar's switcher, translation texts on the canvas and in the Settings panel. One small store outside React, fed by the
 // project window (`useCanvasLocalesSource`, mounted for as long as a project is open) and never by a view that may not
 // be on screen: the languages are read from the Config screen's reply, again whenever the window is focused, and the
-// address is set during the render that changes the page, so a reader in that same tick sees the language of the page
-// it is about to read. Live values, so only the few readers hear of a change and the shell does not render for it.
+// address is set in a layout effect of the commit that changes the page, which runs before that commit's passive
+// effects, so the catalog those effects rebuild for the new page reads the language of that page. Live values, so only the few readers hear of a change and the shell does not render for it.
 import { useEffect, useLayoutEffect } from 'react';
 import { parseIpcPayload } from '../../../shared/ipc/ipcPayloads';
 import { parseConfigOptionsState, parseConfigResult } from '../../../shared/properties/configOptions/configOptionsReplies';

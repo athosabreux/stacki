@@ -22,7 +22,7 @@ const isModule = (value: unknown): value is typeof SiteLocalesModule =>
 assert.ok(isLoader(loadRenderer), 'the renderer loader is a function');
 const loaded = loadRenderer('src/features/siteLocales/siteLocales.ts');
 assert.ok(isModule(loaded), 'the module exports what this test calls');
-const { siteLocalesOf, localeOfRoute, routeInLocale, siteRouteOf, addressInLocale, localeName } = loaded;
+const { siteLocalesOf, localeOfRoute, routeInLocale, siteRouteOf, localeName } = loaded;
 
 const set = (id: string, value: ConfigLiteral): OptionView => ({ id, state: 'value', value, code: JSON.stringify(value) });
 
@@ -106,7 +106,7 @@ test('a default language written as the path of a { path, codes } language is fo
   assert.equal(siteLocalesOf([set('i18n.locales', [{ path: 'deutsch', codes: ['de'] }, 'en']), set('i18n.defaultLocale', 'german')]), undefined);
 });
 
-test('the site’s base is left out before the language folder is read and put back after it is swapped', () => {
+test('the site’s base is left out before the language folder is read; the route swapped is the site’s own', () => {
   const based = site([set('i18n.locales', ['de', 'en']), set('i18n.defaultLocale', 'de'), set('base', '/docs/')]);
   assert.equal(based.base, '/docs');
   assert.equal(siteRouteOf('/docs/en/about', based), '/en/about');
@@ -114,15 +114,12 @@ test('the site’s base is left out before the language folder is read and put b
   assert.equal(siteRouteOf('/docs/', based), '/');
   assert.equal(siteRouteOf('/documents/en', based), '/documents/en', 'only whole segments are the base');
   assert.equal(localeOfRoute(siteRouteOf('/docs/en/about', based), based).code, 'en');
-  assert.equal(addressInLocale('/docs/about', based, { code: 'en', folder: 'en' }), '/docs/en/about');
-  assert.equal(addressInLocale('/docs/en/about', based, { code: 'de', folder: 'de' }), '/docs/about');
-  assert.equal(addressInLocale('/docs/en', based, { code: 'de', folder: 'de' }), '/docs/');
-  assert.equal(addressInLocale('/en/about', based, { code: 'de', folder: 'de' }), '/about', 'an address without the base gains none');
+  assert.equal(routeInLocale(siteRouteOf('/docs/en/about', based), based, { code: 'de', folder: 'de' }), '/about');
+  assert.equal(routeInLocale(siteRouteOf('/docs', based), based, { code: 'en', folder: 'en' }), '/en');
   for (const written of ['docs', '/docs', 'docs/']) {
     assert.equal(site([set('i18n.locales', ['de', 'en']), set('i18n.defaultLocale', 'de'), set('base', written)]).base, '/docs', written);
   }
   assert.equal(site([set('i18n.locales', ['de', 'en']), set('i18n.defaultLocale', 'de'), set('base', '/')]).base, '');
-  assert.equal(addressInLocale('/about', plain, { code: 'en', folder: 'en' }), '/en/about');
 });
 
 test('trailingSlash decides how an address ends, and a language’s root follows it', () => {
@@ -138,7 +135,7 @@ test('trailingSlash decides how an address ends, and a language’s root follows
   assert.equal(routeInLocale('/about', sited('ignore'), en), '/en/about');
   assert.equal(sited('sometimes').trailingSlash, 'ignore', 'a value Astro does not know is its default');
   const based = site([set('i18n.locales', ['de', 'en']), set('i18n.defaultLocale', 'de'), set('base', '/docs'), set('trailingSlash', 'never')]);
-  assert.equal(addressInLocale('/docs/en', based, de), '/docs');
+  assert.equal(routeInLocale(siteRouteOf('/docs/en/about/', based), based, de), '/about');
 });
 
 test('a language is named in its own words whatever its code looks like, and nothing throws', () => {

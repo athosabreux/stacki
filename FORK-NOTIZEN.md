@@ -113,11 +113,15 @@ Eine fehlerhafte Datei wird einmal gemeldet und dann ignoriert.
 **Zurücksetzen (Reset).** Entfernt den Eintrag der Sprache. Das ist nur sicher, wenn die Website dann den Text der
 Primärsprache zeigt; in streng typisierten Wörterbüchern (`as const`, `Record<Key, string>`) kann ein fehlender
 Eintrag sonst `astro check` brechen oder „undefined“ anzeigen. Reset wird deshalb nur angeboten, wenn die
-Übersetzungsfunktion erkennbar zurückfällt (`||` oder `??` in ihr oder einer von ihr aufgerufenen Funktion) oder
-`"fallback": true` gesetzt ist, und nie für die Primärsprache. Einen Eintrag **anlegen** ist immer erlaubt.
+Übersetzungsfunktion das Wörterbuch erkennbar **zweimal liest, mit `||` oder `??` dazwischen**
+(`ui[lang][key] || ui[defaultLang][key]`, `eintrag[locale] || eintrag.de`), oder `"fallback": true` gesetzt ist, und nie
+für die Primärsprache. Ein `||`/`??` zwischen irgendetwas anderem (`lang ?? defaultLang`, der Schlüssel selbst, ein
+Funktionsaufruf) zählt nicht. Einen Eintrag **anlegen** ist immer erlaubt. Reset entfernt die eigene Zeile samt eigenem
+Komma, dem Kommentar daneben und Kommentarzeilen direkt darüber (ohne Leerzeile dazwischen).
 
-**Leerer Eintrag.** `en: ""` gilt als eigener (leerer) Eintrag: Feld leer, Label blau, Primärtext als Platzhalter,
-Reset verfügbar. Die Leinwand zeigt dafür den Primärtext, den die Seite an seiner Stelle ausgibt.
+**Leerer Eintrag.** `en: ""` gilt als eigener (leerer) Eintrag: Feld leer, Label blau, Reset verfügbar. Nur bei einem
+`||`-Fallback (oder `"fallback": true`) zeigt die Seite an seiner Stelle den Primärtext; dann steht er als Platzhalter
+im Feld und die Leinwand findet ihn. Bei `??` oder ohne erkannten Fallback zeigt die Seite dort nichts.
 
 **Sicherheit.** Nur Literal-Schlüssel und einfache Zeichenketten. Geschrieben wird ausschliesslich die Zeichenkette
 selbst bzw. ein neuer Eintrag hinter dem letzten Eintrag des Objekts (Einrückung, Anführungszeichen, Komma und
@@ -143,7 +147,9 @@ einer Schleife) bleibt Code wie bisher.
 **Sprachumschalter.** Sprachen, `base` und `trailingSlash` kommen aus der Config; der `base`-Pfad wird vor dem Lesen
 des Sprachordners entfernt, `defaultLocale` darf der `path` einer `{ path, codes }`-Sprache sein, Codes wie `pt_BR`
 werden als `pt-BR` benannt. Gibt es die Seite in der gewählten Sprache nicht, bleibt die Leinwand stehen und ein
-Hinweis sagt es. Die aktuelle Sprache liegt in einem kleinen Store (`canvasLocales.ts`), den das Projektfenster füllt,
+Hinweis sagt es. **Offen:** Seiten, die es in einer Sprache nur über Astros `i18n.fallback` (Rewrite) gibt, haben keine
+eigene Seitendatei; sie werden noch nicht als reine Vorschau geladen (dafür bräuchte es einen Vorschau-Weg ohne
+Seiten- oder Integrations-Eintrag, wie ihn injizierte Routen haben), sondern ebenfalls mit dem Hinweis beantwortet. Die aktuelle Sprache liegt in einem kleinen Store (`canvasLocales.ts`), den das Projektfenster füllt,
 nicht der Umschalter selbst.
 
 **Wo es liegt (neue Dateien, damit ein Rebase leicht bleibt):**

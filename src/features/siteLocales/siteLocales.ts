@@ -69,20 +69,6 @@ export function siteRouteOf(pathname: string, site: Pick<SiteLocales, 'base'>): 
   }
 }
 
-/** The same page's address in another language, for an address that may carry the site's `base`: the base is kept as it was. */
-export function addressInLocale(pathname: string, site: SiteLocales, target: SiteLocale): string {
-  const route = siteRouteOf(pathname, site);
-  const swapped = routeInLocale(route, site, target);
-  const based = route !== pathname || pathname === site.base;
-  if (!based) {
-    return swapped;
-  } else if (swapped === '/') {
-    return site.trailingSlash === 'never' ? site.base : `${site.base}/`;
-  } else {
-    return `${site.base}${swapped}`;
-  }
-}
-
 /** The language a route is written in: the one whose folder opens it, else the default one. */
 export function localeOfRoute(route: string, site: SiteLocales): SiteLocale {
   const first = firstSegment(route);

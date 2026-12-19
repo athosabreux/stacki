@@ -106,8 +106,8 @@ two objects it reads that both hold the key are not chosen between. `.stacki/i18
 | Case | What happens |
 |---|---|
 | A language without an entry | Shows the primary's words (`inherited`); typing adds the entry after the object's last one, with the file's indentation, quotes, comma and line endings; a comment beside the last entry stays with it |
-| `en: ""` | The language's own, empty entry: the field is empty with the primary's words as its placeholder, the canvas finds the primary's words the page shows in its place |
-| Reset | Removes the entry's own line, comma and comment, never a neighbour's. Offered only where the function is seen to fall back (`\|\|`, `??`) or the settings say `"fallback": true`, and never for the primary language: in a typed dictionary a missing entry would otherwise break the site |
+| `en: ""` | The language's own, empty entry. Where the site falls back with `\|\|` (or the settings say `"fallback": true`) the page shows the primary's words in its place: they are the field's placeholder and what the canvas finds. With `??`, or no fallback that is known, the page shows nothing there |
+| Reset | Removes the entry's own line, its comma, the comment beside it and the comment lines directly above it (no blank line between), never a neighbour's. Offered only where the function reads the dictionary twice with a fallback between (`ui[lang][key] \|\| ui[defaultLang][key]`, `entry[locale] ?? entry.de`) or the settings say `"fallback": true`, and never for the primary language: in a typed dictionary a missing entry would otherwise break the site. A fallback between anything else (`lang ?? defaultLang`) does not count |
 | `{ en, de: en }` (one object under two names) | Shown as inherited, never written: the write would change the other language |
 | One language nests its keys, another writes them flat | Found under either spelling; a new entry is written as the target language writes its own where each file keeps to one spelling |
 | A JSON file with a byte order mark | The mark is kept; entries are added and removed as in any JSON file |
