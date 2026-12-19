@@ -54,37 +54,134 @@ const ARRAY_PLUGIN_PACKAGE = 'sanity-plugin-internationalized-array';
 // The first major version of the plugin that names an entry's language in `language`.
 const LANGUAGE_FIELD_MAJOR = 5;
 
-/** What the project's code says about translated fields. */
+/**
+ * What the project's code says about translated fields.
+ *
+ * One file says all of it: the file that configures the array plugin gives the languages, the field types and
+ * (through the `package.json` nearest to it) where an entry names its language, so the three never come from
+ * different Studios of one repository. Where several files call the plugin, the one named `sanity.config.*`
+ * wins, then the one nearest the project's root. The document plugin's `supportedLanguages` stand in only where
+ * the array plugin gives no languages at all.
+ *
+ * The read walks the project's source, and lists and reference pickers ask for it on every load, so an answer
+ * is kept for as long as the files it was read from are unchanged (their time and size, as contentConfig.ts
+ * stamps its inputs). A project where nothing was found has no file to watch, and is read afresh each time, as
+ * the schema itself is.
+ */
 export function sanityLocalization(projectRoot: string): SanityLocalization {
-  const files = projectSourceFiles(projectRoot, (text) => text.includes(ARRAY_PLUGIN_CALL) || text.includes(DOCUMENT_PLUGIN_CALL));
-  let languages: readonly RemoteLanguage[] = [];
-  let fieldTypes: ReadonlyMap<string, SanityLocalizedMember> = new Map();
-  let languageIn: 'field' | 'key' = 'field';
-  for (const file of files) {
+  const root = path.resolve(projectRoot);
+  const kept = KEPT.get(root);
+  if (kept !== undefined && stampOf(kept.inputs) === kept.stamp) {
+    return kept.localization;
+  }
+  const inputs: string[] = [];
+  const localization = readLocalization(root, inputs);
+  KEPT.delete(root);
+  if (inputs.length > 0) {
+    KEPT.set(root, { localization, inputs, stamp: stampOf(inputs) });
+    // The oldest answer goes first: a map keeps its keys in the order they were set.
+    for (const oldest of KEPT.keys()) {
+      if (KEPT.size <= KEPT_PROJECTS_MAX) {
+        break;
+      }
+      KEPT.delete(oldest);
+    }
+  }
+  assert(KEPT.size <= KEPT_PROJECTS_MAX, 'Kept answers are bounded');
+  return localization;
+}
+
+interface Kept {
+  readonly localization: SanityLocalization;
+  /** The files the answer was read from, absolute. */
+  readonly inputs: readonly string[];
+  readonly stamp: string;
+}
+
+// Answers kept, one a project; far more than are ever open at once.
+const KEPT_PROJECTS_MAX = 32;
+const KEPT = new Map<string, Kept>();
+
+// Each file's time and size: any edit, or its removal, changes the stamp.
+function stampOf(files: readonly string[]): string {
+  return files
+    .map((file) => {
+      try {
+        const stat = fs.statSync(file);
+        return `${file}:${stat.mtimeMs}:${stat.size}`;
+      } catch {
+        return `${file}:gone`;
+      }
+    })
+    .join('|');
+}
+
+// Reads the one file that configures translation; every file the answer depends on is added to `inputs`.
+function readLocalization(root: string, inputs: string[]): SanityLocalization {
+  const array = configuring(root, ARRAY_PLUGIN_CALL);
+  const document = configuring(root, DOCUMENT_PLUGIN_CALL);
+  if (array === undefined && document === undefined) {
+    return NO_LOCALIZATION;
+  }
+  const own = array === undefined ? [] : languagesOf(array.options, 'languages', { text: array.text, projectRoot: root, inputs });
+  // The document plugin's list stands in only where the array plugin gives none (none configured, or a function).
+  const other =
+    own.length > 0 || document === undefined ? [] : languagesOf(document.options, 'supportedLanguages', { text: document.text, projectRoot: root, inputs });
+  for (const read of [array, document]) {
+    if (read !== undefined) {
+      inputs.push(read.file);
+    }
+  }
+  return {
+    languages: checked(own.length > 0 ? own : other),
+    fieldTypes: array === undefined ? NO_LOCALIZATION.fieldTypes : fieldTypesOf(array.options),
+    languageIn: array === undefined ? NO_LOCALIZATION.languageIn : pluginLanguageIn(path.dirname(array.file), root, inputs),
+  };
+}
+
+function checked(languages: readonly RemoteLanguage[]): readonly RemoteLanguage[] {
+  assert(
+    languages.every((language) => isLanguageId(language.id)),
+    'Every language read is named by a language code',
+  );
+  return languages;
+}
+
+interface Configuring {
+  readonly file: string;
+  readonly text: string;
+  /** The body of the options object the plugin is called with. */
+  readonly options: string;
+}
+
+// The one file that calls this plugin with options: `sanity.config.*` before any other, then the nearest to the root.
+function configuring(root: string, call: string): Configuring | undefined {
+  const found: Configuring[] = [];
+  for (const file of projectSourceFiles(root, (text) => text.includes(call))) {
     let text: string;
     try {
       text = fs.readFileSync(file, 'utf8');
     } catch {
       continue;
     }
-    const array = callOptions(text, ARRAY_PLUGIN_CALL);
-    if (array !== undefined) {
-      const read = languagesOf(array, 'languages', { text, projectRoot });
-      // The array plugin's own list is the one its fields are stored by, so it wins over any other.
-      languages = read.length > 0 ? read : languages;
-      fieldTypes = fieldTypes.size > 0 ? fieldTypes : fieldTypesOf(array);
-      languageIn = pluginLanguageIn(path.dirname(file), projectRoot);
-    }
-    const document = callOptions(text, DOCUMENT_PLUGIN_CALL);
-    if (document !== undefined && languages.length === 0) {
-      languages = languagesOf(document, 'supportedLanguages', { text, projectRoot });
+    const options = callOptions(text, call);
+    if (options !== undefined) {
+      found.push({ file, text, options });
     }
   }
-  assert(
-    languages.every((language) => isLanguageId(language.id)),
-    'Every language read is named by a language code',
-  );
-  return { languages, fieldTypes, languageIn };
+  const rank = (entry: Configuring): readonly [number, number, string] => [
+    /^sanity\.config\.[cm]?[jt]sx?$/.test(path.basename(entry.file)) ? 0 : 1,
+    entry.file.split(path.sep).length,
+    entry.file,
+  ];
+  return [...found].sort((left, right) => {
+    const [leftConfig, leftDepth, leftFile] = rank(left);
+    const [rightConfig, rightDepth, rightFile] = rank(right);
+    if (leftConfig !== rightConfig) {
+      return leftConfig - rightConfig;
+    }
+    return leftDepth !== rightDepth ? leftDepth - rightDepth : leftFile.localeCompare(rightFile);
+  })[0];
 }
 
 /** `internationalizedArrayBlockContent` names the plugin's array type for `BlockContent`; any other name is not one of them. */
@@ -134,7 +231,11 @@ function callOptions(text: string, call: string): string | undefined {
 }
 
 // The languages an options object lists under `key`: written in place, or in the constant it names.
-function languagesOf(options: string, key: string, source: { readonly text: string; readonly projectRoot: string }): RemoteLanguage[] {
+function languagesOf(
+  options: string,
+  key: string,
+  source: { readonly text: string; readonly projectRoot: string; readonly inputs: string[] },
+): RemoteLanguage[] {
   const written = ownBracketed(options, key, '[');
   if (written !== undefined) {
     return languageEntries(written);
@@ -157,6 +258,7 @@ function languagesOf(options: string, key: string, source: { readonly text: stri
     }
     const list = constantList(text, named);
     if (list !== undefined) {
+      source.inputs.push(file);
       return languageEntries(list);
     }
   }
@@ -217,12 +319,15 @@ function fieldTypesOf(options: string): Map<string, SanityLocalizedMember> {
 }
 
 // The plugin version the nearest `package.json` asks for, from the config's folder up to the project's.
-function pluginLanguageIn(from: string, projectRoot: string): 'field' | 'key' {
+function pluginLanguageIn(from: string, projectRoot: string, inputs: string[]): 'field' | 'key' {
   const root = path.resolve(projectRoot);
   let directory = path.resolve(from);
   // Each step is one folder nearer the root, so the path's own depth bounds the walk.
   for (let depth = directory.split(path.sep).length; depth > 0; depth--) {
-    const major = pluginMajor(path.join(directory, 'package.json'));
+    const manifest = path.join(directory, 'package.json');
+    // Watched whether or not it says anything: a version added to it later changes the answer.
+    inputs.push(manifest);
+    const major = pluginMajor(manifest);
     if (major !== undefined) {
       return major < LANGUAGE_FIELD_MAJOR ? 'key' : 'field';
     }

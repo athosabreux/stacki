@@ -158,6 +158,59 @@ test('a project without the plugin has no languages; the document plugin’s lis
   });
 });
 
+test('one file says it all: `sanity.config.*` before any other, then the nearest to the root', () => {
+  const other = CONFIG.replace('{ id: "de", title: "Deutsch" },', '{ id: "fr", title: "Français" },').replace('"string", "text",', '"number",');
+  const pkg = (range) => JSON.stringify({ dependencies: { 'sanity-plugin-internationalized-array': range } });
+  // A second Studio and a helper that also calls the plugin: languages, field types and version all come from one.
+  const files = {
+    'studio/sanity.config.ts': CONFIG,
+    'studio/package.json': pkg('^5.0.0'),
+    'apps/admin/studio/sanity.config.ts': other,
+    'apps/admin/studio/package.json': pkg('^4.0.0'),
+    'a/plugins.ts': other,
+  };
+  withProject(files, (root) => {
+    const read = sanityLocalization(root);
+    assert.deepEqual(read.languages, LANGUAGES);
+    assert.equal(read.fieldTypes.has('String'), true);
+    assert.equal(read.fieldTypes.has('Number'), false, 'not the other Studio’s field types');
+    assert.equal(read.languageIn, 'field', 'nor its plugin version');
+  });
+  withProject({ 'a/plugins.ts': other, 'studio/deep/config.ts': CONFIG }, (root) => {
+    assert.equal(sanityLocalization(root).languages[0].id, 'fr', 'with no `sanity.config.*`, the file nearest the root');
+  });
+});
+
+test('an answer is kept while the files it was read from are unchanged, and read again once one changes', () => {
+  const pkg = (range) => JSON.stringify({ dependencies: { 'sanity-plugin-internationalized-array': range } });
+  withProject({ 'studio/sanity.config.ts': CONFIG, 'studio/package.json': pkg('^5.0.0') }, (root) => {
+    const first = sanityLocalization(root);
+    assert.equal(sanityLocalization(root), first, 'the same answer, not a second walk of the project');
+    // A file elsewhere in the project is not what the answer was read from.
+    fs.writeFileSync(path.join(root, 'studio/other.ts'), 'export const x = 1;');
+    assert.equal(sanityLocalization(root), first);
+    fs.writeFileSync(
+      path.join(root, 'studio/sanity.config.ts'),
+      CONFIG.replace('{ id: "en", title: "English" },', '{ id: "en", title: "English" }, { id: "it", title: "Italiano" },'),
+    );
+    const edited = sanityLocalization(root);
+    assert.deepEqual(
+      edited.languages.map((language) => language.id),
+      ['de', 'en', 'it'],
+      'an edited config is read again',
+    );
+    fs.writeFileSync(path.join(root, 'studio/package.json'), pkg('^4.2.0'));
+    assert.equal(sanityLocalization(root).languageIn, 'key', 'so is a changed plugin version');
+    fs.rmSync(path.join(root, 'studio/sanity.config.ts'));
+    assert.deepEqual(sanityLocalization(root), NO_LOCALIZATION, 'and a config that is gone');
+  });
+  withProject({ 'sanity.config.ts': 'export default defineConfig({ plugins: [] });' }, (root) => {
+    assert.deepEqual(sanityLocalization(root), NO_LOCALIZATION);
+    fs.writeFileSync(path.join(root, 'sanity.config.ts'), CONFIG);
+    assert.deepEqual(sanityLocalization(root).languages, LANGUAGES, 'a project that had no plugin is read afresh, so adding it is seen');
+  });
+});
+
 test('the plugin version the project asks for says where a new entry names its language', () => {
   const pkg = (range) => JSON.stringify({ dependencies: { 'sanity-plugin-internationalized-array': range } });
   for (const [range, expected] of [
