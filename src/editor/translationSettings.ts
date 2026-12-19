@@ -1,7 +1,9 @@
 // `.stacki/i18n.json`: what a project says about its translations when the editor's own reading of them is not enough.
-// Both fields are optional and each one replaces a guess: `functions` names the calls that read a translation
+// Every field is optional and each one replaces a guess: `functions` names the calls that read a translation
 // (`t`, `txt`), `dictionary` names the file that holds them, with `{locale}` where one file per language is kept
-// (`src/i18n/{locale}.json`). A file that does not parse is refused whole, with the field that is wrong.
+// (`src/i18n/{locale}.json`), and `fallback` says whether the site shows the primary language's words where another
+// language has none (which is what makes removing a language's entry safe). A file that does not parse is refused
+// whole, with the field that is wrong.
 
 import { err, ok, type Result } from '../../shared/core/result';
 
@@ -13,6 +15,8 @@ export interface TranslationSettings {
   readonly functions: readonly string[] | undefined;
   /** The dictionary file, project relative; `{locale}` stands for a language where each has its own file. */
   readonly dictionary: string | undefined;
+  /** Whether the site's translation function falls back to the primary language; undefined leaves it to be read from the function. */
+  readonly fallback: boolean | undefined;
 }
 
 const FUNCTION_NAME = /^[A-Za-z_$][\w$]*$/;
@@ -33,7 +37,11 @@ export function parseTranslationSettings(input: unknown): Result<TranslationSett
   if (!dictionary.ok) {
     return dictionary;
   }
-  return ok({ functions: functions.value, dictionary: dictionary.value });
+  const fallback = input['fallback'];
+  if (fallback !== undefined && typeof fallback !== 'boolean') {
+    return err('i18n.json fallback: expected true or false');
+  }
+  return ok({ functions: functions.value, dictionary: dictionary.value, fallback });
 }
 
 /** The settings in the file's text; a missing file (undefined) is no settings, which is not a failure. */
@@ -84,6 +92,10 @@ function parseDictionary(input: unknown): Result<string | undefined, string> {
   }
   if (!/\.(?:json|ya?ml|[cm]?[jt]s)$/i.test(input)) {
     return err('i18n.json dictionary: expected a .json, .yaml, .ts or .js file');
+  }
+  // One YAML file for every language is not read: only YAML files kept one per language are.
+  if (/\.ya?ml$/i.test(input) && !input.includes(LOCALE_PLACEHOLDER)) {
+    return err('i18n.json dictionary: a YAML dictionary is one file per language, so its path needs {locale}');
   }
   return ok(input);
 }

@@ -27,7 +27,10 @@ function load<T>(file: string, check: (value: unknown) => value is T): T {
   return loaded;
 }
 
-const { createTranslationResolver, parseTranslationCall, writeTranslationText, removeTranslationText } = load('src/editor/translationText.ts', isText);
+const { createTranslationResolver, parseTranslationCall, writeTranslationText, removeTranslationText, shownWords } = load(
+  'src/editor/translationText.ts',
+  isText,
+);
 const { parseTranslationSettings, readTranslationSettings } = load('src/editor/translationSettings.ts', isSettings);
 
 type Files = Readonly<Record<string, string>>;
@@ -157,10 +160,12 @@ test('key first: a language without an entry inherits, and typing adds its entry
   assert.equal(written(keyFirst, french, 'Accueil'), KEY_FIRST.replace('en: "Home" }', 'en: "Home", fr: "Accueil" }'));
 });
 
-test('key first: an empty string inherits too, is written in place and keeps its quote', async () => {
+test('key first: an empty string is the language’s own entry: empty, over the primary’s words, with Reset', async () => {
   const text = await resolved(keyFirst, 'en', 'txt("nav.single")');
-  assert.deepEqual([text.value, text.state, text.write?.kind, text.reset], ['Einzel', 'inherited', 'replace', undefined]);
+  assert.deepEqual([text.value, text.inherited, text.state, text.write?.kind], ['', 'Einzel', 'own', 'replace']);
+  assert.equal(shownWords(text), 'Einzel', 'the page shows the primary’s words in its place');
   assert.equal(written(keyFirst, text, "It's single"), KEY_FIRST.replace("en: ''", "en: 'It\\'s single'"));
+  assert.equal(removed(keyFirst, text), KEY_FIRST.replace("{ de: 'Einzel', en: '' }", "{ de: 'Einzel' }"));
 });
 
 test('key first: Reset takes the language’s entry out and leaves every other byte', async () => {
@@ -242,9 +247,9 @@ test('language first: a missing key inherits and is added with the neighbours’
   const text = await resolved(recipe, 'en', "t('page.title')");
   assert.deepEqual([text.value, text.state, text.write?.kind], ['Willkommen', 'inherited', 'insert']);
   assert.equal(written(recipe, text, 'Welcome'), RECIPE_UI.replace("    'nav.home': 'Home',\n", "    'nav.home': 'Home',\n    'page.title': 'Welcome',\n"));
-  // An empty object takes its first entry.
+  // An empty object takes its first entry, quoted as the rest of the file is.
   const french = await resolved(recipe, 'fr', "t('page.title')");
-  assert.equal(written(recipe, french, 'Bienvenue'), RECIPE_UI.replace('fr: {},', 'fr: { "page.title": "Bienvenue" },'));
+  assert.equal(written(recipe, french, 'Bienvenue'), RECIPE_UI.replace('fr: {},', "fr: { 'page.title': 'Bienvenue' },"));
 });
 
 test('a frontmatter const set to a translation call stands for it', async () => {
@@ -264,7 +269,7 @@ const JSON_INDEX = [
   "import de from './locales/de.json';",
   "import en from './locales/en.json';",
   'const messages = { de, en };',
-  'export const t = (key: string) => key;',
+  'export const t = (key: string) => read(messages[currentLocale()], key) ?? read(messages.de, key);',
   '',
 ].join('\n');
 const JSON_DE = [
@@ -327,7 +332,8 @@ test('one JSON file per language: Reset removes the entry without leaving a trai
 test('one file per language is found from a path with a hole for the language, and from a folder per language', async () => {
   const glob: Files = {
     'src/pages/index.astro': JSON_PAGE,
-    'src/i18n/index.ts': "const all = import.meta.glob('./messages/*/common.json', { eager: true });\nexport const t = (key: string) => key;\n",
+    'src/i18n/index.ts':
+      "const all = import.meta.glob('./messages/*/common.json', { eager: true });\nexport const t = (key: string) => all[fileOf(locale)]?.default[key] ?? key;\n",
     'src/i18n/messages/de/common.json': '{ "nav.home": "Start" }\n',
     'src/i18n/messages/en/common.json': '{}\n',
   };
@@ -343,7 +349,7 @@ test('one YAML file per language: an existing scalar is rewritten, a missing one
     'src/locales/de.yaml': 'nav:\n  home: Start # the first link\n  about: Über uns\n',
     'src/locales/en.yaml': 'nav:\n  home: Home\n',
   };
-  const settings = { functions: undefined, dictionary: 'src/locales/{locale}.yaml' };
+  const settings = { functions: undefined, dictionary: 'src/locales/{locale}.yaml', fallback: undefined };
   const english = await resolved(yaml, 'en', 't("nav.home")', { settings });
   assert.deepEqual([english.value, english.state], ['Home', 'own']);
   assert.equal(written(yaml, english, 'Home: sweet'), 'nav:\n  home: "Home: sweet"\n');
@@ -357,7 +363,7 @@ test('.stacki/i18n.json names the functions and the dictionary where the binding
     'src/i18n/ui.ts': KEY_FIRST,
   };
   assert.equal(await resolver(files, 'en').resolve('t("nav.home")'), undefined, 'unbound without settings');
-  const settings = { functions: ['t'], dictionary: 'src/i18n/ui.ts' };
+  const settings = { functions: ['t'], dictionary: 'src/i18n/ui.ts', fallback: undefined };
   assert.equal((await resolved(files, 'en', 't("nav.home")', { settings })).value, 'Home');
   assert.equal(await resolver(files, 'en', { settings }).resolve('tr("nav.home")'), undefined, 'a function the settings do not list');
 });
@@ -365,9 +371,18 @@ test('.stacki/i18n.json names the functions and the dictionary where the binding
 test('the settings file is parsed at the boundary', () => {
   assert.deepEqual(parseTranslationSettings({ functions: ['t', 'txt'], dictionary: 'src/i18n/{locale}.json' }), {
     ok: true,
-    value: { functions: ['t', 'txt'], dictionary: 'src/i18n/{locale}.json' },
+    value: { functions: ['t', 'txt'], dictionary: 'src/i18n/{locale}.json', fallback: undefined },
   });
-  assert.deepEqual(parseTranslationSettings({}), { ok: true, value: { functions: undefined, dictionary: undefined } });
+  assert.deepEqual(parseTranslationSettings({}), { ok: true, value: { functions: undefined, dictionary: undefined, fallback: undefined } });
+  assert.deepEqual(parseTranslationSettings({ fallback: true, dictionary: 'src/i18n/{locale}.yaml' }), {
+    ok: true,
+    value: { functions: undefined, dictionary: 'src/i18n/{locale}.yaml', fallback: true },
+  });
+  // One YAML file for every language is not read, so the parser says so instead of accepting a setting that does nothing.
+  assert.deepEqual(parseTranslationSettings({ dictionary: 'src/i18n/all.yaml' }), {
+    ok: false,
+    error: 'i18n.json dictionary: a YAML dictionary is one file per language, so its path needs {locale}',
+  });
   assert.deepEqual(readTranslationSettings(undefined), { ok: true, value: undefined });
   const bad: readonly unknown[] = [
     JSON.parse('null'),
@@ -383,9 +398,294 @@ test('the settings file is parsed at the boundary', () => {
     { dictionary: 'src\\i18n.json' },
     { dictionary: 'src/{locale}/{locale}.json' },
     { dictionary: 'src/i18n.txt' },
+    { fallback: 'yes' },
   ];
   for (const input of bad) {
     assert.equal(parseTranslationSettings(input).ok, false, JSON.stringify(input));
   }
   assert.equal(readTranslationSettings('{ not json').ok, false);
+});
+
+// The cases an independent review found: each is the shape that went wrong, with what must happen instead.
+
+const withUi = (ui: string, utilities = RECIPE_UTILITIES): Files => ({
+  'src/pages/index.astro': RECIPE_PAGE,
+  'src/i18n/utils.ts': utilities,
+  'src/i18n/ui.ts': ui,
+});
+
+test('a language that is another language’s object under a second name is shown and never written through', async () => {
+  const ui = ["export const defaultLang = 'de';", "const de = { 'nav.home': 'Start' } as const;", 'export const ui = { de, en: de } as const;', ''].join('\n');
+  const text = await resolved(withUi(ui), 'en', "t('nav.home')");
+  assert.deepEqual([text.value, text.state, text.write, text.reset], ['Start', 'inherited', undefined, undefined]);
+  // The primary language still edits its own string.
+  const primary = await resolved(withUi(ui), 'de', "t('nav.home')");
+  assert.equal(written(withUi(ui), primary, 'Startseite'), ui.replace("'Start'", "'Startseite'"));
+});
+
+test('the dictionary is the object the translation function reads, not the first object that holds the key', async () => {
+  const ui = [
+    "export const defaultLang = 'de';",
+    "export const routes = { de: { 'nav.home': '/' }, en: { 'nav.home': '/en/' } };",
+    "export const ui = { de: { 'nav.home': 'Start' }, en: { 'nav.home': 'Home' } } as const;",
+    '',
+  ].join('\n');
+  const text = await resolved(withUi(ui), 'en', "t('nav.home')");
+  assert.equal(text.value, 'Home');
+  assert.equal(written(withUi(ui), text, 'Homepage'), ui.replace("'Home'", "'Homepage'"));
+});
+
+test('two objects the function reads into that both hold the key are not chosen between', async () => {
+  const ui = [
+    "export const defaultLang = 'de';",
+    "export const extra = { de: { 'nav.home': 'Anfang' }, en: { 'nav.home': 'Beginning' } };",
+    "export const ui = { de: { 'nav.home': 'Start' }, en: { 'nav.home': 'Home' } };",
+    '',
+  ].join('\n');
+  const utilities = [
+    "import { ui, extra } from './ui';",
+    'export function useTranslations(lang: string) {',
+    '  return (key: string) => extra[lang][key] ?? ui[lang][key];',
+    '}',
+    '',
+  ].join('\n');
+  assert.equal(await resolver(withUi(ui, utilities), 'en').resolve("t('nav.home')"), undefined);
+  // Naming the dictionary settles it.
+  const settings = { functions: undefined, dictionary: 'src/i18n/ui.ts', fallback: undefined };
+  const one: Files = { ...withUi(ui.replace(/export const extra[^\n]*\n/, ''), utilities) };
+  assert.equal((await resolved(one, 'en', "t('nav.home')", { settings })).value, 'Home');
+});
+
+test('a function that never reads the object is no translation function, however the object looks', async () => {
+  const files: Files = {
+    'src/pages/index.astro': ['---', "import { icon } from '../lib/icons';", '---', "<span>{icon('home')}</span>", ''].join('\n'),
+    'src/lib/icons.ts':
+      "export const labels = { home: { de: 'Start', en: 'Home' } };\nexport const icon = (name: string) => `<svg data-icon=\"${name}\" />`;\n",
+  };
+  assert.equal(await resolver(files, 'en').resolve("icon('home')"), undefined);
+  // The settings can vouch for a function the reading cannot place; then the files around it are searched.
+  const settings = { functions: ['icon'], dictionary: undefined, fallback: undefined };
+  assert.equal((await resolved(files, 'en', "icon('home')", { settings })).value, 'Home');
+});
+
+test('a function that only hands the key to another function is read through to the one that reads the dictionary', async () => {
+  const ui = [
+    'export const ui = { "nav.home": { de: "Start", en: "Home" } };',
+    'export function t(key: keyof typeof ui, locale: string): string {',
+    '  const entry = ui[key] as Record<string, string>;',
+    '  return entry[locale] || entry.de;',
+    '}',
+    'export function uebersetzer(locale: string) {',
+    '  return (key: keyof typeof ui) => t(key, locale);',
+    '}',
+    '',
+  ].join('\n');
+  const files: Files = { 'src/pages/index.astro': FACTORY_PAGE, 'src/i18n/ui.ts': ui };
+  const text = await resolved(files, 'en', 'txt("nav.home")');
+  assert.deepEqual([text.value, text.reset === undefined], ['Home', false]);
+});
+
+test('Reset is offered only where the site falls back to the primary language', async () => {
+  const strict = RECIPE_UTILITIES.replace(' || ui[defaultLang][key]', '');
+  assert.notEqual(strict, RECIPE_UTILITIES);
+  const text = await resolved(withUi(RECIPE_UI, strict), 'en', "t('nav.home')");
+  assert.deepEqual([text.value, text.state, text.reset], ['Home', 'own', undefined], 'removing the entry would leave the page without words');
+  assert.ok((await resolved(withUi(RECIPE_UI), 'en', "t('nav.home')")).reset !== undefined, 'a function with a fallback offers it');
+  // The settings say what the function does where it cannot be read, either way.
+  const yes = { functions: undefined, dictionary: undefined, fallback: true };
+  const no = { functions: undefined, dictionary: undefined, fallback: false };
+  assert.ok((await resolved(withUi(RECIPE_UI, strict), 'en', "t('nav.home')", { settings: yes })).reset !== undefined);
+  assert.equal((await resolved(withUi(RECIPE_UI), 'en', "t('nav.home')", { settings: no })).reset, undefined);
+  // An entry can still be added without a fallback: that only gives the language words.
+  assert.equal((await resolved(withUi(RECIPE_UI, strict), 'en', "t('page.title')")).write?.kind, 'insert');
+});
+
+const COMMENTED = [
+  "export const defaultLang = 'de';",
+  'export const ui = {',
+  "  de: { 'nav.home': 'Start', 'nav.about': 'Über uns', 'nav.rooms': 'Zimmer' },",
+  '  en: {',
+  '    // Navigation',
+  "    'nav.about': 'About', // keep me",
+  "    'nav.home': 'Home', // and me",
+  '    /* the last one */',
+  "    'nav.rooms': 'Rooms' // no comma",
+  '  },',
+  '} as const;',
+  '',
+].join('\n');
+
+test('Reset cuts the entry’s own line, comma and comment, and no neighbour’s', async () => {
+  const files = withUi(COMMENTED);
+  const middle = await resolved(files, 'en', "t('nav.home')");
+  assert.equal(removed(files, middle), COMMENTED.replace("    'nav.home': 'Home', // and me\n", ''));
+  const first = await resolved(files, 'en', "t('nav.about')");
+  assert.equal(removed(files, first), COMMENTED.replace("    'nav.about': 'About', // keep me\n", ''));
+  // The last entry had no comma, so the comma before it goes with it; the comment above it is not the entry's.
+  const last = await resolved(files, 'en', "t('nav.rooms')");
+  assert.equal(removed(files, last), COMMENTED.replace("'Home', // and me", "'Home' // and me").replace("    'nav.rooms': 'Rooms' // no comma\n", ''));
+});
+
+test('an entry is added after the last one without moving the comment that stands beside it', async () => {
+  const ui = COMMENTED.replace("'nav.rooms': 'Zimmer' }", "'nav.rooms': 'Zimmer', 'nav.new': 'Neu' }");
+  const files = withUi(ui);
+  const text = await resolved(files, 'en', "t('nav.new')");
+  assert.equal(
+    written(files, text, 'New'),
+    ui.replace("    'nav.rooms': 'Rooms' // no comma\n", "    'nav.rooms': 'Rooms', // no comma\n    'nav.new': 'New'\n"),
+  );
+  const withComma = ui.replace("'Rooms' // no comma", "'Rooms', // with comma");
+  const again = await resolved(withUi(withComma), 'en', "t('nav.new')");
+  assert.equal(
+    written(withUi(withComma), again, 'New'),
+    withComma.replace("    'nav.rooms': 'Rooms', // with comma\n", "    'nav.rooms': 'Rooms', // with comma\n    'nav.new': 'New',\n"),
+  );
+});
+
+test('a file written with Windows line endings keeps them in what is added and removed', async () => {
+  const windows = RECIPE_UI.replaceAll('\n', '\r\n');
+  const files = withUi(windows);
+  const text = await resolved(files, 'en', "t('page.title')");
+  const after = written(files, text, 'Welcome');
+  assert.equal(after, windows.replace("    'nav.home': 'Home',\r\n", "    'nav.home': 'Home',\r\n    'page.title': 'Welcome',\r\n"));
+  assert.equal(/[^\r]\n/.test(after), false, 'no bare line feed is mixed in');
+  const added = withUi(after);
+  assert.equal(removed(added, await resolved(added, 'en', "t('page.title')")), windows);
+  // Nested groups of a JSON file too.
+  const json: Files = { ...jsonFiles, 'src/i18n/locales/en.json': JSON_EN.replaceAll('\n', '\r\n') };
+  const group = await resolved(json, 'en', 't("footer.legal")');
+  assert.equal(written(json, group, 'Legal'), '{\r\n  "nav": {\r\n    "home": "Home"\r\n  },\r\n  "footer": {\r\n    "legal": "Legal"\r\n  }\r\n}\r\n');
+});
+
+test('one JSON file that holds every language is a dictionary, keyed by language or by key', async () => {
+  const page = RECIPE_PAGE;
+  const byLanguage: Files = {
+    'src/pages/index.astro': page,
+    'src/i18n/utils.ts':
+      "import ui from './ui.json';\nexport function useTranslations(lang: string) { return (key: string) => ui[lang][key] ?? ui.de[key]; }\n",
+    'src/i18n/ui.json': '{\n  "de": { "nav.home": "Start", "page.title": "Willkommen" },\n  "en": { "nav.home": "Home" }\n}\n',
+  };
+  const own = await resolved(byLanguage, 'en', "t('nav.home')");
+  assert.deepEqual([own.value, own.file], ['Home', 'src/i18n/ui.json']);
+  assert.equal(
+    written(byLanguage, own, 'Homepage'),
+    '{\n  "de": { "nav.home": "Start", "page.title": "Willkommen" },\n  "en": { "nav.home": "Homepage" }\n}\n',
+  );
+  const missing = await resolved(byLanguage, 'en', "t('page.title')");
+  assert.equal(
+    written(byLanguage, missing, 'Welcome'),
+    '{\n  "de": { "nav.home": "Start", "page.title": "Willkommen" },\n  "en": { "nav.home": "Home", "page.title": "Welcome" }\n}\n',
+  );
+  const byKey: Files = {
+    ...byLanguage,
+    'src/i18n/utils.ts':
+      "import ui from './ui.json';\nexport function useTranslations(lang: string) { return (key: string) => ui[key][lang] ?? ui[key].de; }\n",
+    'src/i18n/ui.json': '{\n  "nav.home": { "de": "Start" }\n}\n',
+  };
+  const added = await resolved(byKey, 'en', "t('nav.home')");
+  assert.equal(written(byKey, added, 'Home'), '{\n  "nav.home": { "de": "Start", "en": "Home" }\n}\n');
+});
+
+test('a JSON file that starts with a byte order mark keeps it, and still takes a new entry', async () => {
+  const mark = '\uFEFF';
+  const files: Files = { ...jsonFiles, 'src/i18n/locales/en.json': mark + JSON_EN, 'src/i18n/locales/de.json': mark + JSON_DE };
+  const own = await resolved(files, 'en', 't("nav.home")');
+  assert.equal(written(files, own, 'Homepage'), mark + JSON_EN.replace('"Home"', '"Homepage"'));
+  const missing = await resolved(files, 'en', 't("nav.about")');
+  const after = written(files, missing, 'About us');
+  assert.equal(after, `${mark}${['{', '  "nav": {', '    "home": "Home",', '    "about": "About us"', '  }', '}', ''].join('\n')}`);
+  assert.equal(
+    removed({ ...files, 'src/i18n/locales/en.json': after }, await resolved({ ...files, 'src/i18n/locales/en.json': after }, 'en', 't("nav.about")')),
+    mark + JSON_EN,
+  );
+});
+
+test('a key one language nests and another writes flat is found under either spelling, and added as the language writes its own', async () => {
+  const flatEnglish: Files = {
+    ...jsonFiles,
+    'src/i18n/locales/de.json': '{\n  "nav": {\n    "home": "Start",\n    "about": "Über uns"\n  }\n}\n',
+    'src/i18n/locales/en.json': '{\n  "nav.home": "Home"\n}\n',
+  };
+  const own = await resolved(flatEnglish, 'en', 't("nav.home")');
+  assert.deepEqual([own.value, own.state], ['Home', 'own']);
+  assert.equal(written(flatEnglish, own, 'Homepage'), '{\n  "nav.home": "Homepage"\n}\n');
+  const missing = await resolved(flatEnglish, 'en', 't("nav.about")');
+  assert.equal(written(flatEnglish, missing, 'About us'), '{\n  "nav.home": "Home",\n  "nav.about": "About us"\n}\n');
+  const nestedEnglish: Files = {
+    ...jsonFiles,
+    'src/i18n/locales/de.json': '{\n  "nav.home": "Start",\n  "nav.about": "Über uns"\n}\n',
+    'src/i18n/locales/en.json': JSON_EN,
+  };
+  assert.equal((await resolved(nestedEnglish, 'en', 't("nav.home")')).value, 'Home');
+  const nestedMissing = await resolved(nestedEnglish, 'en', 't("nav.about")');
+  assert.equal(
+    written(nestedEnglish, nestedMissing, 'About us'),
+    ['{', '  "nav": {', '    "home": "Home",', '    "about": "About us"', '  }', '}', ''].join('\n'),
+  );
+});
+
+// A dictionary as a real site keeps one: some five hundred keys, comments between groups, markup, entities and quotes.
+function largeDictionary(): { readonly text: string; readonly keys: readonly string[] } {
+  const lines: string[] = ["import type { Locale } from './utils';", '', '/* UI texts in both languages. */', 'export const ui = {'];
+  const keys: string[] = [];
+  for (let group = 0; group < 50; group++) {
+    lines.push(`  /* ── Group ${group} ── */`);
+    for (let item = 0; item < 10; item++) {
+      const key = `gruppe${group}.eintrag${item}`;
+      keys.push(key);
+      const german = item % 3 === 0 ? `Text&nbsp;${group} <strong>fett</strong> „${item}“` : `Deutscher Text ${group}/${item}`;
+      const english = `English text ${group}/${item}`;
+      if (item === 7) {
+        // Only German: the English text inherits.
+        lines.push(`  "${key}": { de: "${german}" },`);
+      } else if (item === 4) {
+        lines.push(`  "${key}": {`, `    de: "${german}", // Sie-Form`, `    en: "${english}",`, '  },');
+      } else {
+        lines.push(`  "${key}": { de: "${german}", en: "${english}" },`);
+      }
+    }
+  }
+  lines.push(
+    '} as const;',
+    '',
+    'export type UiKey = keyof typeof ui;',
+    '',
+    'export function t(key: UiKey, locale: Locale): string {',
+    '  const entry = ui[key] as Record<Locale, string>;',
+    '  return entry[locale] || entry.de;',
+    '}',
+    '',
+    'export function uebersetzer(locale: Locale) {',
+    '  return (key: UiKey) => t(key, locale);',
+    '}',
+    '',
+  );
+  return { text: lines.join('\n'), keys };
+}
+
+test('a dictionary of five hundred keys with comments and markup is edited one string at a time', async () => {
+  const large = largeDictionary();
+  assert.equal(large.keys.length, 500);
+  const files: Files = { 'src/pages/index.astro': FACTORY_PAGE, 'src/i18n/ui.ts': large.text };
+  const project = resolver(files, 'en');
+  // Every key resolves, in one reading of the file.
+  for (const key of large.keys) {
+    const text = await project.resolve(`txt("${key}")`);
+    assert.ok(text !== undefined, key);
+    assert.equal(text.state, key.endsWith('eintrag7') ? 'inherited' : 'own', key);
+  }
+  const markup = await resolved(files, 'de', 'txt("gruppe12.eintrag3")');
+  assert.equal(markup.value, 'Text&nbsp;12 <strong>fett</strong> „3“');
+  const typed = 'Neu&nbsp;<em>kursiv</em> "zitiert" & mehr';
+  assert.equal(
+    written(files, markup, typed),
+    large.text.replace('"Text&nbsp;12 <strong>fett</strong> „3“"', '"Neu&nbsp;<em>kursiv</em> \\"zitiert\\" & mehr"'),
+  );
+  const inherited = await resolved(files, 'en', 'txt("gruppe49.eintrag7")');
+  assert.equal(
+    written(files, inherited, 'Added'),
+    large.text.replace('"gruppe49.eintrag7": { de: "Deutscher Text 49/7" }', '"gruppe49.eintrag7": { de: "Deutscher Text 49/7", en: "Added" }'),
+  );
+  const commented = await resolved(files, 'en', 'txt("gruppe20.eintrag4")');
+  assert.equal(removed(files, commented), large.text.replace('    en: "English text 20/4",\n', ''));
 });

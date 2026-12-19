@@ -7,28 +7,38 @@
 //   key first      { "nav.home": { de: "Start", en: "Home" } }
 //   language first { en: { "nav.home": "Home" }, de: { … } }, each language written out, a const or an import
 //   one file per language (`en.json`, `locales/de/common.json`), JSON, YAML or a script's default export
-// Keys are one property (`"nav.home"`) or nested ones (`nav: { home }`), as the file writes them.
+// Keys are one property (`"nav.home"`) or nested ones (`nav: { home }`), as each file writes them.
 //
-// The translation function itself is not run or understood. A call counts when it has exactly one string literal as
-// its argument, its name is bound in the file's frontmatter to an import or to the result of a call (`const t =
-// useTranslations(lang)`), and the literal is a key of a dictionary found within a few imports of that binding.
-// `.stacki/i18n.json` (translationSettings.ts) names the functions or the dictionary where that is not enough.
-// Anything else (a key that is not a literal, an entry that is not one plain string, a spread that may supply it)
-// is no translation text: it stays the code it was.
+// Which object is the dictionary is read from the translation function, which is never run. A call counts when it
+// has exactly one string literal as its argument and its name is bound in the file's frontmatter to an import or to
+// the result of a call (`const t = useTranslations(lang)`). The function that binding names is then read, with the
+// functions it calls, for the objects and data files it reads: only those can be the dictionary, the ones it reads
+// into (`ui[lang][key]`) before the ones it merely names. An object the function never mentions (a table of routes
+// beside the dictionary, labels of some other helper) is not one, however much it looks like it. When two objects
+// the function reads both hold the key, none is chosen. `.stacki/i18n.json` (translationSettings.ts) names the
+// functions, the dictionary or the fallback where this reading is not enough.
+//
+// Reset removes a language's entry, which is only safe where the site then shows the primary language's words. It is
+// offered when the function is seen to fall back (`||`, `??`) or the settings say it does, and never for the primary
+// language. Anything else (a key that is not a literal, an entry that is not one plain string, a spread that may
+// supply it, a language that is another language's object under a second name) is not written.
 
 import type { SyntaxNode } from '@lezer/common';
 import { assert } from '../../shared/core/assert';
-import { rewriteBoundText, encodeStringLiteral, type BoundTextModule, type BoundTextSite } from './boundText';
+import { LIMITS } from '../../shared/core/limits';
+import { decodeStringLiteral, encodeStringLiteral, rewriteBoundText, type BoundTextModule, type BoundTextSite } from './boundText';
 import { findYamlValue, type YamlStep } from './boundTextYaml';
 import type { TranslationSettings } from './translationSettings';
 import {
   defaultExport,
   errorCount,
   findKey,
+  functionNamed,
   hasSpread,
   importsOf,
   insertionInto,
   jsonDocument,
+  namesUsedIn,
   partsOf,
   propertiesOf,
   reexportOf,
@@ -41,17 +51,18 @@ import {
   translationUnit,
   unwrapped,
   walkSegments,
+  withoutByteOrderMark,
   type KeySegments,
+  type SegmentWalk,
   type TranslationInsertion,
   type TranslationObject,
   type TranslationProperty,
   type TranslationRemoval,
   type TranslationUnit,
 } from './translationSource';
-import { decodeStringLiteral } from './boundText';
 
 export const TRANSLATION_TEXT_LIMITS = {
-  /** Imports followed from the translation function towards its dictionary. Part of what the recognition is, not a cap on content: a dictionary further away is named in `.stacki/i18n.json`. */
+  /** Calls and imports followed from the translation function towards its dictionary. Part of what the recognition is, not a cap on content: a dictionary further away is named in `.stacki/i18n.json`. */
   importDepthMax: 3,
   /** Names followed from a language's entry to the object written for it (`{ en }` → `import en from …` → `export default`). */
   hopsMax: 8,
@@ -81,7 +92,7 @@ export interface TranslationEnvironment {
   readonly settings: TranslationSettings | undefined;
 }
 
-/** `primary`: the canvas shows the primary language. `own`: this language has its own words. `inherited`: it shows the primary's. */
+/** `primary`: the canvas shows the primary language. `own`: this language has its own entry. `inherited`: it has none and shows the primary's words. */
 export type TranslationState = 'primary' | 'own' | 'inherited';
 
 /** How typed words reach the dictionary: over the entry's string, or as a new entry. */
@@ -94,15 +105,22 @@ export interface TranslationText {
   readonly key: string;
   readonly locale: string;
   readonly primary: string;
-  /** The words shown: this language's own, or the primary's while it has none. */
+  /** This language's words: its own, which may be empty, or the primary's while it has no entry. */
   readonly value: string;
+  /** The primary language's words, for a language that is not the primary one; undefined where the primary has none. */
+  readonly inherited: string | undefined;
   readonly state: TranslationState;
   /** The file this language's words are written to; the primary's file when this language has no place to write. */
   readonly file: string;
   /** Undefined: the words cannot be written precisely (a language with no part in the dictionary, a YAML entry to add). */
   readonly write: TranslationWrite | undefined;
-  /** Takes this language's own entry out, so it inherits again. Undefined where there is nothing to take out. */
+  /** Takes this language's own entry out, so it inherits again. Undefined where that is not safe or there is nothing to take out. */
   readonly reset: TranslationRemoval | undefined;
+}
+
+/** The words a page shows for a translation: the language's own, and the primary's where its own are empty or missing. */
+export function shownWords(text: Pick<TranslationText, 'value' | 'inherited'>): string {
+  return text.value !== '' ? text.value : (text.inherited ?? '');
 }
 
 export interface TranslationResolver {
@@ -110,8 +128,13 @@ export interface TranslationResolver {
   readonly resolve: (expression: string) => Promise<TranslationText | undefined>;
 }
 
+interface Call {
+  readonly callee: string;
+  readonly key: string;
+}
+
 /** `name("key")`: a call of a plain name with exactly one string literal. */
-export function parseTranslationCall(expression: string): { readonly callee: string; readonly key: string } | undefined {
+export function parseTranslationCall(expression: string): Call | undefined {
   const unit = translationExpressionUnit(expression.trim());
   const statements = partsOf(unit.root);
   const statement = statements[0];
@@ -122,7 +145,7 @@ export function parseTranslationCall(expression: string): { readonly callee: str
   return rest.length === 0 && expressionNode !== undefined ? callOf(unit, expressionNode) : undefined;
 }
 
-function callOf(unit: TranslationUnit, node: SyntaxNode): { readonly callee: string; readonly key: string } | undefined {
+function callOf(unit: TranslationUnit, node: SyntaxNode): Call | undefined {
   if (node.name !== 'CallExpression') {
     return undefined;
   }
@@ -140,16 +163,17 @@ const normalized = (name: string): string => name.toLowerCase().replaceAll('_', 
 
 /** A resolver over one reading of the project: every file is read and parsed once, however many texts ask. */
 export function createTranslationResolver(environment: TranslationEnvironment): TranslationResolver {
-  const { locales } = environment;
+  const { locales, settings } = environment;
   const primary = locales.all.find((locale) => locale.code === locales.primary);
   const current = locales.all.find((locale) => locale.code === locales.current);
   assert(primary !== undefined, 'The primary language is one of the site’s languages');
   assert(current !== undefined, 'The language shown is one of the site’s languages');
+  const sides: Sides = { primary, current };
   const page = translationPageUnit(environment.page);
   const modules = new Map<string, Promise<BoundTextModule | undefined>>();
   const units = new Map<string, TranslationUnit | undefined>();
   const files = new Map<string, Promise<string | undefined>>();
-  const candidates = new Map<string, Promise<readonly Candidate[]>>();
+  const sources = new Map<string, Promise<Source>>();
 
   const readModule = (fromFile: string, spec: string): Promise<BoundTextModule | undefined> => {
     const key = `${fromFile}\u0000${spec}`;
@@ -167,6 +191,10 @@ export function createTranslationResolver(environment: TranslationEnvironment): 
       units.set(read.file, translationUnit(read));
     }
     return units.get(read.file);
+  };
+  const unitAt = async (fromFile: string, spec: string): Promise<TranslationUnit | undefined> => {
+    const read = await readModule(fromFile, spec);
+    return read === undefined ? undefined : unitOf(read);
   };
   const localeNamed = (name: string): TranslationLocale | undefined =>
     locales.all.find((locale) => locale.names.includes(name)) ?? locales.all.find((locale) => locale.names.some((own) => normalized(own) === normalized(name)));
@@ -197,7 +225,7 @@ export function createTranslationResolver(environment: TranslationEnvironment): 
     if (hops >= TRANSLATION_TEXT_LIMITS.hopsMax) {
       return undefined;
     }
-    const read = await readModule(fromFile, spec);
+    const read = await readModule(fromFile, spec.replace(/\?.*$/, ''));
     return read === undefined ? undefined : rootOfFile(read, exported, hops);
   };
   // What a file gives under one export name: a data file is its document, a script its default or named export.
@@ -238,6 +266,7 @@ export function createTranslationResolver(environment: TranslationEnvironment): 
     };
     return {
       kind: 'languages',
+      id: `files\u0000${pattern}`,
       rootOf: (locale) => {
         const known = roots.get(locale.code) ?? load(locale);
         roots.set(locale.code, known);
@@ -245,36 +274,158 @@ export function createTranslationResolver(environment: TranslationEnvironment): 
       },
     };
   };
+  const containerCandidate = (object: TranslationObject): Candidate => ({
+    kind: 'container',
+    id: `object\u0000${object.unit.file}\u0000${object.node.from}`,
+    object,
+  });
+  const rootCandidate = (root: Root | undefined): Candidate | undefined => (root?.kind === 'object' ? containerCandidate(root.object) : undefined);
 
-  // Every object and every per-language data file a unit holds or names: what a dictionary could be.
-  const candidatesIn = async (unit: TranslationUnit): Promise<Candidate[]> => {
+  // A data file a module names: one file per language when its path names a language, else one dictionary for all of them.
+  const dataCandidate = async (fromFile: string, spec: string): Promise<Candidate | undefined> => {
+    const read = await readModule(fromFile, spec.replace(/\?.*$/, ''));
+    if (read === undefined) {
+      return undefined;
+    }
+    const pattern = localePattern(read.file, locales.all);
+    return pattern === undefined ? rootCandidate(await rootOfFile(read, 'default', 0)) : filesCandidate(pattern);
+  };
+  // Paths with one hole for the language in some code (`import.meta.glob('./locales/*.json')`), as candidates.
+  const patternCandidates = async (unit: TranslationUnit, code: string): Promise<Candidate[]> => {
     const found: Candidate[] = [];
-    if (unit.json) {
-      const document = jsonDocument(unit);
-      const node = document === undefined ? undefined : unwrapped(document);
-      return node?.name === 'ObjectExpression' ? [{ kind: 'container', object: { unit, node } }] : [];
-    }
-    const values = [...topLevelConstants(unit).map((entry) => entry.value), ...[defaultExport(unit)].filter((value) => value !== undefined)];
-    for (const value of values) {
-      const node = unwrapped(value);
-      if (node.name === 'ObjectExpression') {
-        found.push({ kind: 'container', object: { unit, node } });
-      }
-    }
-    const patterns = new Set<string>();
-    for (const spec of [...importsOf(unit).map((entry) => entry.spec), ...wildcardSpecs(unit.code, primary.names)]) {
-      const read = DATA_FILE.test(spec.replace(/\?.*$/, '')) ? await readModule(unit.file, spec.replace(/\?.*$/, '')) : undefined;
-      const pattern = read === undefined ? undefined : localePattern(read.file, locales.all);
-      if (pattern !== undefined && !patterns.has(pattern)) {
-        patterns.add(pattern);
-        found.push(filesCandidate(pattern));
+    for (const spec of wildcardSpecs(code, primary.names)) {
+      const candidate = await dataCandidate(unit.file, spec);
+      if (candidate?.kind === 'languages') {
+        found.push(candidate);
       }
     }
     return found;
   };
 
-  // From the module the translation function comes from, through its imports: breadth first, each file once.
-  const candidatesFrom = async (start: TranslationUnit): Promise<Candidate[]> => {
+  // The function a module gives under one export name, wherever it is written (a re-export is followed).
+  const exportedFunction = async (unit: TranslationUnit, exported: string, depth: number): Promise<FunctionAt | undefined> => {
+    // A chain of re-exports ends where the modules do; the bound only stops names that hand one another on in a circle.
+    if (depth > LIMITS.treeDepthMax) {
+      return undefined;
+    }
+    if (exported === 'default') {
+      const value = defaultExport(unit);
+      const node = value === undefined ? undefined : unwrapped(value);
+      if (node === undefined) {
+        return undefined;
+      } else if (FUNCTION_NODES.includes(node.name)) {
+        return { unit, node };
+      } else {
+        return node.name === 'VariableName' ? localFunction(unit, sourceOf(unit, node)) : undefined;
+      }
+    }
+    const own = localFunction(unit, exported);
+    if (own !== undefined) {
+      return own;
+    }
+    const handed = reexportOf(unit, exported) ?? importsOf(unit).find((entry) => entry.local === exported);
+    const other = handed === undefined ? undefined : await unitAt(unit.file, handed.spec);
+    return handed === undefined || other === undefined ? undefined : exportedFunction(other, handed.imported, depth + 1);
+  };
+
+  // What a function reads, with the functions it calls: every object and data file that could be its dictionary.
+  const readFunction = async (reading: Reading, at: FunctionAt, depth: number): Promise<void> => {
+    const { unit, node } = at;
+    const code = sourceOf(unit, node);
+    if (FALLBACK.test(code)) {
+      reading.seen.add('fallback');
+    }
+    for (const candidate of await patternCandidates(unit, code)) {
+      note(reading, candidate, 'indexed');
+    }
+    for (const use of namesUsedIn(unit, node)) {
+      await readName(reading, unit, use.name, use.indexed ? 'indexed' : 'named', depth);
+    }
+  };
+  const readName = async (reading: Reading, unit: TranslationUnit, name: string, rank: Rank, depth: number): Promise<void> => {
+    const visit = `${unit.file}\u0000${name}\u0000${rank}`;
+    if (reading.visited.has(visit)) {
+      return;
+    }
+    reading.visited.add(visit);
+    const called = localFunction(unit, name);
+    if (called !== undefined) {
+      if (depth < TRANSLATION_TEXT_LIMITS.importDepthMax) {
+        await readFunction(reading, called, depth + 1);
+      }
+      return;
+    }
+    const constant = topLevelConstants(unit).find((entry) => entry.name === name);
+    if (constant !== undefined) {
+      const candidate = rootCandidate(await rootOfValue(unit, constant.value, 0));
+      const found = candidate === undefined ? await patternCandidates(unit, sourceOf(unit, constant.value)) : [candidate];
+      found.forEach((entry) => note(reading, entry, rank));
+      return;
+    }
+    const imported = importsOf(unit).find((entry) => entry.local === name);
+    if (imported === undefined) {
+      return;
+    }
+    if (DATA_FILE.test(imported.spec.replace(/\?.*$/, ''))) {
+      const candidate = await dataCandidate(unit.file, imported.spec);
+      if (candidate !== undefined) {
+        note(reading, candidate, rank);
+      }
+      return;
+    }
+    const other = await unitAt(unit.file, imported.spec);
+    const exportedBy = other === undefined ? undefined : await exportedFunction(other, imported.imported, 0);
+    if (exportedBy !== undefined) {
+      if (depth < TRANSLATION_TEXT_LIMITS.importDepthMax) {
+        await readFunction(reading, exportedBy, depth + 1);
+      }
+      return;
+    }
+    const candidate = rootCandidate(await rootOfExport(unit.file, imported.spec, imported.imported, 0));
+    if (candidate !== undefined) {
+      note(reading, candidate, rank);
+    }
+  };
+
+  // The function the frontmatter binds the callee to, read for its dictionary.
+  const readBinding = async (binding: Binding | undefined): Promise<Reading> => {
+    const reading: Reading = { indexed: new Map(), named: new Map(), visited: new Set(), seen: new Set() };
+    if (binding === undefined || binding.kind === 'elsewhere' || page === undefined) {
+      return reading;
+    }
+    const unit = binding.kind === 'here' ? page : await unitAt(environment.page.file, binding.spec);
+    const at = unit === undefined ? undefined : binding.kind === 'here' ? localFunction(unit, binding.name) : await exportedFunction(unit, binding.name, 0);
+    if (at !== undefined) {
+      await readFunction(reading, at, 0);
+    }
+    return reading;
+  };
+
+  // Every object and every per-language data file a unit holds or names, whatever reads them: what the settings
+  // point at, and the last resort for a function the settings name but whose dictionary could not be read from it.
+  const candidatesIn = async (unit: TranslationUnit): Promise<Candidate[]> => {
+    if (unit.json) {
+      const document = jsonDocument(unit);
+      const candidate = document === undefined ? undefined : rootCandidate(await rootOfValue(unit, document, 0));
+      return candidate === undefined ? [] : [candidate];
+    }
+    const found: Candidate[] = [];
+    const exportedValue = defaultExport(unit);
+    for (const value of [...topLevelConstants(unit).map((entry) => entry.value), ...(exportedValue === undefined ? [] : [exportedValue])]) {
+      const node = unwrapped(value);
+      if (node.name === 'ObjectExpression') {
+        found.push(containerCandidate({ unit, node }));
+      }
+    }
+    for (const spec of [...importsOf(unit).map((entry) => entry.spec), ...wildcardSpecs(unit.code, primary.names)]) {
+      const candidate = DATA_FILE.test(spec.replace(/\?.*$/, '')) ? await dataCandidate(unit.file, spec) : undefined;
+      if (candidate !== undefined) {
+        found.push(candidate);
+      }
+    }
+    return uniqueCandidates(found);
+  };
+  const candidatesAround = async (start: TranslationUnit): Promise<Candidate[]> => {
     const found: Candidate[] = [];
     const seen = new Set<string>([start.file]);
     let level: TranslationUnit[] = [start];
@@ -283,20 +434,18 @@ export function createTranslationResolver(environment: TranslationEnvironment): 
       for (const unit of level) {
         found.push(...(await candidatesIn(unit)));
         for (const entry of importsOf(unit)) {
-          const read = DATA_FILE.test(entry.spec) ? undefined : await readModule(unit.file, entry.spec);
-          const imported = read === undefined || seen.has(read.file) ? undefined : unitOf(read);
-          if (read !== undefined && imported !== undefined) {
-            seen.add(read.file);
+          const imported = DATA_FILE.test(entry.spec) ? undefined : await unitAt(unit.file, entry.spec);
+          if (imported !== undefined && !seen.has(imported.file)) {
+            seen.add(imported.file);
             next.push(imported);
           }
         }
       }
       level = next;
     }
-    return found;
+    return uniqueCandidates(found);
   };
-
-  const settingsCandidates = async (dictionary: string): Promise<readonly Candidate[]> => {
+  const settingsCandidates = async (dictionary: string): Promise<Candidate[]> => {
     if (dictionary.includes(LOCALE_PLACEHOLDER)) {
       return [filesCandidate(dictionary)];
     }
@@ -305,30 +454,29 @@ export function createTranslationResolver(environment: TranslationEnvironment): 
     return unit === undefined ? [] : candidatesIn(unit);
   };
 
-  const candidatesFor = async (callee: string): Promise<readonly Candidate[]> => {
-    const named = environment.settings?.functions;
-    if (named !== undefined && !named.includes(callee)) {
-      return [];
-    }
+  // Where a callee's dictionary may be, most certain first, and whether the site falls back to the primary language.
+  const sourceFor = async (callee: string): Promise<Source> => {
+    const listed = settings?.functions;
     const binding = page === undefined ? undefined : calleeBinding(page, callee);
-    if (named === undefined && binding === undefined) {
-      return [];
+    if (listed === undefined ? binding === undefined : !listed.includes(callee)) {
+      return { ranks: [], fallback: false };
     }
-    const dictionary = environment.settings?.dictionary;
-    if (dictionary !== undefined) {
-      return settingsCandidates(dictionary);
-    } else if (binding === undefined || binding.kind === 'elsewhere') {
-      return [];
-    } else if (binding.kind === 'here') {
-      return page === undefined ? [] : candidatesFrom(page);
+    const reading = await readBinding(binding);
+    const fallback = settings?.fallback ?? reading.seen.has('fallback');
+    if (settings?.dictionary !== undefined) {
+      return { ranks: [await settingsCandidates(settings.dictionary)], fallback };
     }
-    const read = await readModule(environment.page.file, binding.spec);
-    const unit = read === undefined ? undefined : unitOf(read);
-    return unit === undefined ? [] : candidatesFrom(unit);
+    const named = [...reading.named].filter(([id]) => !reading.indexed.has(id)).map(([, candidate]) => candidate);
+    const ranks = [[...reading.indexed.values()], named];
+    if (listed !== undefined && binding !== undefined && binding.kind !== 'elsewhere') {
+      // The settings vouch for the function: where reading it found nothing, the files around it are searched.
+      const start = binding.kind === 'here' ? page : await unitAt(environment.page.file, binding.spec);
+      ranks.push(start === undefined ? [] : await candidatesAround(start));
+    }
+    return { ranks, fallback };
   };
 
-  const textIn = async (candidate: Candidate, call: { readonly callee: string; readonly key: string }): Promise<TranslationText | undefined> => {
-    const sides = { primary, current };
+  const textIn = async (candidate: Candidate, call: Call): Promise<TranslationText | undefined> => {
     if (candidate.kind === 'languages') {
       return languageFirstText(call, sides, candidate.rootOf);
     }
@@ -354,7 +502,27 @@ export function createTranslationResolver(environment: TranslationEnvironment): 
     return keyFirstText(call, sides, candidate.object, localeNamed);
   };
 
-  const callFor = (expression: string): { readonly callee: string; readonly key: string } | undefined => {
+  // The one text the most certain candidates give. Two candidates of one rank that both hold the key are not chosen between.
+  const textFrom = async (source: Source, call: Call): Promise<TranslationText | undefined> => {
+    for (const rank of source.ranks) {
+      const found = new Map<string, TranslationText>();
+      for (const candidate of rank) {
+        const text = await textIn(candidate, call);
+        if (text !== undefined) {
+          found.set(originOf(text), text);
+        }
+      }
+      const [only] = [...found.values()];
+      if (found.size > 1) {
+        return undefined;
+      } else if (only !== undefined) {
+        return source.fallback ? only : { ...only, reset: undefined };
+      }
+    }
+    return undefined;
+  };
+
+  const callFor = (expression: string): Call | undefined => {
     const direct = parseTranslationCall(expression);
     if (direct !== undefined || page === undefined || !IDENTIFIER.test(expression.trim())) {
       return direct;
@@ -371,15 +539,9 @@ export function createTranslationResolver(environment: TranslationEnvironment): 
       if (call === undefined) {
         return undefined;
       }
-      const known = candidates.get(call.callee) ?? candidatesFor(call.callee);
-      candidates.set(call.callee, known);
-      for (const candidate of await known) {
-        const text = await textIn(candidate, call);
-        if (text !== undefined) {
-          return text;
-        }
-      }
-      return undefined;
+      const known = sources.get(call.callee) ?? sourceFor(call.callee);
+      sources.set(call.callee, known);
+      return textFrom(await known, call);
     },
   };
 }
@@ -388,40 +550,84 @@ const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const YAML_FILE = /\.ya?ml$/i;
 const DATA_FILE = /\.(?:json|ya?ml)$/i;
 const LOCALE_PLACEHOLDER = '{locale}';
+const FUNCTION_NODES: readonly string[] = ['ArrowFunction', 'FunctionExpression', 'FunctionDeclaration'];
+// A function that offers a second value where the first is missing: how a translation falls back to the primary language.
+const FALLBACK = /\|\||\?\?/;
 
 // What holds a language's entries: an object literal of a script or JSON file, or a YAML file.
 type Root = { readonly kind: 'object'; readonly object: TranslationObject } | { readonly kind: 'yaml'; readonly file: string; readonly text: string };
 
-// What may be a dictionary: an object whose shape decides which kind, or one root per language.
+// What may be a dictionary: an object whose shape decides which kind, or one root per language. `id` names it, so the
+// same one reached twice is one candidate.
 type Candidate =
-  | { readonly kind: 'container'; readonly object: TranslationObject }
-  | { readonly kind: 'languages'; readonly rootOf: (locale: TranslationLocale) => Promise<Root | undefined> };
+  | { readonly kind: 'container'; readonly id: string; readonly object: TranslationObject }
+  | { readonly kind: 'languages'; readonly id: string; readonly rootOf: (locale: TranslationLocale) => Promise<Root | undefined> };
+
+// How sure a candidate is: the function reads into it (`ui[lang]`), or only names it.
+type Rank = 'indexed' | 'named';
+
+// What reading a translation function has found so far.
+interface Reading {
+  readonly indexed: Map<string, Candidate>;
+  readonly named: Map<string, Candidate>;
+  readonly visited: Set<string>;
+  /** What the functions read were seen to do: `fallback`, offering a second value where the first is missing. */
+  readonly seen: Set<'fallback'>;
+}
+
+interface Source {
+  readonly ranks: readonly (readonly Candidate[])[];
+  readonly fallback: boolean;
+}
+
+interface FunctionAt {
+  readonly unit: TranslationUnit;
+  readonly node: SyntaxNode;
+}
 
 interface Sides {
   readonly primary: TranslationLocale;
   readonly current: TranslationLocale;
 }
 
-type Binding = { readonly kind: 'module'; readonly spec: string } | { readonly kind: 'here' } | { readonly kind: 'elsewhere' };
+function note(reading: Reading, candidate: Candidate, rank: Rank): void {
+  (rank === 'indexed' ? reading.indexed : reading.named).set(candidate.id, candidate);
+}
 
-// How the frontmatter binds the name a call uses: imported from a module, the result of a call of an imported
-// function (`const t = useTranslations(lang)`, `const { t } = useI18n()`), a function the file writes itself (`here`),
-// or the result of a call no module of the project can be named for (`elsewhere`). Undefined: not bound to any of these.
+function uniqueCandidates(candidates: readonly Candidate[]): Candidate[] {
+  return [...new Map(candidates.map((candidate) => [candidate.id, candidate])).values()];
+}
+
+function localFunction(unit: TranslationUnit, name: string): FunctionAt | undefined {
+  const node = functionNamed(unit, name);
+  return node === undefined ? undefined : { unit, node };
+}
+
+// Where a text's words live, to tell two readings of one entry from two entries.
+function originOf(text: TranslationText): string {
+  const write = text.write;
+  const place = write === undefined ? text.value : write.kind === 'replace' ? write.site.start : write.insertion.start;
+  return `${text.file}\u0000${write?.kind ?? 'none'}\u0000${place}`;
+}
+
+type Binding =
+  { readonly kind: 'module'; readonly spec: string; readonly name: string } | { readonly kind: 'here'; readonly name: string } | { readonly kind: 'elsewhere' };
+
+// How the frontmatter binds the name a call uses, as the function to read for the dictionary: one a module exports
+// (imported itself, or called to make the callee: `const t = useTranslations(lang)`, `const { t } = useI18n()`), one the
+// file writes itself (`here`), or the result of a call no function of the project can be named for (`elsewhere`).
+// Undefined: not bound to any of these.
 function calleeBinding(page: TranslationUnit, callee: string): Binding | undefined {
   const imports = importsOf(page);
   const imported = imports.find((entry) => entry.local === callee);
   if (imported !== undefined) {
-    return { kind: 'module', spec: imported.spec };
+    return { kind: 'module', spec: imported.spec, name: imported.imported };
+  }
+  if (functionNamed(page, callee) !== undefined) {
+    return { kind: 'here', name: callee };
   }
   for (const statement of partsOf(page.root)) {
-    const declaration =
-      statement.name === 'ExportDeclaration' ? (statement.getChild('VariableDeclaration') ?? statement.getChild('FunctionDeclaration')) : statement;
-    if (declaration?.name === 'FunctionDeclaration') {
-      const name = partsOf(declaration).find((part) => part.name === 'VariableDefinition');
-      if (name !== undefined && sourceOf(page, name) === callee) {
-        return { kind: 'here' };
-      }
-    }
+    const declaration = statement.name === 'ExportDeclaration' ? statement.getChild('VariableDeclaration') : statement;
     if (declaration?.name !== 'VariableDeclaration') {
       continue;
     }
@@ -432,14 +638,19 @@ function calleeBinding(page: TranslationUnit, callee: string): Binding | undefin
       continue;
     }
     const node = unwrapped(value);
-    if (node.name === 'ArrowFunction' || node.name === 'FunctionExpression') {
-      return { kind: 'here' };
-    } else if (node.name !== 'CallExpression') {
+    if (node.name !== 'CallExpression') {
       return undefined;
     }
     const factory = partsOf(node)[0];
-    const from = factory?.name === 'VariableName' ? imports.find((entry) => entry.local === sourceOf(page, factory)) : undefined;
-    return from === undefined ? { kind: 'elsewhere' } : { kind: 'module', spec: from.spec };
+    const name = factory?.name === 'VariableName' ? sourceOf(page, factory) : undefined;
+    const from = name === undefined ? undefined : imports.find((entry) => entry.local === name);
+    if (from !== undefined) {
+      return { kind: 'module', spec: from.spec, name: from.imported };
+    } else if (name !== undefined && functionNamed(page, name) !== undefined) {
+      return { kind: 'here', name };
+    } else {
+      return { kind: 'elsewhere' };
+    }
   }
   return undefined;
 }
@@ -463,7 +674,7 @@ function bindsName(page: TranslationUnit, parts: readonly SyntaxNode[], name: st
     });
 }
 
-// A path a module names with one hole for the language (`import.meta.glob('./locales/*.json')`, a dynamic
+// A path some code names with one hole for the language (`import.meta.glob('./locales/*.json')`, a dynamic
 // `import(\`./locales/${lang}.json\`)`), with the hole filled by each name of the primary language.
 function wildcardSpecs(code: string, names: readonly string[]): string[] {
   const found: string[] = [];
@@ -527,9 +738,57 @@ function yamlSite(root: Extract<Root, { readonly kind: 'yaml' }>, segments: KeyS
   return found.kind === 'site' ? { file: root.file, start: found.start, end: found.end, quote: found.quote, value: found.value, raw: found.raw } : undefined;
 }
 
+// Two languages that are one object under two names (`{ en, de: en }`): a write to one would change the other.
+function sameRoot(left: Root, right: Root): boolean {
+  if (left.kind === 'object' && right.kind === 'object') {
+    return left.object.unit.file === right.object.unit.file && left.object.node.from === right.object.node.from;
+  } else if (left.kind === 'yaml' && right.kind === 'yaml') {
+    return left.file === right.file;
+  } else {
+    return false;
+  }
+}
+
+type Spelling = 'flat' | 'nested' | 'mixed' | 'none';
+
+// How an object writes its keys: each as one property (`"nav.home"`), as nested ones (`nav: { home }`), or both.
+function spellingOf(root: TranslationObject): Spelling {
+  const properties = propertiesOf(root);
+  const nests = properties.some((property) => property.value !== undefined && unwrapped(property.value).name === 'ObjectExpression');
+  const flat = properties.some((property) => property.name.includes('.'));
+  if (nests) {
+    return flat ? 'mixed' : 'nested';
+  } else {
+    return flat ? 'flat' : 'none';
+  }
+}
+
+// Where a key is, or would be added, under a language's own root. The primary's spelling is tried first, then any
+// spelling (one language may nest what another writes flat). A missing entry is placed as the primary writes it, except
+// where the two languages each keep to one spelling and they differ: then it is written as this language writes its own.
+function entryUnder(root: TranslationObject, key: string, primary: { readonly segments: KeySegments; readonly spelling: Spelling }): SegmentWalk {
+  const walk = walkSegments(root, primary.segments);
+  if (walk.kind !== 'absent') {
+    return walk;
+  }
+  const other = findKey(root, key);
+  if (other !== undefined) {
+    return { kind: 'found', parent: other.parent, property: other.property };
+  }
+  const own = spellingOf(root);
+  const dotted = key.split('.');
+  if (own === 'flat' && primary.spelling === 'nested' && primary.segments.length > 1) {
+    return hasSpread(root) ? { kind: 'unknown' } : { kind: 'absent', parent: root, rest: [key] };
+  } else if (own === 'nested' && primary.spelling === 'flat' && dotted.length > 1 && dotted.every((segment) => segment !== '')) {
+    return walkSegments(root, dotted);
+  } else {
+    return walk;
+  }
+}
+
 // A dictionary with one root per language: the key is read in the primary language, then in the one shown.
 async function languageFirstText(
-  call: { readonly callee: string; readonly key: string },
+  call: Call,
   sides: Sides,
   rootOf: (locale: TranslationLocale) => Promise<Root | undefined>,
 ): Promise<TranslationText | undefined> {
@@ -538,27 +797,24 @@ async function languageFirstText(
   const source = primaryRoot === undefined ? undefined : leafOf(primaryRoot, call.key);
   const base = { callee: call.callee, key: call.key, locale: current.code, primary: primary.code };
   if (current.code === primary.code) {
-    return source === undefined
-      ? undefined
-      : { ...base, value: source.site.value, state: 'primary', file: source.site.file, write: { kind: 'replace', site: source.site }, reset: undefined };
+    return source === undefined ? undefined : primaryText(base, source.site);
   }
   const ownRoot = await rootOf(current);
-  if (source === undefined) {
+  if (source === undefined || primaryRoot === undefined) {
     // A key only this language writes: its own words, with nothing to inherit and so nothing to reset to.
     const own = ownRoot === undefined ? undefined : leafOf(ownRoot, call.key);
-    return own === undefined
-      ? undefined
-      : { ...base, value: own.site.value, state: 'own', file: own.site.file, write: { kind: 'replace', site: own.site }, reset: undefined };
+    return own === undefined ? undefined : ownText(base, undefined, own.site, undefined);
   }
-  const inherited = { ...base, value: source.site.value, state: 'inherited' as const, reset: undefined };
-  if (ownRoot === undefined) {
+  const inherited = { ...base, value: source.site.value, inherited: source.site.value, state: 'inherited' as const, reset: undefined };
+  if (ownRoot === undefined || sameRoot(primaryRoot, ownRoot)) {
     return { ...inherited, file: source.site.file, write: undefined };
   } else if (ownRoot.kind === 'yaml') {
     const site = yamlSite(ownRoot, source.segments) ?? leafOf(ownRoot, call.key)?.site;
     // An entry is not added to a YAML file: its layout is the person's own, and only a scalar that exists is rewritten.
     return site === undefined ? { ...inherited, file: ownRoot.file, write: undefined } : ownText(base, source.site, site, undefined);
   }
-  const walk = walkSegments(ownRoot.object, source.segments);
+  const spelling = primaryRoot.kind === 'object' ? spellingOf(primaryRoot.object) : 'none';
+  const walk = entryUnder(ownRoot.object, call.key, { segments: source.segments, spelling });
   switch (walk.kind) {
     case 'unknown':
       return undefined;
@@ -568,7 +824,14 @@ async function languageFirstText(
     }
     case 'found': {
       const site = stringSite(walk.parent.unit, walk.property.value);
-      return site === undefined ? undefined : ownText(base, source.site, site, removalOf(walk.parent, walk.property));
+      if (site === undefined) {
+        return undefined;
+      } else if (site.file === source.site.file && site.start === source.site.start) {
+        // The entry is the primary's own string reached a second way: shown, never written through.
+        return { ...inherited, file: source.site.file, write: undefined };
+      } else {
+        return ownText(base, source.site, site, removalOf(walk.parent, walk.property));
+      }
     }
     default: {
       const exhaustive: never = walk;
@@ -577,27 +840,28 @@ async function languageFirstText(
   }
 }
 
-// This language's own entry: its words when it has some, the primary's while its string is empty.
-function ownText(
-  base: Pick<TranslationText, 'callee' | 'key' | 'locale' | 'primary'>,
-  source: BoundTextSite | undefined,
-  own: BoundTextSite,
-  removal: TranslationRemoval | undefined,
-): TranslationText {
-  const empty = own.value === '';
-  const write: TranslationWrite = { kind: 'replace', site: own };
-  if (source === undefined) {
-    return { ...base, value: own.value, state: 'own', file: own.file, write, reset: undefined };
-  } else if (empty) {
-    return { ...base, value: source.value, state: 'inherited', file: own.file, write, reset: undefined };
-  } else {
-    return { ...base, value: own.value, state: 'own', file: own.file, write, reset: removal };
-  }
+type TextBase = Pick<TranslationText, 'callee' | 'key' | 'locale' | 'primary'>;
+
+function primaryText(base: TextBase, site: BoundTextSite): TranslationText {
+  return { ...base, value: site.value, inherited: undefined, state: 'primary', file: site.file, write: { kind: 'replace', site }, reset: undefined };
+}
+
+// This language's own entry: its words, which may be empty, over the primary's. Without a primary entry there is nothing to reset to.
+function ownText(base: TextBase, source: BoundTextSite | undefined, own: BoundTextSite, removal: TranslationRemoval | undefined): TranslationText {
+  return {
+    ...base,
+    value: own.value,
+    inherited: source?.value,
+    state: 'own',
+    file: own.file,
+    write: { kind: 'replace', site: own },
+    reset: source === undefined ? undefined : removal,
+  };
 }
 
 // A dictionary keyed by the key: its entry is an object with one string per language, and nothing else.
 function keyFirstText(
-  call: { readonly callee: string; readonly key: string },
+  call: Call,
   sides: Sides,
   dictionary: TranslationObject,
   localeNamed: (name: string) => TranslationLocale | undefined,
@@ -624,9 +888,7 @@ function keyFirstText(
   const source = primaryPart === undefined ? undefined : stringSite(entry.unit, primaryPart.value);
   const base = { callee: call.callee, key: call.key, locale: current.code, primary: primary.code };
   if (current.code === primary.code) {
-    return source === undefined
-      ? undefined
-      : { ...base, value: source.value, state: 'primary', file: source.file, write: { kind: 'replace', site: source }, reset: undefined };
+    return source === undefined ? undefined : primaryText(base, source);
   }
   if (currentPart !== undefined) {
     const own = stringSite(entry.unit, currentPart.value);
@@ -642,6 +904,7 @@ function keyFirstText(
   return {
     ...base,
     value: source.value,
+    inherited: source.value,
     state: 'inherited',
     file: entry.unit.file,
     write: insertion === undefined ? undefined : { kind: 'insert', insertion },
@@ -668,10 +931,14 @@ export function writeTranslationText(fileText: string, write: TranslationWrite, 
 
 /** The file's text without the entry, under the same two guards as a write. */
 export function removeTranslationText(fileText: string, removal: TranslationRemoval): string | undefined {
-  if (fileText.slice(removal.start, removal.end) !== removal.raw) {
-    return undefined;
+  let next = fileText;
+  // Later cuts first, so each one's place still holds when it is made.
+  for (const cut of [...removal.cuts].sort((left, right) => right.start - left.start)) {
+    if (fileText.slice(cut.start, cut.end) !== cut.raw) {
+      return undefined;
+    }
+    next = next.slice(0, cut.start) + next.slice(cut.end);
   }
-  const next = fileText.slice(0, removal.start) + fileText.slice(removal.end);
   return readsAsCleanly(removal.file, fileText, next) ? next : undefined;
 }
 
@@ -679,7 +946,7 @@ export function removeTranslationText(fileText: string, removal: TranslationRemo
 function readsAsCleanly(file: string, before: string, after: string): boolean {
   if (/\.json$/i.test(file)) {
     try {
-      JSON.parse(after);
+      JSON.parse(withoutByteOrderMark(after));
     } catch {
       return false;
     }

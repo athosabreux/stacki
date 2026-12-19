@@ -42,39 +42,56 @@ export interface TranslationInsertion {
   readonly quote: StringQuote;
 }
 
-/** One entry taken out of `file`: `[start, end)` is deleted. */
+/** One entry taken out of `file`: every cut is deleted. The cuts do not overlap and are listed in the order they stand. */
 export interface TranslationRemoval {
   readonly file: string;
+  readonly cuts: readonly TranslationCut[];
+}
+
+/** A span to delete, with what it holds now, kept to prove the file still holds it before a write. */
+export interface TranslationCut {
   readonly start: number;
   readonly end: number;
   readonly raw: string;
 }
 
+const BYTE_ORDER_MARK = '\uFEFF';
+
 /** A script module or JSON file as a unit, or undefined for a file that is neither. */
 export function translationUnit(read: BoundTextModule): TranslationUnit | undefined {
+  // A byte order mark is not part of the document: it is left out of what is parsed and counted in where things are.
+  const mark = read.text.startsWith(BYTE_ORDER_MARK) ? 1 : 0;
+  const text = read.text.slice(mark);
   if (/\.json$/i.test(read.file)) {
     // A JSON document is an expression once it stands in parentheses; the one added character is the offset.
-    const code = `(${read.text})`;
-    return { file: read.file, code, offset: -1, root: typescript.parse(code).topNode, json: true };
+    const code = `(${text})`;
+    return { file: read.file, code, offset: mark - 1, root: typescript.parse(code).topNode, json: true };
   } else if (/\.(?:[cm]?[jt]s|[jt]sx)$/i.test(read.file)) {
-    return { file: read.file, code: read.text, offset: 0, root: typescript.parse(read.text).topNode, json: false };
+    return { file: read.file, code: text, offset: mark, root: typescript.parse(text).topNode, json: false };
   } else {
     return undefined;
   }
 }
 
+/** A file's text as a parser reads it: without the byte order mark a JSON file may start with. */
+export function withoutByteOrderMark(text: string): string {
+  return text.startsWith(BYTE_ORDER_MARK) ? text.slice(1) : text;
+}
+
 /** An Astro file's frontmatter as a unit, or undefined when the file has none. */
 export function translationPageUnit(page: BoundTextModule): TranslationUnit | undefined {
-  const head = /^---\r?\n/.exec(page.text);
+  const mark = page.text.startsWith(BYTE_ORDER_MARK) ? 1 : 0;
+  const text = page.text.slice(mark);
+  const head = /^---\r?\n/.exec(text);
   if (head === null) {
     return undefined;
   }
-  const close = /\r?\n---/.exec(page.text.slice(head[0].length));
+  const close = /\r?\n---/.exec(text.slice(head[0].length));
   if (close === null) {
     return undefined;
   }
-  const code = page.text.slice(head[0].length, head[0].length + close.index);
-  return { file: page.file, code, offset: head[0].length, root: typescript.parse(code).topNode, json: false };
+  const code = text.slice(head[0].length, head[0].length + close.index);
+  return { file: page.file, code, offset: head[0].length + mark, root: typescript.parse(code).topNode, json: false };
 }
 
 /** One expression (`t("nav.home")`) as a unit of its own. */
@@ -267,7 +284,7 @@ export function findKey(
   object: TranslationObject,
   key: string,
   depth = 0,
-): { readonly segments: KeySegments; readonly property: TranslationProperty } | undefined {
+): { readonly segments: KeySegments; readonly parent: TranslationObject; readonly property: TranslationProperty } | undefined {
   assert(key.length > 0, 'A dictionary key is not empty');
   // Each level is one object literal inside another, so a file the editor reads at all stays within the tree depth bound.
   if (depth > LIMITS.treeDepthMax) {
@@ -276,7 +293,7 @@ export function findKey(
   const properties = propertiesOf(object);
   const whole = onlyNamed(properties, key);
   if (whole !== undefined) {
-    return { segments: [key], property: whole };
+    return { segments: [key], parent: object, property: whole };
   }
   for (let dot = key.indexOf('.'); dot !== -1; dot = key.indexOf('.', dot + 1)) {
     const head = key.slice(0, dot);
@@ -288,7 +305,7 @@ export function findKey(
     }
     const deeper = findKey({ unit: object.unit, node: inner }, rest, depth + 1);
     if (deeper !== undefined) {
-      return { segments: [head, ...deeper.segments], property: deeper.property };
+      return { segments: [head, ...deeper.segments], parent: deeper.parent, property: deeper.property };
     }
   }
   return undefined;
@@ -361,21 +378,25 @@ function hasError(node: SyntaxNode): boolean {
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
-// The quote the object's own strings are written in, so an added one matches its neighbours.
+// The quote a string of `node` is written in: the first property value that is a plain string says it.
+function quoteWithin(unit: TranslationUnit, node: SyntaxNode): '"' | "'" | undefined {
+  let quote: '"' | "'" | undefined;
+  node.cursor().iterate((entry) => {
+    if (quote === undefined && entry.name === 'String' && entry.node.prevSibling?.name === ':') {
+      quote = unit.code.charAt(entry.from) === "'" ? "'" : '"';
+    }
+    return quote === undefined;
+  });
+  return quote;
+}
+
+// The quote an added string takes: the object's own, so it matches its neighbours; an object with no string yet takes
+// the file's, so a first entry is written as the rest of the file is.
 function valueQuoteOf(object: TranslationObject): StringQuote {
   if (object.unit.json) {
     return 'json';
   }
-  let quote: StringQuote = '"';
-  let seen = false;
-  object.node.cursor().iterate((entry) => {
-    if (!seen && entry.name === 'String' && entry.node.prevSibling?.name === ':') {
-      seen = true;
-      quote = object.unit.code.charAt(entry.from) === "'" ? "'" : '"';
-    }
-    return !seen;
-  });
-  return quote;
+  return quoteWithin(object.unit, object.node) ?? quoteWithin(object.unit, object.unit.root) ?? '"';
 }
 
 // A new key spelled as the object's own keys are: bare where they are bare and the name allows it, quoted otherwise.
@@ -397,10 +418,16 @@ function keyText(object: TranslationObject, name: string, quote: StringQuote): s
   }
 }
 
+/** The line ending a file is written with: Windows' where it uses it anywhere, else a line feed. */
+export function lineEndingOf(code: string): '\r\n' | '\n' {
+  return code.includes('\r\n') ? '\r\n' : '\n';
+}
+
 /**
  * The splice that adds `path` to the object, the last name holding the typed words (`['en']`, or `['nav', 'home']` where
- * `nav` is missing too). The new entry goes after the last one, on a line of its own where the object is written over
- * several lines, with that line's indentation; a trailing comma is kept where the object ends in one. Undefined when the
+ * `nav` is missing too). The new entry goes after the last one. Where the object is written over several lines it gets
+ * a line of its own, with that line's indentation and the file's line ending, and whatever stood after the last entry
+ * on its line (a comment) stays on that line; a trailing comma is kept where the object ends in one. Undefined when the
  * object does not parse cleanly, so nothing is added to code the editor cannot read.
  */
 export function insertionInto(object: TranslationObject, path: KeySegments): TranslationInsertion | undefined {
@@ -415,11 +442,12 @@ export function insertionInto(object: TranslationObject, path: KeySegments): Tra
   const last = properties[properties.length - 1];
   const quote = valueQuoteOf(object);
   const names = path.map((name) => keyText(object, name, quote));
+  const lineEnding = lineEndingOf(unit.code);
   if (last === undefined) {
     if (unit.code.slice(node.from + 1, node.to - 1).trim() !== '') {
       return undefined;
     }
-    const entry = entryText(names, undefined);
+    const entry = entryText(names, undefined, lineEnding);
     return splice(unit, node.from, node.to, `{ ${entry.before}`, `${entry.after} }`, quote);
   }
   const lastAt = parts.indexOf(last);
@@ -429,22 +457,27 @@ export function insertionInto(object: TranslationObject, path: KeySegments): Tra
   const lineBreak = gap.lastIndexOf('\n');
   const indent = lineBreak === -1 ? undefined : (/[ \t]*$/.exec(gap.slice(lineBreak + 1))?.[0] ?? '');
   const tail = unit.code.slice(comma?.to ?? last.to, node.to);
+  const trailing = comma === undefined ? '' : ',';
+  if (indent === undefined) {
+    const entry = entryText(names, undefined, lineEnding);
+    return splice(unit, last.from, node.to, `${sourceOf(unit, last)}, ${entry.before}`, `${entry.after}${trailing}${tail}`, quote);
+  }
   const closeIndent = /\n([ \t]*)\}$/.exec(tail)?.[1];
-  const step =
-    indent !== undefined && closeIndent !== undefined && indent.startsWith(closeIndent) && indent.length > closeIndent.length
-      ? indent.slice(closeIndent.length)
-      : '  ';
-  const entry = entryText(names, indent === undefined ? undefined : { indent, step });
-  const separator = indent === undefined ? ', ' : `,\n${indent}`;
-  const before = `${sourceOf(unit, last)}${separator}${entry.before}`;
-  const after = `${entry.after}${comma === undefined ? '' : ','}${tail}`;
-  return splice(unit, last.from, node.to, before, after, quote);
+  const step = closeIndent !== undefined && indent.startsWith(closeIndent) && indent.length > closeIndent.length ? indent.slice(closeIndent.length) : '  ';
+  const entry = entryText(names, { indent, step }, lineEnding);
+  // What follows the last entry on its own line (a comment) belongs to that entry and stays beside it.
+  const lineEnd = tail.search(/\r?\n/);
+  const beside = lineEnd === -1 ? '' : tail.slice(0, lineEnd);
+  const below = lineEnd === -1 ? tail : tail.slice(lineEnd);
+  const before = `${sourceOf(unit, last)},${beside}${lineEnding}${indent}${entry.before}`;
+  return splice(unit, last.from, node.to, before, `${entry.after}${trailing}${below}`, quote);
 }
 
 // `a: { b: ` and ` } }` around the value: nested objects for every name but the last, laid out as their parent is.
 function entryText(
   names: readonly string[],
   lines: { readonly indent: string; readonly step: string } | undefined,
+  lineEnding: string,
 ): { readonly before: string; readonly after: string } {
   let before = '';
   let after = '';
@@ -456,8 +489,8 @@ function entryText(
       before += `${name}: { `;
       after = ` }${after}`;
     } else {
-      before += `${name}: {\n${lines.indent}${lines.step.repeat(depth + 1)}`;
-      after = `\n${lines.indent}${lines.step.repeat(depth)}}${after}`;
+      before += `${name}: {${lineEnding}${lines.indent}${lines.step.repeat(depth + 1)}`;
+      after = `${lineEnding}${lines.indent}${lines.step.repeat(depth)}}${after}`;
     }
   }
   return { before, after };
@@ -469,33 +502,56 @@ function splice(unit: TranslationUnit, from: number, to: number, before: string,
   return { file: unit.file, start, end: to + unit.offset, raw: unit.code.slice(from, to), before, after, quote };
 }
 
+// What may follow an entry on its line and still be the entry's own: blanks, then at most one comment.
+const OWN_LINE_TAIL = /^[ \t]*(?:\/\/[^\n]*|\/\*(?:[^*\n]|\*(?!\/))*\*\/[ \t]*)?$/;
+
 /**
- * The span that takes `property` out of its object with the comma that belonged to it: from the end of the entry before
- * it, or up to the start of the entry after it when it is the first, so the entries that stay keep their own lines and
- * JSON is left without a trailing comma. Undefined when the object does not parse cleanly.
+ * The cuts that take `property` out of its object and nothing else. An entry on a line of its own goes with that line:
+ * its comma and its own comment, never a neighbour's. An entry written beside others goes with the one comma that
+ * separated it. Where the removed entry was the last and had no comma after it, the comma before it goes too, so the
+ * file keeps its style and JSON stays JSON. Undefined when the object does not parse cleanly.
  */
 export function removalOf(object: TranslationObject, property: TranslationProperty): TranslationRemoval | undefined {
   const { unit, node } = object;
   if (hasError(node)) {
     return undefined;
   }
+  const { code } = unit;
   const parts = partsOf(node);
-  const properties = parts.filter((part) => part.name === 'Property');
-  const at = properties.findIndex((entry) => entry.from === property.node.from);
-  assert(at !== -1, 'A removed entry belongs to its object');
-  const previous = properties[at - 1];
-  const next = properties[at + 1];
   // A syntax node is a fresh object on every walk, so the entry is found by its place.
   const own = parts.findIndex((part) => part.name === 'Property' && part.from === property.node.from);
+  assert(own !== -1, 'A removed entry belongs to its object');
+  const entry = parts[own];
+  assert(entry !== undefined, 'The entry found has a node');
   const comma = parts[own + 1]?.name === ',' ? parts[own + 1] : undefined;
-  // The only entry leaves an empty object behind: its own line goes with it where nothing else stands between the braces.
-  const alone = previous === undefined && next === undefined;
-  const inner = unit.code.slice(node.from + 1, property.node.from) + unit.code.slice(comma?.to ?? property.node.to, node.to - 1);
-  const whole = alone && inner.trim() === '';
-  const from = whole ? node.from + 1 : previous === undefined ? property.node.from : previous.to;
-  const to = whole ? node.to - 1 : previous !== undefined ? property.node.to : next !== undefined ? next.from : (comma?.to ?? property.node.to);
-  assert(from < to, 'A removal takes something out');
-  return { file: unit.file, start: from + unit.offset, end: to + unit.offset, raw: unit.code.slice(from, to) };
+  const commaBefore = parts[own - 1]?.name === ',' ? parts[own - 1] : undefined;
+  const others = parts.filter((part) => part.name === 'Property').length - 1;
+  const end = comma?.to ?? entry.to;
+  const cut = (from: number, to: number): TranslationCut => {
+    assert(from < to, 'A cut takes something out');
+    return { start: from + unit.offset, end: to + unit.offset, raw: code.slice(from, to) };
+  };
+  // The only entry of an object that holds nothing else leaves `{}` behind.
+  if (others === 0 && (code.slice(node.from + 1, entry.from) + code.slice(end, node.to - 1)).trim() === '') {
+    return { file: unit.file, cuts: [cut(node.from + 1, node.to - 1)] };
+  }
+  const lineStart = code.lastIndexOf('\n', entry.from - 1) + 1;
+  const lineBreak = /\r?\n/.exec(code.slice(end, node.to)) ?? undefined;
+  const beside = lineBreak === undefined ? undefined : code.slice(end, end + lineBreak.index);
+  const ownLine = lineStart > node.from && code.slice(lineStart, entry.from).trim() === '' && beside !== undefined && OWN_LINE_TAIL.test(beside);
+  // The comma that separated a last entry from the one before it has nothing left to separate.
+  const orphan = comma === undefined && commaBefore !== undefined ? [cut(commaBefore.from, commaBefore.to)] : [];
+  if (ownLine && lineBreak !== undefined) {
+    return { file: unit.file, cuts: [...orphan, cut(lineStart, end + lineBreak.index + lineBreak[0].length)] };
+  }
+  if (comma !== undefined) {
+    const blanks = /^[ \t]*/.exec(code.slice(comma.to))?.[0].length ?? 0;
+    return { file: unit.file, cuts: [cut(entry.from, comma.to + blanks)] };
+  }
+  if (commaBefore !== undefined && code.slice(commaBefore.to, entry.from).trim() === '') {
+    return { file: unit.file, cuts: [cut(commaBefore.from, entry.to)] };
+  }
+  return { file: unit.file, cuts: [...orphan, cut(entry.from, entry.to)] };
 }
 
 /** The number of places the parser could not read, to tell an edit that broke a file from one that did not. */
@@ -511,4 +567,43 @@ export function errorCount(read: BoundTextModule): number | undefined {
     }
   });
   return count;
+}
+
+/** A function a unit writes at its top level, by name: a declaration, or a const set to an arrow or a function expression. */
+export function functionNamed(unit: TranslationUnit, name: string): SyntaxNode | undefined {
+  for (const statement of partsOf(unit.root)) {
+    const declaration =
+      statement.name === 'ExportDeclaration'
+        ? (statement.getChild('FunctionDeclaration') ?? statement.getChild('VariableDeclaration') ?? undefined)
+        : statement;
+    if (declaration?.name === 'FunctionDeclaration') {
+      const definition = partsOf(declaration).find((part) => part.name === 'VariableDefinition');
+      if (definition !== undefined && sourceOf(unit, definition) === name) {
+        return declaration;
+      }
+    }
+  }
+  const constant = topLevelConstants(unit).find((entry) => entry.name === name);
+  const value = constant === undefined ? undefined : unwrapped(constant.value);
+  return value?.name === 'ArrowFunction' || value?.name === 'FunctionExpression' ? value : undefined;
+}
+
+/** A name some code reads. `indexed`: it is read into (`ui[lang]`, `ui.en`), as a dictionary is by the function that translates. */
+export interface NameUse {
+  readonly name: string;
+  readonly indexed: boolean;
+}
+
+/** Every name the code under `node` reads, once each; a name read into anywhere counts as indexed. */
+export function namesUsedIn(unit: TranslationUnit, node: SyntaxNode): NameUse[] {
+  const uses = new Map<string, boolean>();
+  node.cursor().iterate((entry) => {
+    if (entry.name === 'VariableName') {
+      const name = unit.code.slice(entry.from, entry.to);
+      const parent = entry.node.parent;
+      const indexed = parent?.name === 'MemberExpression' && parent.firstChild?.from === entry.from;
+      uses.set(name, (uses.get(name) ?? false) || indexed);
+    }
+  });
+  return [...uses].map(([name, indexed]) => ({ name, indexed }));
 }
