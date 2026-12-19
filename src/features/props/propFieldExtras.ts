@@ -44,6 +44,29 @@ export interface PropFieldExtra {
    * (src/ui/chipKind/chipHostFacts.ts): each chip's kind, its value for the tooltip, and its Not set state.
    */
   readonly chipFacts?: string;
+  /**
+   * The prop's value is a translation call (`t("card.title")`) the host can read (src/app/shell/translationFields.ts):
+   * the field is the text of the language the canvas shows instead of the code, written to that language's entry.
+   */
+  readonly translation?: PropFieldTranslation;
+}
+
+/**
+ * A translation as a field. `own`: the language shown has its own words (the label takes the accent, as an override
+ * does). `inherited`: it shows the primary language's words, and typing creates its own. `primary`: the language shown
+ * is the primary one, the source the others inherit from.
+ */
+export interface PropFieldTranslation {
+  readonly value: string;
+  readonly state: 'primary' | 'own' | 'inherited';
+  /** One line under the field: whose words these are ("Inherited from Deutsch"). */
+  readonly note: string;
+  /** The label's tooltip: the key and the file the words are written to. */
+  readonly tip: string;
+  /** Writes the words to the language's entry. Undefined: they cannot be written from here, and `note` says why. */
+  readonly onCommit: ((value: string) => void) | undefined;
+  /** Takes the language's own words out again, so it inherits. Undefined where there is nothing to take out. */
+  readonly onReset: (() => void) | undefined;
 }
 
 /**

@@ -1,0 +1,257 @@
+// Translation texts on the canvas: `{t("nav.home")}` and a prop fed by one (`heading={t("card.title")}`), offered as
+// words to type in the language the canvas shows. Typing writes that language's entry in the site's dictionary; where
+// the language has none yet it shows the primary language's words (inherited, Webflow's model) and typing creates its
+// entry. The reading is src/editor/translationText.ts (pure); this module is the part that touches the canvas and the
+// files: one target per text, the write as one undo step, and the toast that names what changed.
+//
+// A translation text sits beside the texts canvasBoundText.ts traces and never competes with them: a call is not a
+// path, so that tracing either skips it or, for a const set to a call, refuses it by name. The host drops that refusal
+// for every text offered here (desktopCanvasText.ts).
+
+import type { CanvasBoundText, CanvasSourceNode, CanvasTextEdit } from '../../features/preview/canvasTextSource';
+import { canvasTextTarget } from '../../features/preview/canvasTextSource';
+import type { CanvasTextDocument } from '../../features/preview/useCanvasText';
+import { requestCanvasTextRefresh } from '../../features/preview/canvasTextRefresh';
+import { CANVAS_TEXT_LIMIT } from '../../../shared/properties/canvasText';
+import { assert } from '../../../shared/core/assert';
+import {
+  createTranslationResolver,
+  removeTranslationText,
+  writeTranslationText,
+  type TranslationLocales,
+  type TranslationResolver,
+  type TranslationText,
+} from '../../editor/translationText';
+import { readTranslationSettings, TRANSLATION_SETTINGS_FILE, type TranslationSettings } from '../../editor/translationSettings';
+import { canvasTypedText } from '../../ui/canvasTextDraft';
+import { reportActionToast } from '../../ui/errorNotices';
+import { toastTicket } from '../../ui/toastRelevance';
+import type { BoundPropText, BoundTextHost } from './canvasBoundText';
+
+/** What the host says about the site's languages: which one the canvas shows now, or undefined on a site in one language. */
+export interface TranslationHost {
+  readonly locales: () => TranslationLocales | undefined;
+}
+
+/** The words this module raises, in the person's language. */
+export interface TranslationWords {
+  /** Where the words are written, for the cue over the text: the key and the language, and the primary one when inherited. */
+  readonly place: (text: TranslationText) => string;
+  readonly saved: (path: string, file: string) => string;
+  readonly undo: string;
+  readonly sourceChanged: string;
+  /** The language has no entry the editor can add (a language the dictionary has no part for, a YAML file). */
+  readonly readOnly: (text: TranslationText) => string;
+  /** `.stacki/i18n.json` cannot be read: said once, and the texts are read as if it were not there. */
+  readonly settingsInvalid: (reason: string) => string;
+}
+
+/** The part of a document a translation write needs: the open file, and the way to change it as one history step. */
+export type TranslationDocument = Pick<CanvasTextDocument, 'file' | 'source' | 'apply' | 'report'>;
+
+/** One reading of the project's translations for one state of the open file: every text asks the same resolver. */
+export interface TranslationSession {
+  /** The translation an expression reads, or undefined: not one, or the site is in one language. */
+  readonly resolve: (expression: string) => Promise<TranslationText | undefined>;
+}
+
+// A settings file that does not parse is said once per message, not on every rebuild of the catalog.
+let settingsComplaint: string | undefined;
+
+async function settingsOf(document: TranslationDocument, host: BoundTextHost, words: TranslationWords): Promise<TranslationSettings | undefined> {
+  const read = readTranslationSettings(await host.readFile(TRANSLATION_SETTINGS_FILE));
+  if (read.ok) {
+    settingsComplaint = undefined;
+    return read.value;
+  }
+  if (settingsComplaint !== read.error) {
+    settingsComplaint = read.error;
+    document.report(words.settingsInvalid(read.error));
+  }
+  return undefined;
+}
+
+export function translationSession(
+  document: TranslationDocument,
+  host: BoundTextHost,
+  translations: TranslationHost,
+  words: TranslationWords,
+): TranslationSession {
+  let resolver: Promise<TranslationResolver | undefined> | undefined;
+  const start = async (): Promise<TranslationResolver | undefined> => {
+    const locales = translations.locales();
+    if (locales === undefined) {
+      return undefined;
+    }
+    return createTranslationResolver({
+      page: { file: document.file, text: document.source },
+      readModule: host.readModule,
+      readFile: host.readFile,
+      locales,
+      settings: await settingsOf(document, host, words),
+    });
+  };
+  return {
+    resolve: async (expression) => {
+      resolver ??= start();
+      return (await resolver)?.resolve(expression);
+    },
+  };
+}
+
+interface Printed {
+  readonly node: CanvasSourceNode;
+  readonly parent: CanvasSourceNode;
+  readonly expression: string;
+}
+
+// The expressions an element or a component prints as its text, outside any loop: a loop's copies print the same
+// words, and the canvas could not say which copy was meant.
+function printedExpressions(source: string, nodes: readonly CanvasSourceNode[]): Printed[] {
+  const found: Printed[] = [];
+  const stack: { readonly node: CanvasSourceNode; readonly parent: CanvasSourceNode | undefined }[] = nodes
+    .map((node) => ({ node, parent: undefined }))
+    .reverse();
+  // Each node is pushed once, so the walk ends with the tree it was given.
+  for (let entry = stack.pop(); entry !== undefined; entry = stack.pop()) {
+    const { node, parent } = entry;
+    if (node.kind === 'map') {
+      continue;
+    }
+    if (node.kind === 'expr' && parent !== undefined && (parent.kind === 'element' || parent.kind === 'component')) {
+      if (node.start !== undefined && node.end !== undefined) {
+        found.push({ node, parent, expression: source.slice(node.start + 1, node.end - 1).trim() });
+      }
+    }
+    for (const child of [...(node.children ?? [])].reverse()) {
+      stack.push({ node: child, parent: node });
+    }
+  }
+  return found;
+}
+
+/** One canvas text per translation the open file prints, in the language the canvas shows. */
+export async function canvasTranslationEdits(
+  document: CanvasTextDocument,
+  host: BoundTextHost,
+  words: TranslationWords,
+  session: TranslationSession,
+): Promise<CanvasTextEdit[]> {
+  const texts: { readonly printed: Printed; readonly text: TranslationText }[] = [];
+  for (const printed of printedExpressions(document.source, document.nodes)) {
+    const text = await session.resolve(printed.expression);
+    if (text !== undefined) {
+      texts.push({ printed, text });
+    }
+  }
+  const uses = new Map<string, number>();
+  for (const { text } of texts) {
+    uses.set(text.key, (uses.get(text.key) ?? 0) + 1);
+  }
+  const edits: CanvasTextEdit[] = [];
+  for (const { printed, text } of texts) {
+    if (!text.value.trim() || text.value.length > CANVAS_TEXT_LIMIT) {
+      continue;
+    }
+    const bound = boundOf(document, host, words, text, uses.get(text.key) ?? 1);
+    const target = canvasTextTarget(printed.node, printed.parent, text.value, 'Edit source', document.pathFor);
+    if (target !== undefined) {
+      edits.push({
+        // A text that cannot be written has no words to match: its double click says why (canvasBoundText.ts blockedEdit).
+        target: bound.kind === 'blocked' ? { ...target, value: '' } : target,
+        bound,
+        apply: (value) => commitTranslation({ document, host, words, text, value: canvasTypedText(text.value, value) }),
+      });
+    }
+  }
+  return edits;
+}
+
+function boundOf(document: TranslationDocument, host: BoundTextHost, words: TranslationWords, text: TranslationText, uses: number): CanvasBoundText {
+  const beside = text.file !== document.file;
+  if (text.write === undefined || (beside && host.writeModule === undefined)) {
+    return { kind: 'blocked', expression: words.place(text), file: text.file, reason: 'missing' };
+  }
+  return { kind: 'source', expression: words.place(text), file: beside ? text.file : '', uses };
+}
+
+/**
+ * A prop's binding read as a translation first (`heading={t("card.title")}`), and as any other binding when it is not
+ * one: the words the instance shows in the canvas's language, and the write to that language's entry.
+ */
+export function translationPropReader(
+  context: { readonly document: CanvasTextDocument; readonly host: BoundTextHost; readonly words: TranslationWords; readonly session: TranslationSession },
+  otherwise: (expression: string) => Promise<BoundPropText | undefined>,
+): (expression: string) => Promise<BoundPropText | undefined> {
+  const { document, host, words, session } = context;
+  return async (expression) => {
+    const text = await session.resolve(expression.trim().replace(/^\{\s*([\s\S]*?)\s*\}$/, '$1'));
+    if (text === undefined) {
+      return otherwise(expression);
+    }
+    if (!text.value.trim() || text.value.length > CANVAS_TEXT_LIMIT) {
+      return undefined;
+    }
+    const bound = boundOf(document, host, words, text, 1);
+    return {
+      value: bound.kind === 'blocked' ? '' : text.value,
+      source: `${text.file}\u0000${text.key}\u0000${text.locale}`,
+      bound,
+      apply: (typed) => commitTranslation({ document, host, words, text, value: canvasTypedText(text.value, typed) }),
+    };
+  };
+}
+
+interface Commit {
+  readonly document: TranslationDocument;
+  readonly host: BoundTextHost;
+  readonly words: TranslationWords;
+  readonly text: TranslationText;
+  readonly value: string;
+}
+
+/** Writes the words to the language's entry as one undo step. The words already shown write nothing, so looking at an inherited text never creates an entry. */
+export async function commitTranslation(commit: Commit): Promise<void> {
+  const { words, text, value } = commit;
+  if (value === text.value) {
+    return;
+  }
+  const write = text.write;
+  if (write === undefined) {
+    throw new Error(words.readOnly(text));
+  }
+  await writeFile(commit, write.kind === 'replace' ? write.site.start : write.insertion.start, (before) => writeTranslationText(before, write, value));
+}
+
+/** Takes the language's own entry out, so it shows the primary language's words again. One undo step. */
+export async function resetTranslation(commit: Omit<Commit, 'value'>): Promise<void> {
+  const removal = commit.text.reset;
+  assert(removal !== undefined, 'Only a text with an entry of its own is reset');
+  await writeFile(commit, removal.start, (before) => removeTranslationText(before, removal));
+}
+
+// The write itself: the open file through its own history, another file through the host, then the toast with Undo.
+async function writeFile(commit: Omit<Commit, 'value'>, position: number, change: (before: string) => string | undefined): Promise<void> {
+  const { document, host, words, text } = commit;
+  const own = text.file === document.file;
+  const before = own ? document.source : await host.readFile(text.file);
+  const after = before === undefined ? undefined : change(before);
+  if (before === undefined || after === undefined) {
+    throw new Error(words.sourceChanged);
+  }
+  const ticket = toastTicket();
+  if (own) {
+    await document.apply(after, position);
+  } else {
+    const write = host.writeModule;
+    if (write === undefined) {
+      throw new Error(words.readOnly(text));
+    }
+    await write({ file: text.file, before, after });
+    requestCanvasTextRefresh();
+  }
+  const undo = host.undo;
+  reportActionToast(words.saved(words.place(text), text.file), 'success', undo === undefined ? [] : [{ label: words.undo, run: undo }], {
+    binding: { ticket, editsOwn: 1, selection: 'keep' },
+  });
+}

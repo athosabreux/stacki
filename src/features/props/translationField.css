@@ -1,0 +1,5 @@
+/* A translation prop as text (TranslationField.tsx). The label's accent is the shared `.prop-label.set`, whose click
+   offers Reset; where this language's words cannot be reset the label offers no click and keeps the plain cursor. */
+.prop-translation .prop-label.prop-translation-fixed {
+  cursor: default;
+}

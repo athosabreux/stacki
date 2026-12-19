@@ -14,6 +14,7 @@ import { FilesCover, useOpenInFiles } from './DesktopFiles';
 import { useFormat, useTranslate, useTranslateRich } from '../../lib/i18n/useTranslate';
 import type { MessageKey, Translator } from '../../lib/i18n/localeContext';
 import { desktopCanvasText } from './desktopCanvasText';
+import { useCanvasLocaleRefresh, useTranslationFields } from './translationFields';
 import { RemoteCmsView } from '../../features/cms/RemoteCmsView';
 import { MdxComponentsContext } from '../../ui/mdxComponents';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -134,6 +135,8 @@ export function CanvasPane({ app }: { readonly app: ShellView }) {
   );
   const appOverlays = appOverlayLayer(app);
   const guideSubject = useGuideSubject(app);
+  // Translation texts are the words of the language the canvas shows: another language, another reading.
+  useCanvasLocaleRefresh();
   // The Fragments and loops whose own words select them on the canvas (wordHolders.ts), in the frame's paths.
   const holderNodes = app.model?.nodes;
   const holderScope = app.editedRel ? `${app.editedRel}|` : '';
@@ -651,6 +654,9 @@ export function RightPanel({ app }: { readonly app: ShellView }) {
       setRightTab(fallback);
     }
   }, [fallback, setRightTab]);
+  // A prop fed by a translation call is the text of the language the canvas shows (translationFields.ts).
+  const hostExtras = canvasInstance === undefined ? dynamic?.extras : canvasInstance.extras;
+  const fieldExtras = useTranslationFields(app, { base: hostExtras, translate, shown: canvasInstance === undefined && dynamic === undefined });
   if (visible.length === 0) {
     return undefined;
   }
@@ -676,7 +682,7 @@ export function RightPanel({ app }: { readonly app: ShellView }) {
           </div>
         )}
         <PropPreviewContext.Provider value={propPreview}>
-          <PropFieldExtrasContext.Provider value={canvasInstance === undefined ? dynamic?.extras : canvasInstance.extras}>
+          <PropFieldExtrasContext.Provider value={fieldExtras}>
             <RenderProbe name="SettingsPanel">
               <PanelBoundary name="The Settings panel" label={translate('shell.rightTabs.settingsPanel')} resetKey={app.selectedId}>
                 <MemoPropsPanel {...settingsOf(settingsApp, translate, canvasInstance, dynamic)} />

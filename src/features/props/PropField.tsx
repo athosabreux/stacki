@@ -29,13 +29,16 @@ import {
 import { PropFieldPill, PropFieldMenu, PropFieldLabelRow, PropFieldPicker } from './PropFieldLabel';
 import { ConditionalField } from './ConditionalValue';
 import { conditionalOfAttr, valueLanguageOf } from './conditionalModel';
-import { usePropFieldExtra } from './propFieldExtras';
+import { PropFieldExtrasContext, usePropFieldExtra, type PropFieldExtras } from './propFieldExtras';
 import { objectGroupOriginal } from './ObjectGroupField';
 import { objectGroupShape } from './objectGroupValue';
 import { entryOfExpression } from '../../editor/entryQuery';
 import { dateOfExpression } from './typedValues';
 import { shapeViewOf } from './shapeView';
 import { SpreadChip } from './spread/SpreadMark';
+import { TranslationField, translationTextAction } from './TranslationField';
+import { useContext, useState } from 'react';
+import { useTranslate } from '../../lib/i18n/useTranslate';
 import './propFieldExtras.css';
 
 export { type AssetContext, type PropFieldProps, assetImportOf } from './propFieldModel';
@@ -103,6 +106,31 @@ function PropFieldBody(props: PropFieldProps) {
   );
 }
 function PropFieldControls({ state }: { readonly state: PropState }) {
+  // A translation call the host can read is a text field in the canvas's language, until its code is asked for.
+  const translate = useTranslate();
+  const extras = useContext(PropFieldExtrasContext);
+  const name = state.field.name;
+  const translation = extras?.(name)?.translation;
+  const [asCode, setAsCode] = useState(false);
+  if (translation === undefined) {
+    return <PropFieldOwnControls state={state} />;
+  }
+  if (!asCode && !state.custom) {
+    return <TranslationField state={state} translation={translation} onShowCode={() => setAsCode(true)} />;
+  }
+  // The code, as any prop's: its label row gains the way back to the text, beside the {} button.
+  const action = translationTextAction(translate, () => {
+    state.setCustom(false);
+    setAsCode(false);
+  });
+  const withBack: PropFieldExtras = (asked) => (asked === name ? { ...extras?.(asked), action } : extras?.(asked));
+  return (
+    <PropFieldExtrasContext.Provider value={withBack}>
+      <PropFieldOwnControls state={state} />
+    </PropFieldExtrasContext.Provider>
+  );
+}
+function PropFieldOwnControls({ state }: { readonly state: PropState }) {
   const pill = <PropFieldPill state={state} />;
   const menu = <PropFieldMenu state={state} />;
   const label = (
