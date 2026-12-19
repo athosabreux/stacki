@@ -19,7 +19,7 @@ import { PLATFORM_LIMITS } from '../../shared/core/limits';
 import { isRank } from './sanityRank';
 import { assetRefs, documentFields } from './sanityFields';
 import type { SanityDocumentSchema, SanityPreview } from './sanitySchema';
-import { mediaProjection, previewOf, previewProjection } from './sanityPreview';
+import { mediaProjection, previewOf, previewProjection, titleSelection } from './sanityPreview';
 import {
   REMOTE_TEMPLATE_ID,
   remoteCell,
@@ -221,6 +221,7 @@ export async function sanityReferenceOptions(
   target: SanityDataset,
   types: readonly string[],
   mediaOf: (type: string) => string | undefined = () => undefined,
+  titleOf: (type: string) => string | undefined = () => undefined,
 ): Promise<RemoteReferenceOption[]> {
   if (types.length === 0) {
     return [];
@@ -230,7 +231,7 @@ export async function sanityReferenceOptions(
     { params: { types }, perspective: 'published' },
     (slice) =>
       `*[_type in $types && ${USER_DOCUMENTS}] | order(_updatedAt desc, _id) ${slice}` +
-      `{_id, _type, "title": coalesce(title, name, heading, label, slug.current, _id)${mediaProjection(types, mediaOf)}}`,
+      `{_id, _type, "title": coalesce(${titleSelection(types, titleOf)}title, name, heading, label, slug.current, _id)${mediaProjection(types, mediaOf)}}`,
   );
   const options = rows.flatMap((row): RemoteReferenceOption[] => {
     const id = idOf(row);

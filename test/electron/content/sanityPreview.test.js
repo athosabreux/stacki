@@ -5,7 +5,7 @@
 // query could return are read back into titles, subtitles and pictures.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { previewOf, previewProjection } = require('#dist/electron/content/sanityPreview.js');
+const { previewOf, previewProjection, titleSelection } = require('#dist/electron/content/sanityPreview.js');
 
 test('a projection reads title, subtitle and picture, through references', () => {
   const projection = previewProjection({
@@ -43,4 +43,26 @@ test('rows read back as title, subtitle and an https picture', () => {
   assert.equal(plain.subtitle, undefined, 'no parts, no subtitle');
   assert.equal(plain.imageURL, undefined, 'only https pictures');
   assert.equal(previewOf({ preview: { part0_links: ['a'] } }).subtitle, '1 link');
+});
+
+test("a reference choice is titled by its own type's preview title, before the usual name fields", () => {
+  // A site whose `title` is translated (a list of {language, value}) titles its documents in the
+  // preview with a plain field; without this the choice would show its id.
+  const titleOf = (type) => ({ house: 'internalName', suite: 'title.0.value', room: 'owner.name' })[type];
+  const selection = titleSelection(['house', 'suite', 'room', 'plain'], titleOf);
+  assert.equal(
+    selection,
+    'select(_type == "house" => coalesce(internalName), _type == "room" => coalesce(owner->name, owner.name)), ',
+    'a path with an index is not a plain title and is left out, as is a type with no preview title',
+  );
+  assert.equal(
+    titleSelection(['plain'], () => undefined),
+    '',
+    'no preview title, nothing added',
+  );
+  assert.equal(
+    titleSelection(['bad'], () => 'name} | *[0'),
+    '',
+    'a path that is not plain field names is never read',
+  );
 });

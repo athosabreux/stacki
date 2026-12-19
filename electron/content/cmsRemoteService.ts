@@ -107,7 +107,12 @@ export function cmsRemoteService(root: string, target: SanityDataset): CmsRemote
     // Each choice with its picture, read by its type's own preview.
     references: (types) => {
       const named = sanityNamedTypes(root);
-      return sanityReferenceOptions(target, types, (type) => sanityDocumentSchema(named, type)?.preview?.media);
+      return sanityReferenceOptions(
+        target,
+        types,
+        (type) => sanityDocumentSchema(named, type)?.preview?.media,
+        (type) => sanityDocumentSchema(named, type)?.preview?.title,
+      );
     },
     upload: (kind, file) => sanityUploadBytes(target, kind, file.name, file.bytes),
   };

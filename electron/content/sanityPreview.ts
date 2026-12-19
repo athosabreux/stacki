@@ -75,6 +75,23 @@ export function previewOf(row: unknown): {
   };
 }
 
+/**
+ * The query value that titles each document by its own type's preview `title`,
+ * for a list that mixes types (a reference's choices), as the Studio titles it.
+ * A type whose preview names no plain title path adds no case; the caller falls
+ * back to the usual name fields. A title that is a list (a field translated
+ * into several languages) is never a usable title, so its type is left out too.
+ */
+export function titleSelection(types: readonly string[], titleOf: (type: string) => string | undefined): string {
+  const cases = types.flatMap((type) => {
+    const title = titleOf(type);
+    // The type is quoted as JSON, so no type name is read as GROQ.
+    return title === undefined || !PATH.test(title) ? [] : [`_type == ${JSON.stringify(type)} => ${read(title)}`];
+  });
+  assert(cases.length <= types.length, 'One title path per type at most');
+  return cases.length === 0 ? '' : `select(${cases.join(', ')}), `;
+}
+
 // A path read through references where a step is one, and as a field where not.
 function read(path: string, suffix = ''): string {
   assert(PATH.test(path), 'A preview path is plain field names');
