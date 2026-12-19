@@ -242,8 +242,9 @@ export function definedTypes(text: string): Array<readonly [string, string]> {
   return out;
 }
 
-// A path that is safe to place in a query: up to three field names joined by dots.
-const PREVIEW_PATH = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$/;
+// A path that is safe to place in a query: field names joined by dots, a later step being a field or a place
+// in a list (`photos.0`, and `title.0.value` into a translated title, sanityPreview.ts).
+const PREVIEW_PATH = /^[A-Za-z_][A-Za-z0-9_]*(?:\.(?:[A-Za-z_][A-Za-z0-9_]*|\d+))*$/;
 const PREVIEW_OTHERS_MAX = 6;
 
 function previewOf(body: string): SanityPreview | undefined {

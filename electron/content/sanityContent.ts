@@ -19,7 +19,7 @@ import { PLATFORM_LIMITS } from '../../shared/core/limits';
 import { isRank } from './sanityRank';
 import { assetRefs, documentFields } from './sanityFields';
 import type { SanityDocumentSchema, SanityPreview } from './sanitySchema';
-import { mediaProjection, previewOf, previewProjection, titleSelection } from './sanityPreview';
+import { fallbackTitle, mediaProjection, previewOf, previewProjection, titleSelection, translatedReads } from './sanityPreview';
 import {
   REMOTE_TEMPLATE_ID,
   remoteCell,
@@ -111,12 +111,13 @@ export async function sanityDocuments(
   type: string,
   preview?: SanityPreview,
   columns: readonly string[] = [],
+  languages: readonly string[] = [],
 ): Promise<RemoteDocumentList> {
   const rows = await sanityEveryRow(
     target,
     { params: { type }, perspective: 'raw' },
     (slice) =>
-      `*[_type == $type && ${USER_DOCUMENTS}] | order(_updatedAt desc, _id) ${slice}{_id, _updatedAt, orderRank, ${previewProjection(preview)}${cellsProjection(columns)}}`,
+      `*[_type == $type && ${USER_DOCUMENTS}] | order(_updatedAt desc, _id) ${slice}{_id, _updatedAt, orderRank, ${previewProjection(preview, languages)}${cellsProjection(columns, languages)}}`,
   );
   const summaries = summarise(rows, columns);
   // Ordered where every document carries a rank (the orderable plugin's list);
@@ -220,6 +221,7 @@ export async function sanityWriteDraft(target: SanityDataset, write: RemoteWrite
 export async function sanityReferenceOptions(
   target: SanityDataset,
   types: readonly string[],
+  languages: readonly string[] = [],
   mediaOf: (type: string) => string | undefined = () => undefined,
   titleOf: (type: string) => string | undefined = () => undefined,
 ): Promise<RemoteReferenceOption[]> {
@@ -231,7 +233,7 @@ export async function sanityReferenceOptions(
     { params: { types }, perspective: 'published' },
     (slice) =>
       `*[_type in $types && ${USER_DOCUMENTS}] | order(_updatedAt desc, _id) ${slice}` +
-      `{_id, _type, "title": coalesce(${titleSelection(types, titleOf)}title, name, heading, label, slug.current, _id)${mediaProjection(types, mediaOf)}}`,
+      `{_id, _type, "title": coalesce(${titleSelection(types, languages, titleOf)}${fallbackTitle(languages)}, _id)${mediaProjection(types, mediaOf)}}`,
   );
   const options = rows.flatMap((row): RemoteReferenceOption[] => {
     const id = idOf(row);
@@ -249,15 +251,17 @@ export async function sanityReferenceOptions(
 // Raw rows hold drafts and published documents side by side; one summary each.
 type RankedSummary = RemoteDocumentSummary & { readonly rank: string | undefined };
 
-// The fields a list shows as columns, under `cells`: a reference by its document's name.
+// The fields a list shows as columns, under `cells`: a reference by its document's name, and a translated
+// field (or a referenced document's translated name) in the site's primary language (sanityPreview.ts).
 // Names are passed through JSON quoting into `@[...]`, so no name is read as GROQ.
-function cellsProjection(columns: readonly string[]): string {
+export function cellsProjection(columns: readonly string[], languages: readonly string[] = []): string {
   if (columns.length === 0) {
     return '';
   }
   const cells = columns.map((name) => {
     const field = `@[${JSON.stringify(name)}]`;
-    return `${JSON.stringify(name)}: coalesce(${field}->title, ${field}->name, ${field})`;
+    const reads = [`${field}->title`, `${field}->name`, field].flatMap((value) => [...translatedReads(value, languages), value]);
+    return `${JSON.stringify(name)}: coalesce(${reads.join(', ')})`;
   });
   return `, "cells": {${cells.join(', ')}}`;
 }

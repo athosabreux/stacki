@@ -123,9 +123,10 @@ test('types resolve: lists, groups, options, images, references and named rich t
 });
 
 test('the list preview names plain paths only', () => {
+  // `photos.0` is the first of a list, as the Studio reads it; `a()` is not a path at all.
   assert.deepEqual(sanityDocumentSchema(named(), 'campus').preview, {
     title: 'name',
-    media: undefined,
+    media: 'photos.0',
     parts: [{ key: 'campus', path: 'pastor.name' }],
   });
 });

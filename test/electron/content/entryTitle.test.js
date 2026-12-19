@@ -80,7 +80,18 @@ test('a schema with no properties reads as no declared fields', () => {
 });
 
 test('Sanity rows are still titled by title, name, heading, label, then slug', () => {
-  assert.match(previewProjection(undefined), /"title": coalesce\(title, name, heading, label, slug\.current, _id\)/);
+  // Each name field is read as text, after its translation where it is a translated field (sanityPreview.ts).
+  const projection = previewProjection(undefined);
+  const order = ['string(title)', 'string(name)', 'string(heading)', 'string(label)', 'slug.current', '_id)'].map((read) => projection.indexOf(read));
+  assert.ok(
+    order.every((at) => at !== -1),
+    projection,
+  );
+  assert.deepEqual(
+    order,
+    [...order].sort((left, right) => left - right),
+    'in that order',
+  );
 });
 
 test('a glob collection lists its entries by the derived name', () => {

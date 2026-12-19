@@ -189,7 +189,7 @@ test('reference options are published documents of the named types, by title, wi
     };
   });
   try {
-    const options = await sanityReferenceOptions(TARGET, ['campus'], (type) => (type === 'campus' ? 'image' : undefined));
+    const options = await sanityReferenceOptions(TARGET, ['campus'], [], (type) => (type === 'campus' ? 'image' : undefined));
     assert.deepEqual(
       options.map((option) => [option.title, option.imageURL]),
       [

@@ -218,6 +218,14 @@ test('schema: a group of nothing but languages is a translated field; any other 
   });
 });
 
+test('schema: the preview keeps a path into a translated title, and a picture’s place in a list', () => {
+  withProject({ 'sanity.config.ts': CONFIG, 'schemas/suite.ts': SCHEMA }, (root) => {
+    const schema = sanityDocumentSchema(sanityNamedTypes(root), 'suite', new Map(), sanityLocalization(root));
+    assert.deepEqual(schema.preview, { title: 'title.0.value', media: 'photos.0', parts: [{ key: 'subtitle', path: 'summary' }] });
+    assert.deepEqual(schema.languages, LANGUAGES);
+  });
+});
+
 test('documents: values sit in their translated fields; an unsettled inner type takes the value’s', () => {
   withProject({ 'sanity.config.ts': CONFIG, 'schemas/suite.ts': SCHEMA }, (root) => {
     const schema = sanityDocumentSchema(sanityNamedTypes(root), 'suite', new Map(), sanityLocalization(root));

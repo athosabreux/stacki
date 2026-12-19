@@ -6,30 +6,42 @@
 // that builds a subtitle is the Studio's code; its other selected values are
 // shown as they are instead — a date as a date, a list as a count, text as text.
 // A type with no preview is titled by its usual name fields.
+//
+// A title or subtitle value may be translated (cmsLocalized.ts). Each is read as
+// the site's primary language where it is a translated field, and as itself
+// where it is not, so no schema is needed to tell which: of the translation
+// plugin's list the primary language's entry, else its first; of a group keyed
+// by language the first of the site's languages it holds. A path the Studio
+// writes into such a list, `title.0.value`, means the same field and reads the
+// same way. Nothing but checked field names, whole numbers and language codes
+// is ever placed in a query.
 
 import { assert } from '../../shared/core/assert';
+import { isLanguageId } from '../../shared/properties/cmsRemoteSchema';
 import { NAME_KEYS } from '../../shared/properties/entryTitle';
 import type { SanityPreview } from './sanitySchema';
 
 const KEY = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const PATH = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$/;
-// The name fields Astro entries are titled by too (entryTitle.ts), then the slug.
-const FALLBACK_TITLE = `${NAME_KEYS.join(', ')}, slug.current`;
+// Field names joined by dots; a step after the first may be a place in a list (`photos.0`, `title.0.value`).
+const PATH = /^[A-Za-z_][A-Za-z0-9_]*(?:\.(?:[A-Za-z_][A-Za-z0-9_]*|\d+))*$/;
+const INDEX = /^\d+$/;
+// What the translation plugin's entries are typed as begins with this (`internationalizedArrayStringValue`).
+const TRANSLATED_ENTRY = 'string::startsWith(_type, "internationalizedArray")';
 const SUBTITLE_CHARS_MAX = 200;
 
-/** The query projection that reads a list row's preview values. */
-export function previewProjection(preview: SanityPreview | undefined): string {
-  const title = preview?.title ? `${read(preview.title)}, ` : '';
+/** The query projection that reads a list row's preview values, a translated one in the first of `languages`. */
+export function previewProjection(preview: SanityPreview | undefined, languages: readonly string[] = []): string {
+  const title = preview?.title ? `${read(preview.title, { languages, text: 'only' })}, ` : '';
   assert(
     (preview?.parts ?? []).every((part) => KEY.test(part.key)),
     'Preview keys are names',
   );
   const parts = [
-    `"title": coalesce(${title}${FALLBACK_TITLE}, _id)`,
-    preview?.media ? `"media": ${read(preview.media, '.asset->url')}` : '',
+    `"title": coalesce(${title}${fallbackTitle(languages)}, _id)`,
+    preview?.media ? `"media": ${read(preview.media, { suffix: '.asset->url' })}` : '',
     // Each subtitle value in its place and under its selected name, so a list
     // is counted as what it holds ("4 links").
-    ...(preview?.parts ?? []).map((part, index) => `"part${index}_${part.key}": ${read(part.path)}`),
+    ...(preview?.parts ?? []).map((part, index) => `"part${index}_${part.key}": ${read(part.path, { languages })}`),
   ].filter((part) => part !== '');
   return `"preview": {${parts.join(', ')}}`;
 }
@@ -43,7 +55,7 @@ export function mediaProjection(types: readonly string[], mediaOf: (type: string
   const cases = types.flatMap((type) => {
     const media = mediaOf(type);
     // The type is quoted as JSON, so no type name is read as GROQ.
-    return media === undefined ? [] : [`_type == ${JSON.stringify(type)} => ${read(media, '.asset->url')}`];
+    return media === undefined ? [] : [`_type == ${JSON.stringify(type)} => ${read(media, { suffix: '.asset->url' })}`];
   });
   assert(cases.length <= types.length, 'One picture path per type at most');
   return cases.length === 0 ? '' : `, "media": select(${cases.join(', ')})`;
@@ -79,29 +91,82 @@ export function previewOf(row: unknown): {
  * The query value that titles each document by its own type's preview `title`,
  * for a list that mixes types (a reference's choices), as the Studio titles it.
  * A type whose preview names no plain title path adds no case; the caller falls
- * back to the usual name fields. A title that is a list (a field translated
- * into several languages) is never a usable title, so its type is left out too.
+ * back to the usual name fields. A translated title reads in the first of `languages`.
  */
-export function titleSelection(types: readonly string[], titleOf: (type: string) => string | undefined): string {
+export function titleSelection(types: readonly string[], languages: readonly string[], titleOf: (type: string) => string | undefined): string {
   const cases = types.flatMap((type) => {
     const title = titleOf(type);
     // The type is quoted as JSON, so no type name is read as GROQ.
-    return title === undefined || !PATH.test(title) ? [] : [`_type == ${JSON.stringify(type)} => ${read(title)}`];
+    return title === undefined || !PATH.test(title) ? [] : [`_type == ${JSON.stringify(type)} => ${read(title, { languages, text: 'only' })}`];
   });
   assert(cases.length <= types.length, 'One title path per type at most');
   return cases.length === 0 ? '' : `select(${cases.join(', ')}), `;
 }
 
+/**
+ * The name fields a document is titled by when its preview names none (entryTitle.ts), then its slug: each as
+ * its translation in the first of `languages` where it is translated, and as itself where it is not.
+ */
+export function fallbackTitle(languages: readonly string[]): string {
+  return [...NAME_KEYS.flatMap((key) => [...translatedReads(key, languages), asText(key)]), 'slug.current'].join(', ');
+}
+
+// A value as a title only where it is text (or a number): an empty translated list or a group in languages the
+// site does not list is no title, and must not stop the next name field from being read.
+function asText(value: string): string {
+  return `string(${value})`;
+}
+
+/**
+ * The ways a query reads `value` as a translated field, best first; each is null for a value that is not one.
+ * `value` is a query expression the caller built from checked names; every language is a checked code, quoted.
+ */
+export function translatedReads(value: string, languages: readonly string[]): string[] {
+  assert(languages.every(isLanguageId), 'A language placed in a query is a language code');
+  const primary = languages[0];
+  const quoted = primary === undefined ? undefined : JSON.stringify(primary);
+  return [
+    // The plugin's list: the primary language's entry, named in `language` or, up to its version 4, in `_key`.
+    ...(quoted === undefined ? [] : [`${value}[${TRANSLATED_ENTRY} && (language == ${quoted} || _key == ${quoted})][0].value`]),
+    `${value}[${TRANSLATED_ENTRY}][0].value`,
+    // A group keyed by language: the first of the site's languages it holds.
+    ...languages.map((language) => `${value}[${JSON.stringify(language)}]`),
+  ];
+}
+
+interface Reading {
+  /** What is read off the value the path leads to (a picture's address). */
+  readonly suffix?: string;
+  /** Set for a title: a value that is not text is passed over, so the usual name fields are still read. */
+  readonly text?: 'only';
+  /** Set where the value is text that may be translated: the site's languages, the primary one first. */
+  readonly languages?: readonly string[];
+}
+
 // A path read through references where a step is one, and as a field where not.
-function read(path: string, suffix = ''): string {
+function read(path: string, reading: Reading = {}): string {
   assert(PATH.test(path), 'A preview path is plain field names');
-  const steps = path.split('.');
+  const suffix = reading.suffix ?? '';
+  const written = path.split('.');
+  // `title.0.value` is the Studio's way into a translated list: the field is `title`, read as a translation
+  // first and then as the path says.
+  const entry = reading.languages !== undefined && written.length >= 3 && written.at(-1) === 'value' && INDEX.test(written.at(-2) ?? '');
+  const steps = entry ? written.slice(0, -2) : written;
   let ways = [steps[0] ?? ''];
   for (const step of steps.slice(1)) {
-    ways = ways.flatMap((way) => [`${way}->${step}`, `${way}.${step}`]);
+    // A place in a list is never a reference to follow.
+    ways = INDEX.test(step) ? ways.map((way) => `${way}[${step}]`) : ways.flatMap((way) => [`${way}->${step}`, `${way}.${step}`]);
   }
-  assert(ways.length <= 4, 'A preview path is read at most four ways');
-  return `coalesce(${ways.map((way) => `${way}${suffix}`).join(', ')})`;
+  const reads = ways.flatMap((way) => [
+    ...(reading.languages === undefined ? [] : translatedReads(way, reading.languages)),
+    plainRead(entry ? `${way}[${written.at(-2) ?? '0'}].value` : `${way}${suffix}`, reading),
+  ]);
+  assert(reads.length >= ways.length, 'Every way into the path is read');
+  return `coalesce(${reads.join(', ')})`;
+}
+
+function plainRead(value: string, reading: Reading): string {
+  return reading.text === 'only' ? asText(value) : value;
 }
 
 // A selected value as text: a date read as a date, a list as how many it holds,

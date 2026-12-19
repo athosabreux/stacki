@@ -30,6 +30,7 @@ import {
 } from './sanityContent';
 import { sanityAct, sanityCreateDraft, sanityDelete, sanityMove } from './sanityEdits';
 import { sanityRestore, sanityRevisions } from './sanityHistory';
+import { documentLanguages } from '../../shared/properties/cmsLocalized';
 import { sanityLocalization } from './sanityLocalization';
 import { sanityConstantLists, sanityDocumentSchema, sanityNamedTypes, sanityTypeIcons } from './sanitySchema';
 import { inStructureOrder, sanityStructureOrder } from './sanityStructure';
@@ -69,7 +70,21 @@ export function cmsRemoteService(root: string, target: SanityDataset): CmsRemote
     return (type: string) => sanityDocumentSchema(named, type, lists, localization);
   };
   const previewFor = (type: string) => sanityDocumentSchema(sanityNamedTypes(root), type)?.preview;
-  const documents = (collection: string, columns: readonly string[] = []) => sanityDocuments(target, collection, previewFor(collection), columns);
+  // The languages a translated title, subtitle or column of these types is read in, the primary one first: the
+  // site's own, or where its config lists none, the ones the types' schemas name (a group keyed by language).
+  const languageIds = (types: readonly string[]) => {
+    const configured = sanityLocalization(root).languages;
+    if (configured.length > 0) {
+      return configured.map((language) => language.id);
+    }
+    const schema = schemaOf();
+    const fields = types
+      .flatMap((type) => schema(type)?.fields ?? [])
+      .flatMap((field) => (field.type === undefined ? [] : [{ type: field.type, value: undefined }]));
+    return documentLanguages(fields).map((language) => language.id);
+  };
+  const documents = (collection: string, columns: readonly string[] = []) =>
+    sanityDocuments(target, collection, previewFor(collection), columns, languageIds([collection]));
   const document = (id: string) => sanityDocument(target, id, schemaOf());
   return {
     // In the order the site's own Studio lists them, each with its schema's icon.
@@ -112,6 +127,7 @@ export function cmsRemoteService(root: string, target: SanityDataset): CmsRemote
       return sanityReferenceOptions(
         target,
         types,
+        languageIds(types),
         (type) => sanityDocumentSchema(named, type)?.preview?.media,
         (type) => sanityDocumentSchema(named, type)?.preview?.title,
       );
