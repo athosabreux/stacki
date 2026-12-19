@@ -148,7 +148,10 @@ test('a version 4 list gets version 4 entries; an empty list follows the site’
 
 test('emptying a language removes its entry, and the last one removes the field', () => {
   const stored = [entry('k1', 'de', 'Hallo'), entry('k2', 'en', 'Hello'), entry('k3', 'en', 'stray')];
-  assert.deepEqual(write(list(), stored, 'en', undefined), [entry('k1', 'de', 'Hallo')], 'a stray second entry goes too');
+  const once = write(list(), stored, 'en', undefined);
+  assert.deepEqual(once, [entry('k1', 'de', 'Hallo'), entry('k3', 'en', 'stray')], 'only the entry that was shown goes');
+  assert.equal(localizedValues(list(), once).get('en'), 'stray', 'a second entry nobody had seen now shows in its place');
+  assert.deepEqual(write(list(), once, 'en', undefined), [entry('k1', 'de', 'Hallo')], 'and can be removed in turn');
   assert.equal(write(list(), [entry('k1', 'de', 'Hallo')], 'de', undefined), undefined);
   assert.equal(write(list(), undefined, 'de', undefined), undefined);
   assert.deepEqual(write(list(), stored, 'fr', undefined), stored, 'emptying a language that holds nothing changes nothing');

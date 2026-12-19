@@ -192,8 +192,9 @@ function withArrayEntry(
   const { language, next } = change;
   const at = items.findIndex((item) => entryLanguage(item) === language);
   if (next === undefined) {
-    // Every entry of the language goes, a stray second one included, so the language reads as empty afterwards.
-    const kept = items.filter((item) => entryLanguage(item) !== language);
+    // Only the entry that was shown goes. A second entry of the same language is content nobody has seen here:
+    // it is kept, and shows in the first one's place, where the person can read it and remove it too.
+    const kept = items.filter((_item, index) => index !== at);
     return kept.length === 0 ? undefined : kept;
   }
   if (at !== -1) {
