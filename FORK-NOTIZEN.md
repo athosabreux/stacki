@@ -87,34 +87,64 @@ zeigt deren Text, solange sie keinen eigenen Eintrag hat („erbt“). Tippen le
 
 Schlüssel dürfen flach (`"nav.home"`) oder verschachtelt (`nav: { home }`) geschrieben sein.
 
-**Erkannte Übersetzungsfunktion.** Ein Aufruf zählt, wenn er genau ein Zeichenketten-Literal als Argument hat und sein
-Name im Frontmatter an einen Import oder an das Ergebnis eines Aufrufs gebunden ist (`const t = useTranslations(lang)`,
-`const { t } = useI18n()`, `import { t } from …`), und der Schlüssel in einem Wörterbuch steht, das höchstens drei
-Importe von dieser Funktion entfernt liegt. Die Funktion selbst wird weder ausgeführt noch verstanden.
-`const titel = t("seite.titel")` gefolgt von `{titel}` zählt ebenfalls.
+**Erkannte Übersetzungsfunktion und ihr Wörterbuch.** Ein Aufruf zählt, wenn er genau ein Zeichenketten-Literal als
+Argument hat und sein Name im Frontmatter an einen Import oder an das Ergebnis eines Aufrufs gebunden ist
+(`const t = useTranslations(lang)`, `const { t } = useI18n()`, `import { t } from …`). Die so benannte Funktion wird
+dann **gelesen, nie ausgeführt**, samt den Funktionen, die sie aufruft (höchstens drei Schritte weit): Nur Objekte und
+Datendateien, die sie selbst liest, können das Wörterbuch sein, zuerst die, in die sie hineingreift (`ui[lang][key]`),
+dann die nur genannten. Ein Objekt, das die Funktion gar nicht erwähnt (Routen-Tabelle neben dem Wörterbuch, Labels
+einer anderen Hilfsfunktion), ist keins, egal wie es aussieht. Enthalten zwei gelesene Objekte denselben Schlüssel,
+wird **nichts** gewählt (dann `.stacki/i18n.json`). `const titel = t("seite.titel")` gefolgt von `{titel}` zählt ebenfalls.
 
-**Wenn die Erkennung nicht reicht: `.stacki/i18n.json`** (beide Felder optional, ersetzen jeweils die Erkennung):
+**Wenn die Erkennung nicht reicht: `.stacki/i18n.json`** (alle Felder optional, ersetzen jeweils die Erkennung):
 
 ```json
-{ "functions": ["t", "txt"], "dictionary": "src/i18n/ui.ts" }
+{ "functions": ["t", "txt"], "dictionary": "src/i18n/ui.ts", "fallback": true }
 ```
 
-`dictionary` darf `{locale}` enthalten, wenn jede Sprache eine eigene Datei hat: `"src/i18n/{locale}.json"`.
+- `functions`: nur diese Namen sind Übersetzungsaufrufe. Findet das Lesen der Funktion kein Wörterbuch, werden die
+  Dateien um sie herum durchsucht (die Einstellung bürgt für die Funktion).
+- `dictionary`: die Wörterbuch-Datei; mit `{locale}`, wenn jede Sprache eine eigene Datei hat
+  (`"src/i18n/{locale}.json"`). Eine einzelne YAML-Datei für alle Sprachen wird nicht gelesen und vom Parser abgelehnt.
+- `fallback`: ob die Website bei fehlendem Eintrag den Text der Primärsprache zeigt (siehe „Zurücksetzen“).
+
 Eine fehlerhafte Datei wird einmal gemeldet und dann ignoriert.
 
+**Zurücksetzen (Reset).** Entfernt den Eintrag der Sprache. Das ist nur sicher, wenn die Website dann den Text der
+Primärsprache zeigt; in streng typisierten Wörterbüchern (`as const`, `Record<Key, string>`) kann ein fehlender
+Eintrag sonst `astro check` brechen oder „undefined“ anzeigen. Reset wird deshalb nur angeboten, wenn die
+Übersetzungsfunktion erkennbar zurückfällt (`||` oder `??` in ihr oder einer von ihr aufgerufenen Funktion) oder
+`"fallback": true` gesetzt ist, und nie für die Primärsprache. Einen Eintrag **anlegen** ist immer erlaubt.
+
+**Leerer Eintrag.** `en: ""` gilt als eigener (leerer) Eintrag: Feld leer, Label blau, Primärtext als Platzhalter,
+Reset verfügbar. Die Leinwand zeigt dafür den Primärtext, den die Seite an seiner Stelle ausgibt.
+
 **Sicherheit.** Nur Literal-Schlüssel und einfache Zeichenketten. Geschrieben wird ausschliesslich die Zeichenkette
-selbst bzw. ein neuer Eintrag hinter dem letzten Eintrag des Objekts (Einrückung, Anführungszeichen und Komma wie bei
-den Nachbarn). Hat sich die Datei seit dem Lesen geändert oder würde das Ergebnis schlechter parsen (JSON: nicht mehr
-gültig), wird nichts geschrieben. Jeder Schreibvorgang ist ein Undo-Schritt. Alles andere (dynamischer Schlüssel,
-Spread, Eintrag ist kein Text, Aufruf in einer Schleife) bleibt Code wie bisher.
+selbst bzw. ein neuer Eintrag hinter dem letzten Eintrag des Objekts (Einrückung, Anführungszeichen, Komma und
+Zeilenenden wie in der Datei; ein Kommentar neben dem letzten Eintrag bleibt bei ihm). Reset schneidet nur die eigene
+Zeile samt eigenem Komma und Kommentar heraus. Ein BOM am Dateianfang bleibt erhalten. Hat sich die Datei seit dem
+Lesen geändert oder würde das Ergebnis schlechter parsen (JSON: nicht mehr gültig), wird nichts geschrieben. Jeder
+Schreibvorgang ist ein Undo-Schritt. Alles andere (dynamischer Schlüssel, Spread, Eintrag ist kein Text, Aufruf in
+einer Schleife) bleibt Code wie bisher.
 
 **Grenzen (bewusst):**
 - In YAML-Dateien wird ein vorhandener Text geändert, aber kein fehlender Eintrag angelegt (Feld bleibt „erbt“, nur lesbar).
 - Fehlt einer Sprache der ganze Zweig im Wörterbuch (`en: { … }` gibt es nicht), wird geerbt angezeigt, aber nicht geschrieben.
+- Ist eine Sprache nur ein zweiter Name für das Objekt einer anderen (`{ en, de: en }`), wird sie angezeigt, aber nie
+  geschrieben: der Schreibvorgang würde die andere Sprache ändern.
+- Schreibt eine Sprache ihre Schlüssel verschachtelt und die andere flach, wird der Text unter beiden Schreibweisen
+  gefunden; ein neuer Eintrag folgt der Schreibweise der Zielsprache, wenn beide Dateien je einheitlich sind, sonst der
+  der Primärsprache.
 - Die Leinwand findet Text über seine Wörter. Fällt das `t` der Website bei fehlendem Eintrag **nicht** auf die
   Primärsprache zurück, zeigt die Seite dort nichts Passendes; der Text ist dann nur im Einstellungs-Panel bearbeitbar.
 - `set:html={t("…")}` an einem Element und Aufrufe innerhalb von Schleifen sind noch Code.
 - Nur Desktop; Studio liest diese Texte noch nicht.
+
+**Sprachumschalter.** Sprachen, `base` und `trailingSlash` kommen aus der Config; der `base`-Pfad wird vor dem Lesen
+des Sprachordners entfernt, `defaultLocale` darf der `path` einer `{ path, codes }`-Sprache sein, Codes wie `pt_BR`
+werden als `pt-BR` benannt. Gibt es die Seite in der gewählten Sprache nicht, bleibt die Leinwand stehen und ein
+Hinweis sagt es. Die aktuelle Sprache liegt in einem kleinen Store (`canvasLocales.ts`), den das Projektfenster füllt,
+nicht der Umschalter selbst.
 
 **Wo es liegt (neue Dateien, damit ein Rebase leicht bleibt):**
 
