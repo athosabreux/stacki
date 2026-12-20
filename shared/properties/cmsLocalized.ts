@@ -207,10 +207,11 @@ function withArrayEntry(
   newKey: () => string,
 ): RemoteValue | undefined {
   const { language, next } = change;
-  const at = items.findIndex((item) => entryLanguage(item) === language);
+  const at = shownEntry(items, language);
   if (next === undefined) {
-    // Only the entry that was shown goes. A second entry of the same language is content nobody has seen here:
-    // it is kept, and shows in the first one's place, where the person can read it and remove it too.
+    // Only the entry that was shown goes. A second entry of the same language that holds a value is content
+    // nobody has seen here: it is kept, and shows in the first one's place, where the person can read it and
+    // remove it too. An entry with no value never shows, so clearing the shown one leaves the language empty.
     const kept = items.filter((_item, index) => index !== at);
     return kept.length === 0 ? undefined : kept;
   }
@@ -243,6 +244,13 @@ function withObjectKey(
 }
 
 // Where a new entry names its language: as the entries beside it do, and in an empty list as the site's plugin does.
+// The one entry of a language that is shown and written: the first that holds a value, as `localizedValues`
+// reads it, else the first of that language at all (a placeholder with no value yet). -1 when it has none.
+function shownEntry(items: readonly RemoteValue[], language: string): number {
+  const valued = items.findIndex((item) => entryLanguage(item) === language && remoteObject(item)?.['value'] !== undefined);
+  return valued !== -1 ? valued : items.findIndex((item) => entryLanguage(item) === language);
+}
+
 function languageKeyed(storage: Extract<RemoteLocalizedType['storage'], { readonly shape: 'array' }>, items: readonly RemoteValue[]): 'field' | 'key' {
   const entries = items.flatMap((item) => {
     const object = remoteObject(item);

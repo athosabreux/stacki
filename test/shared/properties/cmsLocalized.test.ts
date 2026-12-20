@@ -167,6 +167,22 @@ test('emptying a language removes its entry, and the last one removes the field'
   assert.deepEqual(write(list(), stored, 'fr', undefined), stored, 'emptying a language that holds nothing changes nothing');
 });
 
+test('what is shown is what is written and cleared: the first entry of a language that holds a value', () => {
+  const placeholder = { _key: 'p', _type: VALUE_TYPE, language: 'de' };
+  const stored = [placeholder, entry('k1', 'de', 'echt'), entry('k2', 'en', 'real')];
+  assert.equal(localizedValues(list(), stored).get('de'), 'echt', 'an entry with no value shows nothing');
+  assert.deepEqual(write(list(), stored, 'de', 'neu'), [placeholder, entry('k1', 'de', 'neu'), entry('k2', 'en', 'real')], 'the shown entry is the one edited');
+  const emptied = write(list(), stored, 'de', undefined);
+  assert.deepEqual(emptied, [placeholder, entry('k2', 'en', 'real')], 'and the one removed');
+  assert.equal(localizedValues(list(), emptied).get('de'), undefined, 'so the cleared text does not come back');
+  assert.deepEqual(
+    write(list(), emptied, 'de', 'wieder'),
+    [{ ...placeholder, value: 'wieder' }, entry('k2', 'en', 'real')],
+    'a placeholder is filled, not doubled',
+  );
+  assert.deepEqual(write(list(), [placeholder], 'de', undefined), undefined, 'clearing a language that shows nothing removes its placeholder');
+});
+
 test('a group is written back as a group, with its type name where it has one', () => {
   assert.deepEqual(write(group(), { de: 'Hallo' }, 'en', 'Hello'), { de: 'Hallo', en: 'Hello' });
   assert.deepEqual(write(group(), { de: 'Hallo', en: 'Hello' }, 'en', undefined), { de: 'Hallo' });
