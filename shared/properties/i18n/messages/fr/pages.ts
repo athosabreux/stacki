@@ -113,6 +113,7 @@ export const messages = {
   'pages.select.delete': 'Supprimer',
   'pages.select.done': '{what} supprimé(s).',
   'pages.select.error.otherFiles': 'Le dossier « {folder} » contient {file}, qui n’est pas une page. Déplacez-le ou supprimez-le d’abord.',
+  'pages.select.folderRefused': 'Ce dossier contient aussi des pages CMS ou utilitaires, qui seraient supprimées avec lui. Sélectionnez ses pages une par une.',
   'pages.select.folderRow': 'Sélectionner le dossier {name}',
   'pages.select.folderToggle': 'Afficher ou masquer les pages de ce dossier',
   'pages.select.foldersCount': { one: '{count} dossier', other: '{count} dossiers' },

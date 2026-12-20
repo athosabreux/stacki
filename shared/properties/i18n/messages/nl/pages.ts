@@ -114,6 +114,7 @@ export const messages = {
   'pages.select.delete': 'Verwijderen',
   'pages.select.done': '{what} verwijderd.',
   'pages.select.error.otherFiles': 'De map “{folder}” bevat {file}, dat geen pagina is. Verplaats of verwijder het eerst.',
+  'pages.select.folderRefused': 'Deze map bevat ook CMS- of hulppagina’s, die mee verwijderd zouden worden. Selecteer de pagina’s afzonderlijk.',
   'pages.select.folderRow': 'Map {name} selecteren',
   'pages.select.folderToggle': 'Pagina’s van deze map tonen of verbergen',
   'pages.select.foldersCount': { one: '{count} map', other: '{count} mappen' },

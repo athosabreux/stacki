@@ -132,6 +132,7 @@ export const messages = {
   'pages.select.delete': 'Usuń',
   'pages.select.done': 'Usunięto {what}.',
   'pages.select.error.otherFiles': 'Folder „{folder}” zawiera {file}, który nie jest stroną. Najpierw go przenieś lub usuń.',
+  'pages.select.folderRefused': 'Ten folder zawiera też strony CMS lub pomocnicze, które zostałyby usunięte razem z nim. Zaznacz jego strony pojedynczo.',
   'pages.select.folderRow': 'Zaznacz folder {name}',
   'pages.select.folderToggle': 'Pokaż lub ukryj strony tego folderu',
   'pages.select.foldersCount': {

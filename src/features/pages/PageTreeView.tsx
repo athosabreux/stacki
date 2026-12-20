@@ -11,7 +11,7 @@ import { useScrolledSlice } from '../../ui/growingSlice';
 import type { ScanPage } from '../../../shared/properties/projectScan';
 import type { HiddenFolders, PageTreeNode, PageTreePage } from './pageTree';
 import { isTemplatePageName } from './pageSections';
-import { countTreePages } from './pageTree';
+import { countTreePages, pageTreeNodeAt } from './pageTree';
 import { pageDisplayLabel, pageDisplayPath, pageDisplayRoute, pageFolderLabel, type PageNaming } from '../../lib/pageName';
 import { useTranslate } from '../../lib/i18n/useTranslate';
 import { CmsIcon, FileIcon, FolderIcon, FolderOpenIcon, HomeIcon } from '../../ui/Icons';
@@ -19,7 +19,8 @@ import { allowDragEffect } from '../../editor/dragState';
 import { can } from '../../../shared/properties/projectRoles';
 import { useCurrentRole } from '../../lib/useCurrentRole';
 import { PageSelectBox } from './PageSelectionBar';
-import type { Selection, SelectionIndex } from './pageSelection';
+import type { Selection, SelectionIndex, SelectionRefusal } from './pageSelection';
+import type { Translator } from '../../../shared/properties/i18n/messageRef';
 
 export type PageEditing = { readonly kind: 'page'; readonly key: string } | { readonly kind: 'folder'; readonly key: string } | { readonly kind: 'none' };
 
@@ -51,6 +52,8 @@ export interface PageTreeViewProps {
   readonly homes: ReadonlySet<string>;
   readonly reorder: PageOrderDrag;
   readonly node: PageTreeNode;
+  /** The whole page tree, sections included: a reorder keeps the entries of what this tree does not show. */
+  readonly fullTree?: PageTreeNode | undefined;
   readonly rel: string;
   readonly depth: number;
   readonly currentPage: ScanPage | undefined;
@@ -68,6 +71,9 @@ export function PageTreeView(props: PageTreeViewProps) {
   const entries = orderedPageTree(props.node, props.rel, props.order, props.hidden);
   // Every sibling, drawn or not: a drop reorders the whole folder.
   const siblings = entries.map((entry) => entry.key);
+  // Every key of the level, shown here or in another section, so a reorder keeps the others' entries.
+  const full = props.fullTree === undefined ? undefined : pageTreeNodeAt(props.fullTree, props.rel);
+  const level = full === undefined ? siblings : orderedPageTree(full, props.rel, props.order, props.hidden).map((entry) => entry.key);
   const { shown, more, sentinelRef, reveal } = useScrolledSlice(props.rel, entries.length, PAGE_ROWS_BATCH);
   const current = props.currentPage?.path;
   const currentIndex = entries.findIndex((entry) => entry.kind === 'page' && entry.page.path === current);
@@ -80,14 +86,14 @@ export function PageTreeView(props: PageTreeViewProps) {
     <>
       {entries.slice(0, shown).map((entry, index) => (
         <React.Fragment key={entry.key}>
-          <PageOrderGap reorder={props.reorder} parent={props.rel} depth={props.depth} siblings={siblings} index={index} />
+          <PageOrderGap reorder={props.reorder} parent={props.rel} depth={props.depth} siblings={siblings} level={level} index={index} />
           {entry.kind === 'page' ? <PageRow page={entry.page} props={props} /> : <FolderRows node={entry.node} rel={entry.key.slice(0, -1)} props={props} />}
         </React.Fragment>
       ))}
       {more ? (
         <div ref={sentinelRef} aria-hidden="true" />
       ) : (
-        <PageOrderGap reorder={props.reorder} parent={props.rel} depth={props.depth} siblings={siblings} index={entries.length} />
+        <PageOrderGap reorder={props.reorder} parent={props.rel} depth={props.depth} siblings={siblings} level={level} index={entries.length} />
       )}
     </>
   );
@@ -108,7 +114,7 @@ export function PageRow({ page, props }: { readonly page: PageTreePage; readonly
       className={`list-item ${collection ? 'collection' : ''} ${selection === undefined && props.currentPage?.path === page.path ? 'active' : ''} ${selectionClasses(selection, page.name)}`}
       style={{ paddingInlineStart: 8 + props.depth * 14 }}
       data-order-key={page.name}
-      data-tooltip={refusal === undefined ? pageDisplayRoute(page, props.naming) : translate('pages.settings.delete.homeRefused')}
+      data-tooltip={refusal === undefined ? pageDisplayRoute(page, props.naming) : selectionRefusalText(refusal, translate)}
       draggable={!editing && props.reorder.enabled && selection === undefined}
       onDragStart={(event) => {
         startPageDrag(event, page);
@@ -177,11 +183,12 @@ function FolderRow({
   const selection = props.selection;
   const key = rel + '/';
   const name = pageFolderLabel(rel, props.naming);
+  const refusal = selection?.index.refused.get(key);
   return (
     <TreeDragRow
       className={`list-item folder ${selectionClasses(selection, key)}`}
       style={{ paddingInlineStart: 8 + props.depth * 14 }}
-      data-tooltip={`/${pageDisplayPath(rel, props.naming)}`}
+      data-tooltip={refusal === undefined ? `/${pageDisplayPath(rel, props.naming)}` : selectionRefusalText(refusal, translate)}
       onClick={(event) => {
         if (selection !== undefined) {
           selection.click(key, event.shiftKey);
@@ -205,7 +212,7 @@ function FolderRow({
         <PageSelectBox
           checked={selection.selected.has(key)}
           partial={selection.partial.has(key)}
-          refusal={undefined}
+          refusal={refusal}
           label={translate('pages.select.folderRow', { name })}
         />
       )}
@@ -241,6 +248,16 @@ function FolderGlyph({ collapsed, toggle }: { readonly collapsed: boolean; reado
       {glyph}
     </span>
   );
+}
+
+/** Why a row cannot be ticked, in the words its tooltip shows. */
+export function selectionRefusalText(refusal: SelectionRefusal, translate: Translator): string {
+  switch (refusal) {
+    case 'homepage':
+      return translate('pages.settings.delete.homeRefused');
+    case 'otherSections':
+      return translate('pages.select.folderRefused');
+  }
 }
 
 function selectionClasses(selection: PageSelectionView | undefined, key: string): string {

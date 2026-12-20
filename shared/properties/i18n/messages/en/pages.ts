@@ -108,6 +108,7 @@ export const messages = {
   'pages.select.delete': 'Delete',
   'pages.select.done': 'Deleted {what}.',
   'pages.select.error.otherFiles': 'The folder “{folder}” holds {file}, which is not a page. Move or delete it first.',
+  'pages.select.folderRefused': 'This folder also holds CMS or utility pages, which would be deleted with it. Select its pages one by one.',
   'pages.select.folderRow': 'Select the folder {name}',
   'pages.select.folderToggle': 'Show or hide this folder’s pages',
   'pages.select.foldersCount': { one: '{count} folder', other: '{count} folders' },

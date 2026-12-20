@@ -118,3 +118,48 @@ test('a template’s items are named by title, else by slug, and listed once in 
     'Set Up',
   );
 });
+
+// Goal (review): a folder's tick holds only the pages drawn under it. A folder that also holds a template or a
+// utility page listed in another section cannot be ticked, so a deletion never takes pages the person did not see
+// in it; its pages are ticked one by one and the deletion lists exactly those. A folded section's ticks fall away.
+const selection = require('../../helpers/rendererModule')('src/features/pages/pageSelection.ts');
+
+test('a folder with pages of another section is refused; its drawn pages are ticked and deleted one by one', () => {
+  const pages = [page('index.astro', '/'), page('blog/a.astro', '/blog/a'), page('blog/[slug].astro', '/blog/[slug]'), page('docs/b.astro', '/docs/b')];
+  const full = tree.buildPageTree(pages, []);
+  const shown = sections.pagesSectionTree(full, NAMING);
+  const index = selection.buildSectionedSelectionIndex(full, shown, ['blog/[slug].astro']);
+  assert.equal(index.refused.get('blog/'), 'otherSections');
+  assert.equal(index.refused.has('docs/'), false);
+  assert.equal(index.refused.get('index.astro'), 'homepage');
+  assert.equal(selection.toggleRow(index, new Set(), 'blog/').size, 0, 'the refused folder takes no tick');
+  const rows = [...selection.visibleTreeRows(shown, { entries: [] }, new Set()), { key: 'blog/[slug].astro', kind: 'page' }];
+  assert.ok(
+    !rows.some((row) => row.key === 'blog/[slug].astro' && index.children.get('blog/')?.includes(row.key)),
+    'the template is no child of the folder row',
+  );
+  let ticked = selection.toggleRow(index, new Set(), 'blog/a.astro');
+  assert.equal(ticked.has('blog/'), false, 'ticking every drawn page does not tick the folder');
+  assert.deepEqual(selection.selectionTargets(ticked), { pages: ['blog/a.astro'], folders: [] });
+  ticked = selection.selectAllRows(index, new Set(), rows);
+  assert.deepEqual(selection.selectionTargets(ticked), { pages: ['blog/[slug].astro', 'blog/a.astro'], folders: ['docs'] });
+  // The CMS section folded: its page is no longer drawn, so its tick is dropped.
+  const folded = selection.buildSectionedSelectionIndex(full, shown, []);
+  assert.deepEqual(selection.selectionTargets(selection.pruneSelection(folded, ticked)), { pages: ['blog/a.astro'], folders: ['docs'] });
+});
+
+// Goal (review): reordering a level keeps the pages.json entries of its rows listed elsewhere (templates, utility
+// pages, folders of templates only), after the rows that were moved.
+test('reordering the drawn rows keeps the entries of the level’s other rows', () => {
+  const { reorderPageEntries } = require('../../helpers/rendererModule')('shared/properties/pageOrder.ts');
+  const order = { version: 1, entries: ['b.astro', '[slug].astro', 'a.astro', 'legal/', 'gone.astro'] };
+  const next = reorderPageEntries(order, ['b.astro', 'a.astro'], { source: 'a.astro', target: 'b.astro', position: 'before' }, [
+    'b.astro',
+    'a.astro',
+    '[slug].astro',
+    'legal/',
+  ]);
+  assert.deepEqual(next.entries, ['a.astro', 'b.astro', '[slug].astro', 'legal/']);
+  const plain = reorderPageEntries(order, ['b.astro', 'a.astro'], { source: 'a.astro', target: 'b.astro', position: 'before' });
+  assert.deepEqual(plain.entries, ['a.astro', 'b.astro'], 'without the level, the old behaviour');
+});

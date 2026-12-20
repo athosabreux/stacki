@@ -107,6 +107,7 @@ export const messages = {
   'pages.select.delete': '刪除',
   'pages.select.done': '已刪除{what}。',
   'pages.select.error.otherFiles': '資料夾「{folder}」包含 {file}，它不是頁面。請先移動或刪除它。',
+  'pages.select.folderRefused': '此資料夾也包含 CMS 頁面或實用頁面，會隨之一起刪除。請逐一選擇其中的頁面。',
   'pages.select.folderRow': '選取資料夾 {name}',
   'pages.select.folderToggle': '顯示或隱藏此資料夾的頁面',
   'pages.select.foldersCount': { other: '{count} 個資料夾' },

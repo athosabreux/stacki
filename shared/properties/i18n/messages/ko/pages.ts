@@ -107,6 +107,7 @@ export const messages = {
   'pages.select.delete': '삭제',
   'pages.select.done': '{what}을(를) 삭제했습니다.',
   'pages.select.error.otherFiles': '“{folder}” 폴더에 페이지가 아닌 {file}이(가) 있습니다. 먼저 이동하거나 삭제하세요.',
+  'pages.select.folderRefused': '이 폴더에는 함께 삭제될 CMS 또는 유틸리티 페이지도 있습니다. 페이지를 하나씩 선택하세요.',
   'pages.select.folderRow': '{name} 폴더 선택',
   'pages.select.folderToggle': '이 폴더의 페이지 표시 또는 숨기기',
   'pages.select.foldersCount': { other: '폴더 {count}개' },

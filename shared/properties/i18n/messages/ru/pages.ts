@@ -132,6 +132,7 @@ export const messages = {
   'pages.select.delete': 'Удалить',
   'pages.select.done': 'Удалено: {what}.',
   'pages.select.error.otherFiles': 'В папке «{folder}» лежит {file}, который не является страницей. Сначала переместите или удалите его.',
+  'pages.select.folderRefused': 'В этой папке есть и страницы CMS или служебные страницы, они удалились бы вместе с ней. Выберите её страницы по одной.',
   'pages.select.folderRow': 'Выбрать папку {name}',
   'pages.select.folderToggle': 'Показать или скрыть страницы этой папки',
   'pages.select.foldersCount': {

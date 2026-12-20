@@ -41,18 +41,24 @@ export function usePageOrderDrag({ order, enabled, save, levelOf }: Options) {
     accepts: (event: DragEvent<HTMLElement>, parent: string) =>
       enabled && event.dataTransfer.types.includes(PAGE_ORDER_DRAG_TYPE) && source.current !== undefined && levelOf(source.current) === parent,
     enter: (parent: string, index: number) => setTarget({ parent, index }),
-    drop: (event: DragEvent<HTMLElement>, siblings: readonly string[], index: number) => {
+    /** `level`: every key of the level, shown or not, so rows listed elsewhere keep their place (reorderPageEntries). */
+    drop: (event: DragEvent<HTMLElement>, siblings: readonly string[], index: number, level: readonly string[] = siblings) => {
       const current = pageOrderKey(event.dataTransfer.getData(PAGE_ORDER_DRAG_TYPE));
       finish();
       const anchor = siblings[index] ?? siblings.at(-1);
       if (!enabled || current === undefined || anchor === undefined) {
         return;
       }
-      const next = reorderPageEntries(order, siblings, {
-        source: current,
-        target: anchor,
-        position: index < siblings.length ? 'before' : 'after',
-      });
+      const next = reorderPageEntries(
+        order,
+        siblings,
+        {
+          source: current,
+          target: anchor,
+          position: index < siblings.length ? 'before' : 'after',
+        },
+        level,
+      );
       save(next);
     },
     clearTarget: () => setTarget(undefined),

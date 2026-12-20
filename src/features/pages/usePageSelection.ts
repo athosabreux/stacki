@@ -6,6 +6,7 @@ import type { PageOrder } from '../../../shared/properties/pageOrder';
 import type { ScanPage } from '../../../shared/properties/projectScan';
 import type { HiddenFolders, PageTreeNode } from './pageTree';
 import {
+  buildSectionedSelectionIndex,
   buildSelectionIndex,
   NO_SELECTION,
   pageSelectionRows,
@@ -52,7 +53,19 @@ export function usePageSelection(input: {
   const [active, setActive] = useState(false);
   const [selected, setSelected] = useState<Selection>(NO_SELECTION);
   const anchor = useRef<string | undefined>(undefined);
-  const index = useMemo(() => buildSelectionIndex(input.tree, input.hidden), [input.hidden, input.tree]);
+  // In sections, only what is drawn can be ticked; a folded section's ticks fall away with its keys (pruneSelection below).
+  const index = useMemo(
+    () =>
+      input.shownTree === undefined
+        ? buildSelectionIndex(input.tree, input.hidden)
+        : buildSectionedSelectionIndex(
+            input.tree,
+            input.shownTree,
+            (input.sectionRows ?? []).map((row) => row.key),
+            input.hidden,
+          ),
+    [input.hidden, input.tree, input.shownTree, input.sectionRows],
+  );
   // Rows are only needed while selecting: a panel that is not in the mode builds none.
   const rows = useMemo<readonly SelectionRow[]>(() => {
     if (!active) {

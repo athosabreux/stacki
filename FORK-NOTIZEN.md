@@ -272,7 +272,12 @@ Seiten-Panel meldet jede Änderung sofort) und von `setCanvasSite` (Sprachen aus
 - Keine Adresszeile unter Seiten- und Ordnernamen; die Adresse ist der Tooltip der Zeile und steht in den
   Seiteneinstellungen. In den Suchergebnissen des Panels bleibt der Pfad (er zeigt, wo die Suche getroffen hat).
 - Auswahlmodus: Vorlagen und Hilfsseiten lassen sich in ihren Abschnitten ankreuzen; „Alles auswählen“ und
-  Shift-Bereich laufen über die Zeilen aller offenen Abschnitte, in Anzeigereihenfolge.
+  Shift-Bereich laufen über die Zeilen aller offenen Abschnitte, in Anzeigereihenfolge. Ankreuzbar ist nur, was
+  gezeichnet ist (`buildSectionedSelectionIndex`): Ein Ordner-Haken umfasst nur die Seiten unter seiner Zeile; ein
+  Ordner, der zusätzlich Vorlagen/Hilfsseiten enthält, ist gesperrt (Tooltip erklärt es), seine Seiten werden einzeln
+  angekreuzt und einzeln gelöscht. Zuklappen eines Abschnitts entfernt dessen Haken.
+- Umsortieren unter „Seiten“ behält die `pages.json`-Einträge der nicht gezeigten Geschwister (Vorlagen,
+  Hilfsseiten, Vorlagen-Ordner) hinter den verschobenen (`reorderPageEntries(…, level)`).
 
 **Seitenmenü der Titelleiste** (`src/features/pages/PageSwitcher.tsx`):
 - Kopf „Aktuelle Seite“ mit Name und Zahnrad. Das Zahnrad öffnet die Seiteneinstellungen im Seiten-Panel
@@ -296,8 +301,6 @@ Seiten-Panel meldet jede Änderung sofort) und von `setCanvasSite` (Sprachen aus
 - Ein Eintrag ohne Titel in den Props heisst nach dem Slug („Oda Deluxe Suite“, nicht „ODA Deluxe Suite“). Für echte
   Titel müsste die Website sie in `getStaticPaths` als Prop mitgeben oder Stacki den Titel aus Sanity lesen.
 - Studio (`PageFileList`) hat noch keine Abschnitte.
-- Wird unter „Seiten“ umsortiert, fallen Reihenfolge-Einträge von Vorlagen im selben Ordner aus `pages.json` (sie
-  werden ohnehin nach Namen sortiert).
 
 ## Sprachumschalter: Routen mit Sprach-Parameter
 
@@ -348,6 +351,7 @@ einem Rebase auf `upstream/main` sind das die Stellen, an denen Konflikte oder g
 | Neue Dateien in `studio/scripts/shared-source.json` | vier Einträge | Sonst baut Stacki Studio nicht. |
 | `pageDisplayLabel(page, translate, naming)`: dritter Parameter Pflicht; der Name kommt nie mehr aus `title` | `src/lib/pageName.ts` und alle Aufrufer (Seiten, Link-Feld, Sitemap, Titelleiste, Pins, Studio) | Seitenname unabhängig vom SEO-Titel. |
 | Seitenmenü und Seiten-Panel: Abschnitte, keine Adresszeile, Vorlage = Parameter ausser dem Sprachordner; Tests lesen die Adresse jetzt als Tooltip (`pageOrder.test.js`, `pageSwitcher.test.js`), `dropdown.test.js` gibt dem Picker ein Muster | `PageSwitcher.tsx`, `PageTreeView.tsx`, `PagesPanel.tsx`, `usePageSelection.ts` (zwei optionale Eingaben) | Webflow-Seitenpanel |
+| `reorderPageEntries(order, siblings, move, level = siblings)`: optionaler vierter Parameter | `shared/properties/pageOrder.ts`, `usePageOrderDrag.ts`, `PageOrderGap.tsx` | Nicht gezeigte Geschwister behalten ihren Platz |
 | `features/pages` darf `features/props/linkEntries` importieren | `eslint.config.mjs` (`featureEdges.pages`) | Eintragsnamen wie im Link-Feld |
 | Seiten ohne Namen heissen nach der Datei mit Grossbuchstaben („About“ statt „about“); `[slug].astro` an der Wurzel heisst „Slug Template“ statt „Page Template“; `blog/index.astro` heisst „Blog“ statt „index“ | `pageDefaultLabel` | Saubere Namen ohne SEO-Titel. |
 | Tests auf die neuen Namen umgestellt | `test/renderer/pages/pageTitles.test.js`, `pageSwitcher`, `pageSelectMode`, `pageSettingsDialog`, `pageRenameDialog`, `test/renderer/props/linkPagePicker.test.js`, `test/renderer/sitemap/sitemapDesign.test.ts`, `studio/test/pageTitles.test.ts` | Folge der zwei Zeilen darüber. |

@@ -7,12 +7,15 @@ export function PageOrderGap({
   depth,
   siblings,
   index,
+  level = siblings,
 }: {
   readonly reorder: PageOrderDrag;
   readonly parent: string;
   readonly depth: number;
   readonly siblings: readonly string[];
   readonly index: number;
+  /** Every key of the level, shown or not (default: `siblings`). */
+  readonly level?: readonly string[];
 }) {
   return (
     <TreeDropGap
@@ -25,7 +28,7 @@ export function PageOrderGap({
         active: reorder.target?.parent === parent && reorder.target.index === index,
         accepts: (event) => reorder.accepts(event, parent),
         enter: () => reorder.enter(parent, index),
-        drop: (event) => reorder.drop(event, siblings, index),
+        drop: (event) => reorder.drop(event, siblings, index, level),
       }}
     />
   );

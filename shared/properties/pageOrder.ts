@@ -182,11 +182,16 @@ export function pageOrderParent(key: string): string {
  * one folder's children, or the children of several folders shown as one level: a folder that only stands for the
  * site's language is not drawn, so its pages sit among the pages around it. The order is one list of paths ranked by
  * position, so the level is written as a run in the order shown.
+ *
+ * `level` is every key of that level, shown or not (default: `siblings`). A row the level does not show (a CMS
+ * template listed in its own section) keeps its entry, after the rows that were moved; only keys gone from the
+ * level are dropped.
  */
 export function reorderPageEntries(
   order: PageOrder,
   siblings: readonly string[],
   move: { readonly source: string; readonly target: string; readonly position: PageDropPosition },
+  level: readonly string[] = siblings,
 ): PageOrder {
   const { source, target, position } = move;
   if (source === target || !siblings.includes(source) || !siblings.includes(target)) {
@@ -195,9 +200,12 @@ export function reorderPageEntries(
   const parents = new Set(siblings.map(pageOrderParent));
   const next = siblings.filter((key) => key !== source);
   next.splice(next.indexOf(target) + (position === 'after' ? 1 : 0), 0, source);
-  // Keep other folders' ordering, and remove stale siblings when that folder is reordered.
+  const shown = new Set(siblings);
+  const existing = new Set(level);
+  const unshown = order.entries.filter((key) => parents.has(pageOrderParent(key)) && existing.has(key) && !shown.has(key));
+  // Keep other folders' ordering and the level's rows not shown; remove stale siblings when that folder is reordered.
   return parsePageOrder({
     ...order,
-    entries: [...order.entries.filter((key) => !parents.has(pageOrderParent(key))), ...next],
+    entries: [...order.entries.filter((key) => !parents.has(pageOrderParent(key))), ...next, ...unshown],
   });
 }

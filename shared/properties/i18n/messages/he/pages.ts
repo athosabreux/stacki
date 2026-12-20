@@ -113,6 +113,7 @@ export const messages = {
   'pages.select.delete': 'מחיקה',
   'pages.select.done': '{what} נמחקו.',
   'pages.select.error.otherFiles': 'התיקייה “{folder}” מכילה את {file}, שאינו דף. יש להעביר או למחוק אותו קודם.',
+  'pages.select.folderRefused': 'תיקייה זו מכילה גם דפי CMS או דפי שירות שיימחקו יחד איתה. בחרו את הדפים שלה אחד אחד.',
   'pages.select.folderRow': 'בחירת התיקייה {name}',
   'pages.select.folderToggle': 'הצגה או הסתרה של הדפים בתיקייה הזו',
   'pages.select.foldersCount': { one: 'תיקייה {count}', two: '{count} תיקיות', other: '{count} תיקיות' },

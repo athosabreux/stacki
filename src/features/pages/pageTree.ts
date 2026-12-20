@@ -101,6 +101,15 @@ export function pageDropDirectory(page: string, level: string, hidden: HiddenFol
   return hidden.has(first) && page.includes('/') ? first : '';
 }
 
+/** The folder at `rel` (`''`: the root) in `tree`, or undefined when the tree has no such folder. */
+export function pageTreeNodeAt(tree: PageTreeNode, rel: string): PageTreeNode | undefined {
+  let node: PageTreeNode | undefined = tree;
+  for (const part of rel === '' ? [] : pageSegments(rel)) {
+    node = node?.directories.get(part);
+  }
+  return node;
+}
+
 export function countTreePages(node: PageTreeNode): number {
   const pending: PageTreeNode[] = [node];
   // A tree reaches each directory once. A node seen twice is a cycle, which would otherwise

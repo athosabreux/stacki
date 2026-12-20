@@ -44,7 +44,7 @@ import { EMDASH_HOST, readEmDashProject } from '../../ipc/emdashBridge';
 import { PageSearchPath } from './PageSearchPath';
 import { InjectedRoutes } from './InjectedRoutes';
 import { PageNameLine } from './rendering/ServerPageMark';
-import { PageRow, PageTreeView, type PageEditing, type PageSelectionView, type PageTreeActions, PAGE_ROWS_BATCH } from './PageTreeView';
+import { PageRow, PageTreeView, selectionRefusalText, type PageEditing, type PageSelectionView, type PageTreeActions, PAGE_ROWS_BATCH } from './PageTreeView';
 import { PageSelectBox, PageSelectionBar } from './PageSelectionBar';
 import { usePageBulkRemoveFlow, type PageBulkRemoveHost } from './PageBulkRemoveFlow';
 import { usePageSelection, type PageSelectionModel } from './usePageSelection';
@@ -118,13 +118,15 @@ export default function PagesPanel(props: PagesPanelProps) {
     openFolder,
   } = model;
   const { shownTree, sections, closedSections, toggleSection } = model;
+  // What can be ticked is what is drawn: a folded section has no rows, except in search results, which list every section.
+  const searching = searchResults !== undefined;
   const sectionRows = useMemo(
-    () => pageSelectionRows(sections.filter((section) => !closedSections.has(section.kind)).flatMap((section) => section.pages)),
-    [closedSections, sections],
+    () => pageSelectionRows(sections.filter((section) => searching || !closedSections.has(section.kind)).flatMap((section) => section.pages)),
+    [closedSections, sections, searching],
   );
   const selection = usePageSelection({
     tree,
-    shownTree: closedSections.has('pages') ? NO_PAGES : shownTree,
+    shownTree: !searching && closedSections.has('pages') ? NO_PAGES : shownTree,
     sectionRows,
     hidden,
     order: ordering.state.order,
@@ -164,6 +166,7 @@ export default function PagesPanel(props: PagesPanelProps) {
         reorder={reorder}
         {...props}
         tree={shownTree}
+        fullTree={tree}
         sections={sections}
         closedSections={closedSections}
         toggleSection={toggleSection}
@@ -428,6 +431,8 @@ interface PageBodyProps extends PagesPanelProps {
   readonly homes: ReadonlySet<string>;
   readonly reorder: import('./usePageOrderDrag').PageOrderDrag;
   readonly tree: ReturnType<typeof buildPageTree>;
+  /** Every page and folder, sections included. */
+  readonly fullTree: ReturnType<typeof buildPageTree>;
   readonly sections: readonly PanelSection[];
   readonly closedSections: ReadonlySet<PageSectionKind>;
   readonly toggleSection: (kind: PageSectionKind) => void;
@@ -456,6 +461,7 @@ function PageBody(props: PageBodyProps) {
     homes: props.homes,
     reorder: props.reorder,
     node: props.tree,
+    fullTree: props.fullTree,
     rel: '',
     depth: 0,
     currentPage: props.currentPage,
@@ -546,7 +552,7 @@ function SearchResults({
       <div
         key={page.path}
         className={`list-item ${isTemplatePageName(page.name, naming) ? 'collection' : ''} ${selection === undefined && currentPage?.path === page.path ? 'active' : ''} ${selection === undefined ? '' : `page-selecting ${ticked ? 'page-selected' : ''} ${refusal === undefined ? '' : 'page-refused'}`}`}
-        data-tooltip={refusal === undefined ? undefined : translate('pages.settings.delete.homeRefused')}
+        data-tooltip={refusal === undefined ? undefined : selectionRefusalText(refusal, translate)}
         onClick={(event) => (selection === undefined ? select(page) : selection.click(page.name, event.shiftKey))}
       >
         {selection !== undefined && (

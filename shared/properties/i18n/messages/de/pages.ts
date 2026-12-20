@@ -113,6 +113,7 @@ export const messages = {
   'pages.select.delete': 'Löschen',
   'pages.select.done': '{what} gelöscht.',
   'pages.select.error.otherFiles': 'Der Ordner „{folder}“ enthält {file}, das keine Seite ist. Verschiebe oder lösche es zuerst.',
+  'pages.select.folderRefused': 'Dieser Ordner enthält auch CMS- oder Hilfsseiten, die mitgelöscht würden. Wähle seine Seiten einzeln aus.',
   'pages.select.folderRow': 'Ordner {name} auswählen',
   'pages.select.folderToggle': 'Seiten dieses Ordners ein- oder ausblenden',
   'pages.select.foldersCount': { one: '{count} Ordner', other: '{count} Ordner' },

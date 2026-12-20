@@ -13,10 +13,14 @@ import type { PageOrder } from '../../../shared/properties/pageOrder';
 import { homePagesOf } from '../../../shared/properties/pageSettings';
 import type { PageBulkRemoveRequest } from '../../../shared/properties/pageBulkRemove';
 import { orderedPageTree } from './pageTreeOrder';
-import { NO_HIDDEN_FOLDERS, type HiddenFolders, type PageTreeNode } from './pageTree';
+import { countTreePages, NO_HIDDEN_FOLDERS, pageTreeNodeAt, type HiddenFolders, type PageTreeNode } from './pageTree';
 
-/** Why a page cannot be ticked: the homepage is the only page Page settings refuses to delete. */
-export type SelectionRefusal = 'homepage';
+/**
+ * Why a row cannot be ticked: the homepage is the only page Page settings refuses to delete; a folder that also holds
+ * pages listed in another section (a CMS template, a utility page) would take those along, unseen, so its pages are
+ * ticked one by one instead.
+ */
+export type SelectionRefusal = 'homepage' | 'otherSections';
 
 export interface SelectionRow {
   readonly key: string;
@@ -79,6 +83,42 @@ export function buildSelectionIndex(root: PageTreeNode, hidden: HiddenFolders = 
   const deepestFirst = folders.sort((left, right) => right.depth - left.depth).map((folder) => folder.key);
   assert(deepestFirst.length === children.size, 'Page selection: every folder has a child list');
   return { children, folders: deepestFirst, pages, refused };
+}
+
+/**
+ * The index of a panel drawn in sections: `shown` is the tree the "Pages" section draws (empty while it is folded),
+ * `sectionPages` the pages of the open flat sections. Only what is drawn can be ticked, so a folded section's ticks
+ * are dropped (pruneSelection) and a folder's tick holds only the pages drawn under it. A folder whose whole subtree
+ * (`full`) holds more than that is refused: deleting it would delete pages the person never saw in it.
+ */
+export function buildSectionedSelectionIndex(
+  full: PageTreeNode,
+  shown: PageTreeNode,
+  sectionPages: readonly string[],
+  hidden: HiddenFolders = NO_HIDDEN_FOLDERS,
+): SelectionIndex {
+  const base = buildSelectionIndex(shown, hidden);
+  const pages = new Set(base.pages);
+  for (const name of sectionPages) {
+    pages.add(name);
+  }
+  const refused = new Map<string, SelectionRefusal>();
+  // The homepage is decided among every page of the project, drawn or not.
+  const everyPage = buildSelectionIndex(full, hidden).pages;
+  for (const home of homePagesOf([...everyPage])) {
+    if (pages.has(home)) {
+      refused.set(home, 'homepage');
+    }
+  }
+  for (const folder of base.folders) {
+    const rel = folder.slice(0, -1);
+    const whole = pageTreeNodeAt(full, rel);
+    const drawn = pageTreeNodeAt(shown, rel);
+    if (whole !== undefined && drawn !== undefined && countTreePages(whole) !== countTreePages(drawn)) {
+      refused.set(folder, 'otherSections');
+    }
+  }
+  return { children: base.children, folders: base.folders, pages, refused };
 }
 
 /** The rows a person sees, top to bottom: the tree as drawn (collapsed folders hide their pages). */
@@ -258,7 +298,7 @@ function normalize(index: SelectionIndex, selected: Set<string>): Selection {
     const inside = index.children.get(folder) ?? [];
     if (inside.length > 0) {
       const whole = inside.every((child) => selected.has(child));
-      if (whole) {
+      if (whole && !index.refused.has(folder)) {
         selected.add(folder);
       } else {
         selected.delete(folder);

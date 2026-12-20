@@ -112,6 +112,7 @@ export const messages = {
   'pages.select.delete': 'हटाएँ',
   'pages.select.done': '{what} हटाए गए।',
   'pages.select.error.otherFiles': 'फ़ोल्डर “{folder}” में {file} है, जो पेज नहीं है। पहले उसे हटाएँ या कहीं और ले जाएँ।',
+  'pages.select.folderRefused': 'इस फ़ोल्डर में CMS या यूटिलिटी पेज भी हैं, जो इसके साथ हट जाएँगे। इसके पेज एक-एक करके चुनें।',
   'pages.select.folderRow': 'फ़ोल्डर {name} चुनें',
   'pages.select.folderToggle': 'इस फ़ोल्डर के पेज दिखाएँ या छिपाएँ',
   'pages.select.foldersCount': { one: '{count} फ़ोल्डर', other: '{count} फ़ोल्डर' },

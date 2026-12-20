@@ -108,6 +108,7 @@ export const messages = {
   'pages.select.delete': '削除',
   'pages.select.done': '{what}を削除しました。',
   'pages.select.error.otherFiles': 'フォルダー「{folder}」にはページではない{file}があります。先に移動または削除してください。',
+  'pages.select.folderRefused': 'このフォルダには CMS ページやユーティリティページも含まれ、一緒に削除されます。ページを 1 つずつ選択してください。',
   'pages.select.folderRow': 'フォルダー{name}を選択',
   'pages.select.folderToggle': 'このフォルダーのページを表示/非表示',
   'pages.select.foldersCount': { other: '{count}個のフォルダー' },

@@ -298,6 +298,17 @@ test('templates and utility pages are listed in their own sections and can be ti
   await setup.click(headerButton());
   await setup.click(rowFor('Legal Template'));
   assert.equal(box(rowFor('Legal Template')).checked, true);
+  assert.equal(box(rowFor('Blog')).disabled, true, 'the folder also holds a template: it is refused, its pages tick one by one');
+  assert.match(rowFor('Blog').dataset.tooltip, /CMS or utility pages/);
+  await setup.click(rowFor('Blog'));
+  assert.equal(box(rowFor('Blog Template')).checked, false, 'a folder tick never reaches another section');
+  await setup.click(rowFor('First'));
+  await setup.click(rowFor('Second'));
+  assert.equal(box(rowFor('Blog')).checked, false);
+  assert.equal(count(), '3 selected', 'the two blog pages and the template, each one');
+  await setup.click(document.querySelectorAll('.pages-section-head')[1]);
+  assert.equal(count(), '2 selected', 'folding the CMS section drops its tick');
+  await setup.click(document.querySelectorAll('.pages-section-head')[1]);
   await setup.click(barButton('Cancel'));
   await setup.click(document.querySelectorAll('.pages-section-head')[1]);
   assert.equal(rowFor('Blog Template'), undefined, 'a folded section hides its rows');

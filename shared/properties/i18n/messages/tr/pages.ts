@@ -113,6 +113,7 @@ export const messages = {
   'pages.select.delete': 'Sil',
   'pages.select.done': '{what} silindi.',
   'pages.select.error.otherFiles': '“{folder}” klasörü, sayfa olmayan {file} dosyasını içeriyor. Önce onu taşıyın veya silin.',
+  'pages.select.folderRefused': 'Bu klasörde, onunla birlikte silinecek CMS veya yardımcı sayfalar da var. Sayfalarını tek tek seçin.',
   'pages.select.folderRow': '{name} klasörünü seç',
   'pages.select.folderToggle': 'Bu klasörün sayfalarını göster veya gizle',
   'pages.select.foldersCount': { one: '{count} klasör', other: '{count} klasör' },

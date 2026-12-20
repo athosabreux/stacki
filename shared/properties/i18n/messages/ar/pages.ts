@@ -147,6 +147,7 @@ export const messages = {
   'pages.select.delete': 'حذف',
   'pages.select.done': 'تم حذف {what}.',
   'pages.select.error.otherFiles': 'يحتوي المجلد «{folder}» على {file} وهو ليس صفحة. انقله أو احذفه أولًا.',
+  'pages.select.folderRefused': 'يحتوي هذا المجلد أيضًا على صفحات CMS أو صفحات خدمة ستُحذف معه. حدّد صفحاته واحدة تلو الأخرى.',
   'pages.select.folderRow': 'تحديد المجلد {name}',
   'pages.select.folderToggle': 'إظهار صفحات هذا المجلد أو إخفاؤها',
   'pages.select.foldersCount': {

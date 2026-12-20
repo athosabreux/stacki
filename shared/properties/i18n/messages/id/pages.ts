@@ -108,6 +108,7 @@ export const messages = {
   'pages.select.delete': 'Hapus',
   'pages.select.done': '{what} dihapus.',
   'pages.select.error.otherFiles': 'Folder “{folder}” berisi {file}, yang bukan halaman. Pindahkan atau hapus dulu.',
+  'pages.select.folderRefused': 'Folder ini juga berisi halaman CMS atau utilitas yang akan ikut terhapus. Pilih halamannya satu per satu.',
   'pages.select.folderRow': 'Pilih folder {name}',
   'pages.select.folderToggle': 'Tampilkan atau sembunyikan halaman di folder ini',
   'pages.select.foldersCount': { other: '{count} folder' },

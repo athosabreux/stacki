@@ -107,6 +107,7 @@ export const messages = {
   'pages.select.delete': '删除',
   'pages.select.done': '已删除{what}。',
   'pages.select.error.otherFiles': '文件夹“{folder}”中包含非页面文件 {file}。请先移动或删除它。',
+  'pages.select.folderRefused': '此文件夹还包含 CMS 页面或实用页面，会随之一起删除。请逐个选择其中的页面。',
   'pages.select.folderRow': '选择文件夹 {name}',
   'pages.select.folderToggle': '显示或隐藏此文件夹的页面',
   'pages.select.foldersCount': { other: '{count} 个文件夹' },

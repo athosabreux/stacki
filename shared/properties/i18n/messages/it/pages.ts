@@ -114,6 +114,8 @@ export const messages = {
   'pages.select.delete': 'Elimina',
   'pages.select.done': '{what} eliminato.',
   'pages.select.error.otherFiles': 'La cartella “{folder}” contiene {file}, che non è una pagina. Spostalo o eliminalo prima.',
+  'pages.select.folderRefused':
+    'Questa cartella contiene anche pagine CMS o di servizio, che verrebbero eliminate con essa. Seleziona le sue pagine una per una.',
   'pages.select.folderRow': 'Seleziona la cartella {name}',
   'pages.select.folderToggle': 'Mostra o nascondi le pagine di questa cartella',
   'pages.select.foldersCount': { one: '{count} cartella', other: '{count} cartelle' },

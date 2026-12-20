@@ -114,6 +114,7 @@ export const messages = {
   'pages.select.delete': 'Excluir',
   'pages.select.done': '{what} excluído(s).',
   'pages.select.error.otherFiles': 'A pasta “{folder}” contém {file}, que não é uma página. Mova ou exclua esse arquivo primeiro.',
+  'pages.select.folderRefused': 'Esta pasta também contém páginas do CMS ou utilitárias, que seriam excluídas com ela. Selecione as páginas uma a uma.',
   'pages.select.folderRow': 'Selecionar a pasta {name}',
   'pages.select.folderToggle': 'Mostrar ou ocultar as páginas desta pasta',
   'pages.select.foldersCount': { one: '{count} pasta', other: '{count} pastas' },
