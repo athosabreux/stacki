@@ -38,7 +38,7 @@ export function canSettingsTab(role: RoleView, tab: string): boolean {
  * Instructions needs `panel:instructions`, the access the Instructions panel had before it moved into Settings,
  * so a role granted only that sees Settings with just that link. robots.txt and Sitemap need `panel:searchFiles`;
  * Fonts needs `panel:fonts`; Redirects needs `panel:siteSettings` (the permission's id predates Site settings
- * folding into Config, and roles.json keeps it); Packages needs `panel:packages`; Config needs `panel:config`.
+ * folding into Config, and roles.json keeps it); Packages needs `panel:packages`; Config and Languages need `panel:config`.
  */
 export function settingsViewsOf(role: RoleView): readonly SettingsViewId[] {
   const project: readonly SettingsViewId[] = can(role, 'panel:projectSettings') ? ['secrets', 'mcp'] : [];
@@ -48,7 +48,8 @@ export function settingsViewsOf(role: RoleView): readonly SettingsViewId[] {
   const fonts: readonly SettingsViewId[] = can(role, 'panel:fonts') ? ['fonts'] : [];
   const redirects: readonly SettingsViewId[] = can(role, 'panel:siteSettings') ? ['redirects'] : [];
   const packages: readonly SettingsViewId[] = can(role, 'panel:packages') ? ['packages'] : [];
-  const config: readonly SettingsViewId[] = can(role, 'panel:config') ? ['config'] : [];
+  // The Languages view changes astro.config's i18n block, which Config shows too: the same access.
+  const config: readonly SettingsViewId[] = can(role, 'panel:config') ? ['config', 'languages'] : [];
   return [...project, ...instructions, ...searchFiles, ...fonts, ...redirects, ...packages, ...config];
 }
 

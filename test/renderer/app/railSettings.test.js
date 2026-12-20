@@ -181,6 +181,7 @@ const CHORDS = {
   redirects: '⌥L',
   packages: '⌥H',
   config: '⌥J',
+  languages: '⌥⇧L',
 };
 
 test('no two chords are the same, the preview toggle among them', () => {
@@ -196,9 +197,13 @@ test('each chord is matched on the physical key, and the old and modified presse
   const press = (code, fields = {}) =>
     rail.railActionOf({ altKey: true, shiftKey: false, metaKey: false, ctrlKey: false, key: 'Dead', code, ...fields })?.action;
   for (const [action, chord] of Object.entries(CHORDS)) {
-    if (chord.startsWith('⌥')) {
+    if (chord.startsWith('⌥⇧')) {
+      // An ⌥⇧ chord (Languages) needs its ⇧: without it the letter is another view's ⌥ chord or none.
+      assert.equal(press(`Key${chord.slice(2)}`, { shiftKey: true }), action, chord);
+      assert.notEqual(press(`Key${chord.slice(2)}`), action, `${chord} without ⇧`);
+    } else if (chord.startsWith('⌥')) {
       assert.equal(press(`Key${chord.slice(1)}`), action, chord);
-      assert.equal(press(`Key${chord.slice(1)}`, { shiftKey: true }), undefined, `⇧ with ${chord} is another chord`);
+      assert.notEqual(press(`Key${chord.slice(1)}`, { shiftKey: true }), action, `⇧ with ${chord} is another chord`);
       assert.equal(press(`Key${chord.slice(1)}`, { ctrlKey: true }), undefined, 'AltGr is Ctrl+Alt: it types');
       assert.equal(press(`Key${chord.slice(1)}`, { metaKey: true }), undefined);
     }
@@ -223,7 +228,8 @@ test('the pull chord is its own: the rail does not take it, and it takes no othe
 test('the canvas frames forward exactly the table’s ⌥ letters', () => {
   const source = fs.readFileSync(repoPath('electron/preload/frameDesign.ts'), 'utf8');
   const written = /const panelCodes = '([^']+)';/.exec(source)?.[1]?.split(' ') ?? [];
-  const table = rail.RAIL_SHORTCUTS.filter((shortcut) => shortcut.alt).map((shortcut) => `Key${shortcut.letter.toUpperCase()}`);
+  // The ⌥⇧ chords (Languages) work outside the canvas only: a frame forwards plain ⌥ letters.
+  const table = rail.RAIL_SHORTCUTS.filter((shortcut) => shortcut.alt && !shortcut.shift).map((shortcut) => `Key${shortcut.letter.toUpperCase()}`);
   assert.deepEqual([...written].sort(), table.sort());
 });
 

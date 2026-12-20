@@ -25,6 +25,7 @@ export const SETTINGS_VIEW_IDS = [
   'redirects',
   'packages',
   'config',
+  'languages',
   'roles',
 ] as const;
 export type SettingsViewId = (typeof SETTINGS_VIEW_IDS)[number];
@@ -61,6 +62,7 @@ export const SETTINGS_VIEW_TITLE_KEYS: Readonly<Record<SettingsViewId, MessageKe
   redirects: 'redirects.title',
   packages: 'packages.title',
   config: 'config.title',
+  languages: 'languages.title',
   roles: 'roles.studio.title',
 };
 
@@ -103,6 +105,7 @@ export function viewOfTarget(target: SettingsFocusTarget): {
     target === 'redirects' ||
     target === 'packages' ||
     target === 'config' ||
+    target === 'languages' ||
     target === 'roles'
   ) {
     return { view: target, open: [], scrollTo: undefined };

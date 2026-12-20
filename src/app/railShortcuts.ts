@@ -67,6 +67,8 @@ export const RAIL_SHORTCUTS: readonly RailShortcut[] = [
   { action: 'packages', letter: 'h', alt: true, shift: false },
   // J, the one letter left: Config lists astro.config's options.
   { action: 'config', letter: 'j', alt: true, shift: false },
+  // No plain ⌥ letter is left: the Languages view (the language switcher's "Manage all locales") takes ⌥⇧L.
+  { action: 'languages', letter: 'l', alt: true, shift: true },
 ];
 
 /** The interactive preview's toggle: not a rail action, but written here so the table's test holds it apart. */
@@ -110,8 +112,8 @@ export function railActionOf(event: Pick<KeyboardEvent, 'altKey' | 'shiftKey' | 
       return false;
     }
     if (shortcut.alt) {
-      // Shift is not part of an ⌥ chord; ⌥⇧ is something else.
-      return !event.shiftKey && event.code === `Key${shortcut.letter.toUpperCase()}`;
+      // Shift is part of an ⌥ chord as the table writes it: ⌥L and ⌥⇧L are two chords.
+      return shortcut.shift === event.shiftKey && event.code === `Key${shortcut.letter.toUpperCase()}`;
     }
     return shortcut.shift === event.shiftKey && event.key.toLowerCase() === shortcut.letter;
   });

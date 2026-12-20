@@ -1,0 +1,40 @@
+// English `languages` strings (Settings > Languages, src/features/siteLocales/LanguagesPanel.tsx): the source of truth for
+// every key beginning `languages.` (docs/i18n.md). Alphabetical. Language codes, folders, astro.config and hreflang are never
+// translated.
+import type { CatalogOf } from '../../../../core/i18n/catalog';
+
+export const messages = {
+  'languages.actions': 'Language actions',
+  'languages.add': 'Add language',
+  'languages.add.cancel': 'Cancel',
+  'languages.add.none': 'No language matches. Type a code such as fr or pt-BR.',
+  'languages.add.search': 'Search languages or type a code',
+  'languages.add.taken': '{code} is already one of the site’s languages.',
+  'languages.add.typed': 'Add “{code}”',
+  'languages.added': '{name} added. Until it is translated, it shows the {primary} text.',
+  'languages.column.code': 'Code',
+  'languages.column.folder': 'Subfolder',
+  'languages.column.language': 'Language',
+  'languages.lead': 'Your site’s languages, from astro.config. A new language shows the primary language’s text until it is translated.',
+  'languages.locked.blocked': 'Stacki can’t change this astro.config safely right now. Config says why.',
+  'languages.locked.code': 'astro.config sets its languages with code, so Stacki shows them here but won’t change them.',
+  'languages.locked.paths': 'Some languages are written with their own path and codes, so Stacki shows them here but won’t change them.',
+  'languages.makePrimary': 'Make primary',
+  'languages.needsCode': 'Changing languages needs permission to edit code.',
+  'languages.none': 'This site has no languages in astro.config yet. Set its languages and default language under Config to make it multilingual.',
+  'languages.openConfig': 'Open Config',
+  'languages.primaryBodyPrefixed': 'Every language keeps its folder. In Stacki, untranslated text then inherits from {name}.',
+  'languages.primaryBodyRoot':
+    'Pages in {name} move from {folder} to the root (/), and pages in {previous} move to {previousFolder}. Old addresses may need redirects. In Stacki, untranslated text then inherits from {name}.',
+  'languages.primaryConfirm': 'Make primary',
+  'languages.primaryTitle': 'Make {name} the primary language?',
+  'languages.remove': 'Remove',
+  'languages.removeBody':
+    'Only astro.config changes: {code} leaves the site’s languages and its pages under {folder} are no longer built. Translations in dictionaries and the CMS are kept and come back if you add the language again.',
+  'languages.removeConfirm': 'Remove language',
+  'languages.removeTitle': 'Remove {name}?',
+  'languages.title': 'Languages',
+  'languages.undo': 'Change languages',
+} as const satisfies CatalogOf<`languages.${string}`>;
+
+export type MessageKey = keyof typeof messages;

@@ -14,7 +14,7 @@ import { localeName, routeInLocale, type SiteLocale, type SiteLocales } from './
 interface LocaleSwitcherProps {
   /** Opens a route of the site (without its `base`) as a followed link does, for the language it is written in. */
   readonly onRoute: (route: string, target: SiteLocale) => void;
-  /** Opens the screen where the site's languages are set (the Config screen's i18n options). */
+  /** Opens the screen where the site's languages are set (Settings > Languages, LanguagesPanel.tsx). */
   readonly onManage: () => void;
 }
 

@@ -34,6 +34,8 @@ export interface ProjectSettingsPanelProps {
   readonly renderPackages?: (() => ReactNode) | undefined;
   /** Draws the Config screen (its own feature, from the app layer); called only for that view. */
   readonly renderConfig?: (() => ReactNode) | undefined;
+  /** Draws the Languages view (the siteLocales feature, from the app layer); called only for that view. */
+  readonly renderLanguages?: (() => ReactNode) | undefined;
   /** Draws the Agents view (Settings > Agents, from the app layer); called only for that view. */
   readonly renderAgents?: (() => ReactNode) | undefined;
   /** Draws the root's rows (the app layer's reorderable list); the plain list of `views` when absent. */
@@ -52,6 +54,7 @@ export default function ProjectSettingsPanel({
   envSchema,
   renderPackages,
   renderConfig,
+  renderLanguages,
   renderRoot,
   onLeaveView,
   shortcuts,
@@ -87,6 +90,8 @@ export default function ProjectSettingsPanel({
             return renderPackages?.();
           case 'config':
             return renderConfig?.();
+          case 'languages':
+            return renderLanguages?.();
           case 'roles':
             // Desktop's Roles are in its Settings dialog; its root never lists this view.
             return undefined;

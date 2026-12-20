@@ -1,0 +1,134 @@
+/* Settings > Languages. One calm column in the Settings panel's width (280px and up): the languages as a small table
+   (name with the "Primary" mark, code, subfolder, a menu), then the add picker, the translation status and the
+   hreflang check. Rows are set apart by a hover fill, as the Redirects list's are; nothing draws a divider. */
+.languages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 16px;
+}
+.languages p {
+  margin: 0;
+}
+.languages-lead {
+  font-weight: 500;
+  text-wrap: pretty;
+}
+.languages-quiet {
+  color: var(--text-dim);
+}
+.languages-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--text-dim);
+}
+.languages-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.languages-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.languages-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+.languages-table th {
+  padding: 0 6px 4px;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 500;
+  text-align: left;
+}
+.languages-table td {
+  height: 28px;
+  padding: 0 6px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.languages-table tbody tr:hover td {
+  background: var(--bg-hover);
+}
+.languages-name {
+  width: 100%;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.languages-name-text {
+  font-weight: 500;
+}
+.languages-badge {
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-active);
+  color: var(--text-dim);
+  font-size: 10px;
+  font-weight: 500;
+}
+.languages-code,
+.languages-folder {
+  color: var(--text-dim);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.languages-row-actions {
+  width: 24px;
+  text-align: right;
+}
+.languages-add {
+  align-self: flex-start;
+}
+.languages-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.languages-choices {
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  list-style: none;
+}
+.languages-choice {
+  display: flex;
+  width: 100%;
+  min-height: 28px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.languages-choice:hover,
+.languages-choice:focus-visible {
+  background: var(--bg-hover);
+  outline: none;
+}
+.languages-choice-hint {
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

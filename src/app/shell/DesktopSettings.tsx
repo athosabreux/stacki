@@ -12,6 +12,7 @@ import { DesktopFonts } from './DesktopFonts';
 import { DesktopRedirects } from './DesktopRedirects';
 import { DesktopPackages } from './DesktopPackages';
 import { DesktopConfigOptions } from './DesktopConfigOptions';
+import { DesktopLanguages } from './DesktopLanguages';
 import { selectInstruction } from '../../features/instructions/instructionSelection';
 import { shortcutOf } from '../railShortcuts';
 import { useCurrentRole } from '../../lib/useCurrentRole';
@@ -87,6 +88,7 @@ export default function DesktopSettings({
           redirects: shortcutOf('redirects'),
           packages: shortcutOf('packages'),
           config: shortcutOf('config'),
+          languages: shortcutOf('languages'),
         }}
         renderSearchFiles={(view) => (
           <DesktopSearchFiles
@@ -132,6 +134,15 @@ export default function DesktopSettings({
         )}
         renderConfig={() => (
           <DesktopConfigOptions
+            projectPath={projectPath}
+            code={can(role, 'code:edit')}
+            record={(step) => pushCommand({ label: step.label, undo: step.undo, redo: step.redo })}
+            notify={(message) => showToast(message, 'success')}
+            openFile={can(role, 'code:edit') ? openFile : undefined}
+          />
+        )}
+        renderLanguages={() => (
+          <DesktopLanguages
             projectPath={projectPath}
             code={can(role, 'code:edit')}
             record={(step) => pushCommand({ label: step.label, undo: step.undo, redo: step.redo })}

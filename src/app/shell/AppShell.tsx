@@ -563,7 +563,7 @@ export function UrlGroup({ app, trailing, beside }: { readonly app: ShellView; r
           })
         }
         onManage={() => {
-          requestSettingsSection('config');
+          requestSettingsSection('languages');
           app.setLeftTab('projectSettings');
         }}
       />

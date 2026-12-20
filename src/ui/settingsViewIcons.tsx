@@ -9,6 +9,7 @@ import {
   arrowRight as centralArrowRight,
   box as centralBox,
   font as centralFont,
+  globe as centralGlobe,
   roles as centralRoles,
   toggle as centralToggle,
 } from './central/centralGeometry';
@@ -23,6 +24,8 @@ const RedirectsIcon = centralIcon(centralArrowRight);
 const PackagesIcon = centralIcon(centralBox);
 const RolesIcon = centralIcon(centralRoles);
 const ConfigIcon = centralIcon(centralToggle);
+// A globe for the site's languages, as Webflow's Localize panel draws it.
+const LanguagesIcon = centralIcon(centralGlobe);
 
 export const SETTINGS_VIEW_ICONS: Readonly<Record<SettingsViewId, SettingsViewIconComponent>> = {
   secrets: LockIcon,
@@ -35,5 +38,6 @@ export const SETTINGS_VIEW_ICONS: Readonly<Record<SettingsViewId, SettingsViewIc
   redirects: RedirectsIcon,
   packages: PackagesIcon,
   config: ConfigIcon,
+  languages: LanguagesIcon,
   roles: RolesIcon,
 };
