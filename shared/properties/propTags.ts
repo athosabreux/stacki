@@ -12,6 +12,10 @@
 //   @int / @integer    a whole number
 //   @format color      what a text prop holds (a color, a link)
 //   @group Layout      the section a prop is listed under
+//   @group:de Aufbau   the section's name in one language (`@group` is the fallback, and the section's identity)
+//   @label Heading     what the prop is called in the panel, in place of its code name
+//   @label:de Titel    the label in one language (BCP 47: `de`, `pt-BR`); `@label` is the fallback
+//   @hidden            the prop is not listed on an instance (it stays in the Properties panel)
 //   @deprecated text   the author's notice that the prop is on its way out
 //
 // `@onLabel` and `@offLabel` (a switch's side names) were once written here.
@@ -35,6 +39,14 @@ export interface PropTags {
   readonly integer: boolean;
   readonly format: string | undefined;
   readonly group: string | undefined;
+  // `@group:<language>` names, by language tag as written in lower case (`de`, `pt-br`).
+  readonly groups: Readonly<Record<string, string>>;
+  // `@label`, the name a person reads in place of the code name.
+  readonly label: string | undefined;
+  // `@label:<language>` names, by language tag as written in lower case.
+  readonly labels: Readonly<Record<string, string>>;
+  // `@hidden`: not listed on an instance.
+  readonly hidden: boolean;
   // The `@deprecated` text ('' for the bare tag), or undefined when the prop is not deprecated.
   readonly deprecated: string | undefined;
 }
@@ -75,6 +87,10 @@ export function readPropTags(documentation: string | undefined): PropTags {
     integer: /@(?:int|integer)\b/i.test(text),
     format: formatTag(text),
     group: labelTag(text, 'group', PROP_TAG_LIMITS.groupCharsMax),
+    groups: localizedTags(text, 'group'),
+    label: labelTag(text, 'label', PROP_TAG_LIMITS.groupCharsMax),
+    labels: localizedTags(text, 'label'),
+    hidden: /(?:^|\s)@hidden(?![\w:-])/.test(text),
     deprecated: deprecationOf(text),
   };
   assert(tags.min === undefined || tags.max === undefined || tags.min <= tags.max, 'readPropTags: the range is ordered');
@@ -113,7 +129,7 @@ export function deprecationOf(documentation: string | undefined): string | undef
   return reason;
 }
 
-const SETTING_TAG = /(?<=^|\s)@(min|max|step|decimals|int|integer|onLabel|offLabel|format|group)\b[^\n@]*/g;
+const SETTING_TAG = /(?<=^|\s)@(min|max|step|decimals|int|integer|onLabel|offLabel|format|hidden|(?:group|label)(?::[A-Za-z][A-Za-z0-9-]*)?)(?![\w:-])[^\n@]*/g;
 
 /** The doc as a reader sees it: the setting tags taken out, every other word kept. */
 export function withoutSettingTags(documentation: string): string {
@@ -136,9 +152,40 @@ function numberTag(text: string, name: string): number | undefined {
 }
 
 function labelTag(text: string, name: string, charsMax: number): string | undefined {
-  const match = new RegExp(`@${name}[ \\t]+([^\\n@*]+)`).exec(text) ?? undefined;
+  const match = new RegExp(`(?:^|\\s)@${name}[ \\t]+([^\\n@*]+)`).exec(text) ?? undefined;
   const label = match?.[1]?.trim();
   return label === undefined || label === '' || label.length > charsMax ? undefined : label;
+}
+
+// `@label:de Titel`, `@group:pt-BR Conteúdo`: one name per language, the first stated for a language standing. The
+// tag ends at its language (`@label:de` is not read out of `@label:dexter`, nor `@label` out of `@labels`), and a
+// name that is empty or too long is no name. A doc holds a few of these; the scan is bounded by the doc's length.
+function localizedTags(text: string, name: 'label' | 'group'): Readonly<Record<string, string>> {
+  const found = new Map<string, string>();
+  const pattern = new RegExp(`(?:^|\\s)@${name}:([A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*)[ \\t]+([^\\n@*]+)`, 'g');
+  for (const match of text.matchAll(pattern)) {
+    const language = (match[1] ?? '').toLowerCase();
+    const value = (match[2] ?? '').trim();
+    if (value !== '' && value.length <= PROP_TAG_LIMITS.groupCharsMax && !found.has(language)) {
+      found.set(language, value);
+    }
+  }
+  return Object.fromEntries(found);
+}
+
+/**
+ * The name for `language` among a tag's localized names: the language's own (`pt-BR`), else its base language's
+ * (`pt`), else a regional form of the same base (`pt-PT`), else `fallback` (the untagged name). Case and the
+ * separator are not told apart (`pt-BR`, `pt_br`, `ptBR` read alike once lowered and stripped).
+ */
+export function localizedTagName(names: Readonly<Record<string, string>>, language: string, fallback: string | undefined): string | undefined {
+  const wanted = language.toLowerCase().replaceAll('_', '-');
+  const base = wanted.split('-')[0] ?? wanted;
+  const entries = Object.entries(names);
+  assert(entries.length <= PROP_TAG_LIMITS.docCharsMax, 'localizedTagName: the names come from one doc');
+  const exact = entries.find(([tag]) => tag === wanted || tag.replaceAll('-', '') === wanted.replaceAll('-', ''));
+  const sameBase = entries.find(([tag]) => tag === base) ?? entries.find(([tag]) => tag.split('-')[0] === base);
+  return exact?.[1] ?? sameBase?.[1] ?? fallback;
 }
 
 function formatTag(text: string): string | undefined {

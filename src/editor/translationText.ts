@@ -405,6 +405,18 @@ function readsRequest(unit: TranslationUnit, value: SyntaxNode, sure: ReadonlySe
   }
 }
 
+/**
+ * Whether `expression`, standing on its own, reads the language of the request: `Astro.currentLocale`,
+ * `Astro.params.lang`, either with a fallback behind it, or a helper handed the request (`getLocaleFromUrl(Astro.url)`).
+ * A name says nothing without the file that binds it (`requestNames` reads that), so a bare name is not one.
+ */
+export function readsRequestLanguage(expression: string): boolean {
+  const unit = translationExpressionUnit(expression.trim());
+  const [statement, ...more] = partsOf(unit.root);
+  const [node, ...rest] = statement?.name === 'ExpressionStatement' ? partsOf(statement) : [];
+  return more.length === 0 && rest.length === 0 && node !== undefined && readsRequest(unit, node, new Set());
+}
+
 const normalized = (name: string): string => name.toLowerCase().replaceAll('_', '-');
 
 /** A resolver over one reading of the project: every file is read and parsed once, however many texts ask. */
