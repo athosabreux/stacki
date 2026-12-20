@@ -274,7 +274,8 @@ function rowPreview(own: string): { readonly preview?: RemoteRowPreview } {
   if (preview === undefined) {
     return {};
   }
-  return { preview: { title: preview.title, parts: preview.parts.map((part) => part.path) } };
+  const parts = preview.parts.map((part) => part.path);
+  return { preview: { title: preview.title, parts, ...(preview.media === undefined ? {} : { media: preview.media }) } };
 }
 
 // The values the line under a title is built from, in order. A `prepare` that

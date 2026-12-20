@@ -95,14 +95,14 @@ const rowNamed = (title) => [...container().querySelectorAll('.remote-cms-list-r
 const addButtons = () => [...container().querySelectorAll('.remote-cms-list-add button')];
 const menuRows = () => [...document.querySelectorAll('[role="menu"] [role="menuitem"]')];
 
-async function withList(type, value, work) {
+async function withList(type, value, work, assets = context.assets) {
   const writes = [];
   function Host() {
     const [current, setCurrent] = React.useState(value);
     return React.createElement(RemoteField, {
       field: { name: 'sections', title: 'Sections', description: '', required: false, rules: [], type },
       value: current,
-      context,
+      context: { ...context, assets },
       onChange: (next) => {
         writes.push(next);
         setCurrent(next);
@@ -219,6 +219,97 @@ test('a group that is not a type keeps its content as the title', async () => {
   await withList(parseRemoteType(type), [{ _key: '1', label: 'Docs', href: '/docs' }], async () => {
     assert.deepEqual(rows(), [{ title: 'Docs', subtitle: undefined }]);
   });
+});
+
+test("a gallery's image rows show their picture and are titled as the Studio titles them, falling back to caption, file name, then type", async () => {
+  // The site's own gallery block: pictured by its image, titled by its translated alt text, "Bild" when that is empty.
+  const source = `
+    defineType({ name: 'mediaBlock', title: 'Bild', type: 'object', fields: [
+      defineField({ name: 'asset', title: 'Bild', type: 'image', options: { hotspot: true } }),
+      defineField({ name: 'alt', title: 'Alt-Text', type: 'internationalizedArrayString' }),
+      defineField({ name: 'caption', title: 'Bildunterschrift', type: 'internationalizedArrayString' }),
+    ],
+    preview: {
+      select: { media: "asset", title: "alt.0.value" },
+      prepare({ media, title }) {
+        return { media, title: title || "Bild" };
+      },
+    } })
+    defineType({ name: 'apartment', type: 'document', fields: [{ name: 'gallery', type: 'array', of: [{ type: 'mediaBlock' }] }] })`;
+  const localization = {
+    languages: [
+      { id: 'de', title: 'Deutsch' },
+      { id: 'en', title: 'English' },
+    ],
+    fieldTypes: new Map(),
+    languageIn: 'field',
+  };
+  const schema = sanityDocumentSchema(new Map(definedTypes(source)), 'apartment', new Map(), localization);
+  const type = parseRemoteType(schema.fields[0].type);
+  assert.equal(type.of[0].preview.media, 'asset', 'the row preview carries the media path');
+  const image = (id) => ({ _type: 'image', asset: { _type: 'reference', _ref: id } });
+  const translated = (de) => [{ _key: 'de', _type: 'internationalizedArrayStringValue', language: 'de', value: de }];
+  const value = [
+    { _type: 'mediaBlock', _key: '1', asset: image('image-aaa-1200x800-jpg'), alt: translated('Seeblick'), caption: translated('Terrasse') },
+    { _type: 'mediaBlock', _key: '2', asset: image('image-bbb-800x600-jpg'), caption: translated('Terrasse') },
+    { _type: 'mediaBlock', _key: '3', asset: image('image-ccc-800x600-png') },
+    { _type: 'mediaBlock', _key: '4', asset: image('image-ddd-10x20-webp') },
+    { _type: 'mediaBlock', _key: '5' },
+  ];
+  const assets = new Map(
+    [
+      ['image-aaa-1200x800-jpg', 'https://cdn.sanity.io/images/p1/production/aaa-1200x800.jpg', 'lake.jpg'],
+      ['image-bbb-800x600-jpg', 'https://cdn.sanity.io/images/p1/production/bbb-800x600.jpg', 'terrace.jpg'],
+      ['image-ccc-800x600-png', 'https://cdn.sanity.io/images/p1/production/ccc-800x600.png', 'IMG_2041.png'],
+    ].map(([id, url, filename]) => [id, { id, url, filename }]),
+  );
+  await withList(
+    type,
+    value,
+    async () => {
+      assert.deepEqual(
+        rows().map((row) => row.title),
+        ['Seeblick', 'Terrasse', 'IMG_2041.png', 'Bild', 'Bild'],
+      );
+      const pictures = [...container().querySelectorAll('.remote-cms-list-mark')].map((mark) => mark.querySelector('img')?.getAttribute('src'));
+      assert.match(pictures[0], /^https:\/\/cdn\.sanity\.io\/images\/p1\/production\/aaa-1200x800\.jpg\?w=\d+&h=\d+&fit=crop/);
+      // An image the load did not find is served from the same project and dataset, built from its id.
+      assert.match(pictures[3], /^https:\/\/cdn\.sanity\.io\/images\/p1\/production\/ddd-10x20\.webp\?/);
+      assert.equal(pictures[4], undefined, 'a row without an image keeps its icon');
+      assert.ok(
+        [...container().querySelectorAll('.remote-cms-list-mark img')].every((img) => img.getAttribute('loading') === 'lazy'),
+        'thumbnails load lazily',
+      );
+    },
+    assets,
+  );
+});
+
+test('a row pictures only images: a file, or a path through a reference to another document, asks for nothing', async () => {
+  const type = {
+    kind: 'array',
+    of: [
+      {
+        kind: 'object',
+        name: 'download',
+        typeTitle: 'Download',
+        preview: { title: 'label', parts: [], media: 'file' },
+        fields: [field('label'), { ...field('file'), type: { kind: 'file' } }],
+      },
+    ],
+  };
+  const assets = new Map([
+    ['image-aaa-1-1-jpg', { id: 'image-aaa-1-1-jpg', url: 'https://cdn.sanity.io/images/p1/production/aaa-1x1.jpg', filename: 'a.jpg' }],
+  ]);
+  await withList(
+    parseRemoteType(type),
+    [{ _type: 'download', _key: '1', file: { _type: 'file', asset: { _type: 'reference', _ref: 'file-abc-pdf' } } }],
+    async () => {
+      assert.deepEqual(rows(), [{ title: 'Download', subtitle: undefined }]);
+      assert.ok(!container().querySelector('.remote-cms-list-mark img'), 'no picture');
+    },
+    assets,
+  );
 });
 
 function field(name) {

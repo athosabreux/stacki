@@ -2031,6 +2031,7 @@
     "src/features/cms/remoteColumns.ts",
     "src/features/cms/remoteFieldTypes.tsx",
     "src/features/cms/remoteRecursion.ts",
+    "src/features/cms/remoteRowMedia.ts",
     "src/features/cms/remoteTime.ts",
     "src/features/cms/remoteValidation.ts",
     "src/features/cms/remoteValues.ts",

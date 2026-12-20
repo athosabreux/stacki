@@ -128,10 +128,12 @@ export function isLanguageId(input: string): boolean {
   return LANGUAGE_ID.test(input);
 }
 
-/** A row's title path and the paths its subtitle joins, in order (`campus.name`). */
+/** A row's title path, the paths its subtitle joins, in order (`campus.name`), and the path to its picture (`asset`). */
 export interface RemoteRowPreview {
   readonly title: string | undefined;
   readonly parts: readonly string[];
+  /** The Studio's `preview.select.media`: an image field, or an asset reference, the row is pictured by. */
+  readonly media?: string;
 }
 
 /** A choice a string field offers instead of free text (`options.list`). */
@@ -574,7 +576,11 @@ function parseRowPreview(input: unknown): RemoteRowPreview {
     return written;
   };
   const parts = list(value['parts']).map(path);
-  return { title: value['title'] === undefined ? undefined : path(value['title']), parts };
+  return {
+    title: value['title'] === undefined ? undefined : path(value['title']),
+    parts,
+    ...(value['media'] === undefined ? {} : { media: path(value['media']) }),
+  };
 }
 
 function openFields(input: unknown, pending: Reading[]): RemoteSchemaField[] {

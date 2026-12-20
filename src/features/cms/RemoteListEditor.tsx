@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { assert } from '../../../shared/core/assert';
 import { isLocked, remoteList, remoteObject, type RemoteOption, type RemoteType, type RemoteValue } from '../../../shared/properties/cmsRemoteSchema';
 import { primaryView } from '../../../shared/properties/cmsLocalized';
-import type { RemoteReferenceOption } from '../../../shared/properties/cmsRemote';
+import type { RemoteAsset, RemoteReferenceOption } from '../../../shared/properties/cmsRemote';
 import { uploadRemoteAsset } from '../../ipc/cmsConnectionsBridge';
 import { useFormat, useLocale, useTranslate } from '../../lib/i18n/useTranslate';
 import type { Translator } from '../../lib/i18n/localeContext';
@@ -32,6 +32,7 @@ import { hasReferenceImage, ReferenceIcon, ReferenceImage, referenceTitle, useRe
 import { RemoteValueEditor, type RemoteValueProps } from './RemoteValueEditor';
 import { isDeep, RemoteRichField } from './RemoteField';
 import { fieldTitle, remoteKey } from './remoteValues';
+import { imageAssetURL, imageFileName, rowImageRef } from './remoteRowMedia';
 
 type ListProps = RemoteValueProps & { readonly of: readonly RemoteType[] };
 
@@ -151,6 +152,9 @@ function ItemRow(
   const shape = rowShape(member);
   // A reference shows its document's picture, or failing that its type's icon, as the Studio's row does.
   const referenced = member.kind === 'reference' ? props.referenced : undefined;
+  // An image item, or a group its schema pictures by an image (a gallery's `mediaBlock`), shows that image.
+  const imageRef = rowImageRef(props.item, member);
+  const pictured = imageRef === undefined ? undefined : imageAssetURL(imageRef, props.context.assets);
   const context = { ...props.context, depth: props.context.depth + 1 };
   return (
     <div className={`remote-cms-list-item ${props.rowClass}`}>
@@ -164,7 +168,7 @@ function ItemRow(
             drawing={member.kind === 'object' ? member.typeIcon : undefined}
             sanity={referenced && typeIcons(props.context.connectionId).get(referenced.type)}
             picture={choicePicture(member, props.item)}
-            imageURL={referenced?.imageURL}
+            imageURL={referenced?.imageURL ?? pictured}
           />
         </span>
         {shape === 'inline' ? (
@@ -592,7 +596,7 @@ function assetKind(member: RemoteType): 'image' | 'file' | undefined {
 
 interface RowKnown {
   readonly options: Parameters<typeof referenceTitle>[1];
-  readonly assets: ReadonlyMap<string, { readonly filename: string }>;
+  readonly assets: ReadonlyMap<string, RemoteAsset>;
   readonly index: number;
   readonly text: RemoteText;
 }
@@ -601,6 +605,9 @@ interface RowKnown {
 // it holds beneath; any other is titled by what it holds, or numbered.
 function rowWords(item: RemoteValue, member: RemoteType, known: RowKnown) {
   const preview = itemSubtitle(item, member, known.options, known.text);
+  if (member.kind === 'object' && (member.preview?.title !== undefined || member.preview?.media !== undefined)) {
+    return previewedWords(item, member, known, preview);
+  }
   if (member.kind !== 'object' || member.typeTitle === undefined) {
     const name = memberName(member, known.text.translate);
     const numbered = () => known.text.translate('cmsRemote.list.namedNumber', { name, number: known.index + 1 });
@@ -613,6 +620,29 @@ function rowWords(item: RemoteValue, member: RemoteType, known: RowKnown) {
     (line): line is string => line !== undefined && line !== '' && line.toLowerCase() !== typeName.toLowerCase(),
   );
   return { title: typeName, subtitle: lines.join(' · ') || undefined, typeName };
+}
+
+// A group whose schema says how it previews is titled as the Studio titles it, with what the Studio would show when
+// that is empty: its preview title (a translated one in the primary language), else its caption, else the file
+// name of the image it is pictured by, else its type's name. A gallery's image rows read "Sunset over the lake",
+// "IMG_2041.jpg" or "Image" rather than all "Image".
+function previewedWords(item: RemoteValue, member: Extract<RemoteType, { readonly kind: 'object' }>, known: RowKnown, preview: string | undefined) {
+  const typeName = memberName(member, known.text.translate);
+  const shown = primaryValues(member, remoteObject(item) ?? {});
+  const path = member.preview?.title;
+  const caption = shown['caption'];
+  const imageRef = rowImageRef(item, member);
+  const candidates = [
+    path === undefined ? undefined : pathText(shown, path, known.options, known.text),
+    typeof caption === 'string' ? caption : undefined,
+    imageRef === undefined ? undefined : imageFileName(imageRef, known.assets),
+  ];
+  const title = candidates.find((candidate) => candidate !== undefined && candidate.trim() !== '') ?? typeName;
+  const subtitle = preview
+    ?.split(' · ')
+    .filter((line) => line !== title)
+    .join(' · ');
+  return { title, subtitle: subtitle || undefined, typeName: member.typeTitle === undefined ? undefined : typeName };
 }
 
 // The first line of a block's rich text: what a heading or paragraph says.
