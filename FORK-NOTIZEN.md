@@ -68,6 +68,9 @@ Siehe Abschnitt „Fortschritt“ unten; wird bei jedem Schritt nachgeführt.
 - [x] Übersetzungstexte auf der Leinwand und im Einstellungs-Panel bearbeiten (Zweig `feat/sprachumschalter`)
 - [x] Seitennamen unabhängig vom SEO-Titel (Webflow: „Name“ der Seite), Sprachordner im Seiten-Panel unsichtbar,
       siehe „Entwurf: Seitennamen und Sprachordner“
+- [x] Seiten-Panel und Seitenmenü der Titelleiste nach Webflow: Abschnitte „Seiten“, „CMS-Sammlungsseiten“,
+      „Hilfsseiten“, keine Adresszeile unter den Namen, Eintragsliste einer Vorlage mit lesbaren Namen,
+      siehe „Entwurf: Seiten-Abschnitte und Seitenmenü“
 - [x] Sprachumschalter findet `/` und `/about` einer Website mit `[...lang]/`-Ordner (Rest-Parameter darf leer sein)
 - [x] Eigenschaften einer Komponenten-Instanz nach Webflow: `@label:<sprache>`/`@group:<sprache>`, aufklappbare
       Abschnitte, `@hidden`, Sprach-Prop aus der Anfrage versteckt, Link-Feld mit Typ/Seite/„Öffnen in“,
@@ -249,6 +252,53 @@ Seiten-Panel meldet jede Änderung sofort) und von `setCanvasSite` (Sprachen aus
 - Im Seiten-Panel findet die Suche eine Seite weiterhin auch über ihren echten Pfad (`[...lang]/about.astro`).
 - Ein Name ist einer für alle Sprachen (nicht pro Sprache übersetzbar).
 
+## Entwurf: Seiten-Abschnitte und Seitenmenü
+
+**Ziel.** Das Seiten-Panel und das Seitenmenü der Titelleiste sehen aus und arbeiten wie in Webflow.
+
+**Abschnitte** (`src/features/pages/pageSections.ts`, `pageSectionOf`), im Panel aufklappbar, im Menü als Zwischentitel:
+
+| Abschnitt | Was | Beispiel |
+|---|---|---|
+| Seiten | alles, was jemand einzeln geschrieben hat, mit Ordnern, Reihenfolge aus `pages.json`, Drag & Drop | `[...lang]/about.astro`, `kit.astro` |
+| CMS-Sammlungsseiten | jede Seite mit einem Parameter **ausser** dem Sprachordner; lila, CMS-Icon, Name „<Ordner>-Vorlage“ | `[...lang]/apartment/[slug].astro` → „Apartment-Vorlage“ |
+| Hilfsseiten | oberste Ebene (nach dem Sprachordner): `404`, `500` (jeder Statuscode 4xx/5xx), `password`, `offline`, `maintenance`, `unauthorized` | `404.astro` |
+
+- Der Sprachordner (`[...lang]`, `[lang]`, `[locale]`, `en` …) zählt nicht als Parameter. Vorher war **jede** Seite
+  unter `[...lang]/` lila (`isCollectionRoute` sah nur die Klammer); `isCollectionRoute` bleibt für Studio unverändert.
+- Ein Ordner, der nur Vorlagen/Hilfsseiten enthält (`apartment/`, `legal/`, `[bereich]/`), erscheint nicht unter
+  „Seiten“; ein ganz leerer Ordner bleibt (damit ein neuer Ordner sichtbar ist). Vorlagen und Hilfsseiten stehen flach,
+  nach Namen sortiert, ohne Ziehen zum Umsortieren.
+- Keine Adresszeile unter Seiten- und Ordnernamen; die Adresse ist der Tooltip der Zeile und steht in den
+  Seiteneinstellungen. In den Suchergebnissen des Panels bleibt der Pfad (er zeigt, wo die Suche getroffen hat).
+- Auswahlmodus: Vorlagen und Hilfsseiten lassen sich in ihren Abschnitten ankreuzen; „Alles auswählen“ und
+  Shift-Bereich laufen über die Zeilen aller offenen Abschnitte, in Anzeigereihenfolge.
+
+**Seitenmenü der Titelleiste** (`src/features/pages/PageSwitcher.tsx`):
+- Kopf „Aktuelle Seite“ mit Name und Zahnrad. Das Zahnrad öffnet die Seiteneinstellungen im Seiten-Panel
+  (`src/lib/pageSettingsRequest.ts`: Anfrage wartet, bis das Panel sie nimmt; die Titelleiste schaltet auf „Seiten“).
+- Suche, dann die drei Abschnitte wie im Panel, ohne Adressspalte (Adresse als Tooltip). Startseite mit Haus.
+- Ist die offene Seite eine Vorlage mit Einträgen, öffnet das Menü auf deren **Einträgen** (Kopf: Zurück + Vorlagenname,
+  Suche „Einträge suchen …“); „Zurück“ zeigt die Seiten. Ein Klick auf die offene Vorlage in der Seitenliste öffnet
+  wieder die Einträge. Der Knopf zeigt „Apartment-Vorlage / Oda Deluxe Suite“.
+- **Namen der Einträge** (`src/features/pages/templateItems.ts`): Titel aus den Props von `getStaticPaths`
+  (`title`, `name`, `data.title`, eine Ebene tief), sonst die Parameter ohne Sprache lesbar gemacht
+  (`oda-deluxe-suite` → „Oda Deluxe Suite“), sonst wie bisher. Gezeigt werden nur die Einträge der Sprache, die die
+  Leinwand zeigt (die des aktuellen Eintrags); die Sprache wechselt der Sprachumschalter.
+- Der bisherige Eintrags-Picker neben der Adresse (`DynamicPicker`) bleibt und nutzt dieselben Namen und dieselbe
+  Sprachfilterung.
+
+**Offen:**
+- „Statische Seitenvorlagen“ (Webflow) gibt es noch nicht: Eine Seite wie `[...lang]/[seite].astro`, die über
+  `getStaticPaths` nur einen übersetzten Slug pro Sprache baut („aktivitaeten“/„activities“), ist eigentlich eine
+  normale Seite, steht aber als „Seite-Vorlage“ unter CMS. Erkennen ginge nur über die gelesenen Einträge
+  (ein Eintrag pro Sprache) oder eine Angabe in `pages.json`.
+- Ein Eintrag ohne Titel in den Props heisst nach dem Slug („Oda Deluxe Suite“, nicht „ODA Deluxe Suite“). Für echte
+  Titel müsste die Website sie in `getStaticPaths` als Prop mitgeben oder Stacki den Titel aus Sanity lesen.
+- Studio (`PageFileList`) hat noch keine Abschnitte.
+- Wird unter „Seiten“ umsortiert, fallen Reihenfolge-Einträge von Vorlagen im selben Ordner aus `pages.json` (sie
+  werden ohnehin nach Namen sortiert).
+
 ## Sprachumschalter: Routen mit Sprach-Parameter
 
 **Fehler.** Auf `/en` „Deutsch“ wählen meldete „Diese Seite gibt es unter / nicht auf Deutsch“ und blieb auf Englisch.
@@ -297,6 +347,8 @@ einem Rebase auf `upstream/main` sind das die Stellen, an denen Konflikte oder g
 | `RemoteType` hat die Art `localized`; jede erschöpfende `switch`-Stelle hat einen Fall dafür | `shared/properties/cmsRemoteSchema.ts` und die Stellen in `src/features/cms/**`, `src/features/props/loopCatalog.ts`, `electron/content/sanitySite.ts` | Neue Feldart. Kommt im Original eine neue `switch`-Stelle dazu, meldet der Compiler sie. |
 | Neue Dateien in `studio/scripts/shared-source.json` | vier Einträge | Sonst baut Stacki Studio nicht. |
 | `pageDisplayLabel(page, translate, naming)`: dritter Parameter Pflicht; der Name kommt nie mehr aus `title` | `src/lib/pageName.ts` und alle Aufrufer (Seiten, Link-Feld, Sitemap, Titelleiste, Pins, Studio) | Seitenname unabhängig vom SEO-Titel. |
+| Seitenmenü und Seiten-Panel: Abschnitte, keine Adresszeile, Vorlage = Parameter ausser dem Sprachordner; Tests lesen die Adresse jetzt als Tooltip (`pageOrder.test.js`, `pageSwitcher.test.js`), `dropdown.test.js` gibt dem Picker ein Muster | `PageSwitcher.tsx`, `PageTreeView.tsx`, `PagesPanel.tsx`, `usePageSelection.ts` (zwei optionale Eingaben) | Webflow-Seitenpanel |
+| `features/pages` darf `features/props/linkEntries` importieren | `eslint.config.mjs` (`featureEdges.pages`) | Eintragsnamen wie im Link-Feld |
 | Seiten ohne Namen heissen nach der Datei mit Grossbuchstaben („About“ statt „about“); `[slug].astro` an der Wurzel heisst „Slug Template“ statt „Page Template“; `blog/index.astro` heisst „Blog“ statt „index“ | `pageDefaultLabel` | Saubere Namen ohne SEO-Titel. |
 | Tests auf die neuen Namen umgestellt | `test/renderer/pages/pageTitles.test.js`, `pageSwitcher`, `pageSelectMode`, `pageSettingsDialog`, `pageRenameDialog`, `test/renderer/props/linkPagePicker.test.js`, `test/renderer/sitemap/sitemapDesign.test.ts`, `studio/test/pageTitles.test.ts` | Folge der zwei Zeilen darüber. |
 | `PageOrder` hat optional `names`; `PageOrderController.save` antwortet `Promise<boolean>`; `reorderPageEntries` ordnet auch eine Ebene, deren Zeilen in zwei Ordnern liegen (die Prüfung „alle im selben Ordner“ ist weg) | `shared/properties/pageOrder.ts`, `src/features/pages/pageOrderPersistence.ts` | Namen in `pages.json`; unsichtbarer Sprachordner. |
