@@ -285,7 +285,7 @@ Seiten-Panel meldet jede Änderung sofort) und von `setCanvasSite` (Sprachen aus
   zeigt (2026-12-20). Leere Ordner und Ordner nur mit Endpunkten (ODA: `api/anmeldung.ts`, `images/[datei].avif.ts`;
   der Scan listet sie als Ordner, nie als Seiten) sind ausgeblendet, in jeder Tiefe und auch unter dem Sprachordner.
   Ausnahme: ein Ordner, den man **in dieser Sitzung im Panel** angelegt hat, bleibt sichtbar, solange er leer ist
-  (auch nach dem Umbenennen), damit man ihn benennen und füllen kann (`pagesSectionTree(tree, naming, made)`,
+  (auch nach dem Umbenennen oder Verschieben per Ziehen), damit man ihn benennen und füllen kann (`pagesSectionTree(tree, naming, made)`,
   `made` in `usePagesPanel`). Nur die Anzeige ändert sich: Verschieben, Umbenennen, Haken und Reihenfolge arbeiten
   weiter mit dem ganzen Baum. Tests: `pageSections.test.js`, `newPageLanguages.test.js` (Panel in jsdom).
 - Keine Adresszeile unter Seiten- und Ordnernamen; die Adresse ist der Tooltip der Zeile und steht in den

@@ -316,12 +316,11 @@ function usePagesPanel(props: PagesPanelProps, naming: PageNaming) {
 
   useEffect(() => {
     setCollapsed((previous) => new Set([...previous].filter((rel) => directories.has(rel))));
-    setMade((previous) => keptFolders(previous, (rel) => (directories.has(rel) ? rel : undefined)));
     setEditing((previous) => validEditing(previous, props.scan.pages, directories));
     setDropDirectory((previous) => (previous !== undefined && directories.has(previous) ? previous : undefined));
   }, [directories, props.scan.pages]);
 
-  const actions = usePageTreeActions(props, hidden, setCollapsed, setEditing, setDropDirectory);
+  const actions = usePageTreeActions(props, hidden, { setCollapsed, setEditing, setDropDirectory, setMade });
   // A new folder goes where new pages go: beside the pages of every language, on a site that has such a folder.
   const openFolder = useCallback(async () => {
     const rel = await onCreateFolder(newPageFolder(hidden));
@@ -395,10 +394,15 @@ function movedFolder(rel: string, from: string, to: string): string {
 function usePageTreeActions(
   props: PagesPanelProps,
   hidden: HiddenFolders,
-  setCollapsed: React.Dispatch<React.SetStateAction<ReadonlySet<string>>>,
-  setEditing: React.Dispatch<React.SetStateAction<PageEditing>>,
-  setDropDirectory: React.Dispatch<React.SetStateAction<string | undefined>>,
+  setters: {
+    readonly setCollapsed: React.Dispatch<React.SetStateAction<ReadonlySet<string>>>;
+    readonly setEditing: React.Dispatch<React.SetStateAction<PageEditing>>;
+    readonly setDropDirectory: React.Dispatch<React.SetStateAction<string | undefined>>;
+    /** The folders made in the panel (pagesSectionTree), which follow a folder that is moved. */
+    readonly setMade: React.Dispatch<React.SetStateAction<ReadonlySet<string>>>;
+  },
 ): PageTreeActions {
+  const { setCollapsed, setEditing, setDropDirectory, setMade } = setters;
   const toggleFolder = useCallback(
     (rel: string) => {
       setCollapsed((previous) => {
@@ -435,7 +439,11 @@ function usePageTreeActions(
   return {
     select: props.onSelect,
     movePage: props.onMovePage,
-    renameFolder: props.onRenameFolder,
+    // A folder moved by dragging keeps its place among those just made, as a renamed one does.
+    renameFolder: (from: string, to: string) => {
+      setMade((previous) => keptFolders(previous, (rel) => movedFolder(rel, from, to)));
+      props.onRenameFolder(from, to);
+    },
     setEditing,
     toggleFolder,
     dragOver,
