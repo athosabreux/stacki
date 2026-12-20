@@ -214,14 +214,18 @@ export const messages = {
   'shell.titleBar.terminalHide': 'Terminal ausblenden ({shortcut})',
   'shell.titleBar.terminalShow': 'Terminal anzeigen ({shortcut})',
   'shell.translation.inherited': 'Erbt von {primary}',
+  'shell.translation.markupKept': 'Zeilenumbrüche und Hervorhebungen in diesem Text bleiben erhalten; hier werden nur die Wörter getippt.',
+  'shell.translation.markupReadOnly': 'Dieser Text enthält Markup ({tag}), das sich hier nicht überschreiben lässt: Bearbeite ihn in {file}.',
   'shell.translation.own': 'Eigener Text für {language}',
   'shell.translation.placeInherited': '{key} · {language}, erbt von {primary}',
   'shell.translation.primary': '{language} ist die Primärsprache',
   'shell.translation.readOnly': '{language} hat für diesen Text in {file} keinen Eintrag, der sich von hier aus anlegen lässt: Bearbeite die Datei direkt.',
   'shell.translation.reset': 'Auf geerbten Text zurücksetzen',
   'shell.translation.settingsInvalid': '.stacki/i18n.json wird nicht gelesen: {reason}',
+  'shell.translation.shared': 'Gilt überall, wo dieser Text verwendet wird.',
   'shell.translation.showCode': 'Code anzeigen',
   'shell.translation.showText': 'Als Text bearbeiten',
+  'shell.translation.textInside': 'Text in {name}', // same
   'shell.translation.tip': '{key} in {file}', // same
   'shell.viewAs.back': 'Zurück zu Admin',
   'shell.viewAs.stop': 'Ansicht als andere Rolle beenden',

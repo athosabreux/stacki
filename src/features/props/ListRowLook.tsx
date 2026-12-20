@@ -5,7 +5,9 @@
 // `src` names, a skeleton while the file list arrives, the image icon when the
 // value names nothing the panel can show, such as code) and reads as its alt
 // text; an image without alt text says so, muted, with the reason in a tooltip
-// rather than a line under the row. A text row leads with the text icon and a
+// rather than a line under the row. A row whose words come from a translation
+// call (`value: txt("about.title")`) reads as those words in the language the
+// canvas shows (listItemTranslations.ts). A text row leads with the text icon and a
 // link or other object with its own. Every row keeps the row's one height.
 // Only lists with two or more kinds of item draw a look (listItemVariants.ts),
 // so a list of one kind is drawn exactly as before.
@@ -25,6 +27,7 @@ import { IMPORT_PENDING, useImportedRel } from '../../ui/importedImage';
 import RichPreview, { hasRichMarkup, richPreviewOf } from '../../ui/richPreview/RichPreview';
 import { itemLabel, type Item, type ItemField } from './arrayValue';
 import { imageAltOf, imageSourceOf, type ItemVariant } from './listItemVariants';
+import { imageCodeFields, imageNameOf, translatedImageAlt, translatedItemLabel, useTranslatedWords } from './listItemTranslations';
 import { assetImportOf } from './propFieldModel';
 import './listRowLook.css';
 
@@ -70,10 +73,18 @@ export function RowLeading({ item, variant, assets }: { readonly item: Item; rea
 /** The words of a mixed list's row: an image's alt text, or "No alt text", muted, explained by a tooltip. */
 export function RowWords({ item, variant }: { readonly item: Item; readonly variant: ItemVariant | undefined }) {
   const translate = useTranslate();
+  const words = useTranslatedWords();
   if (variant?.look === 'image') {
-    const alt = imageAltOf(item);
+    // Alt text written in the list, or read from a translation call (`alt: txt("alt.hero")`, `bild("hero", txt("alt.hero"))`).
+    const sources = imageCodeFields(item, imageSourceOf(item, variant));
+    const alt = imageAltOf(item) ?? translatedImageAlt(item, sources, words);
     if (alt !== undefined) {
       return <>{alt}</>;
+    }
+    // A picture made by code whose alt text cannot be read is named by the file the code names.
+    const name = imageNameOf(sources);
+    if (name !== undefined) {
+      return <>{name}</>;
     }
     return (
       <span className="list-field-blank" data-tooltip={translate('props.list.noAltTip')}>
@@ -92,6 +103,12 @@ export function RowWords({ item, variant }: { readonly item: Item; readonly vari
  */
 export function RowLabel({ item }: { readonly item: Item }) {
   const translate = useTranslate();
+  const words = useTranslatedWords();
+  // A row named by a translation call reads as its words in the canvas's language, never as the call.
+  const translated = translatedItemLabel(item, words);
+  if (translated !== undefined) {
+    return <>{translated}</>;
+  }
   const label = itemLabel(item);
   if (label === '') {
     return <span className="list-field-blank">{translate('props.conditional.empty')}</span>;

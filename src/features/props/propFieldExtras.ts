@@ -48,7 +48,26 @@ export interface PropFieldExtra {
    * The prop's value is a translation call (`t("card.title")`) the host can read (src/app/shell/translationFields.ts):
    * the field is the text of the language the canvas shows instead of the code, written to that language's entry.
    */
-  readonly translation?: PropFieldTranslation;
+  readonly translation?: PropFieldTranslation | undefined;
+  /**
+   * The translation calls inside the prop's value, where the value is not one itself: a list's items and an object's
+   * fields (`segments={[{ value: txt("a") }]}`, a default of `[t("a", locale), …]`). Each item's field that is such a
+   * call is then the same text field, and a row reads as its words.
+   */
+  readonly translations?: PropFieldTranslations | undefined;
+  /**
+   * A text the prop's code hands on to other code: the alt text in `image={bild("hero", txt("alt.hero"))}`. The code
+   * stays the prop's value and is drawn as it always is; the text is a field of its own under it.
+   */
+  readonly translationInside?: PropFieldTranslation | undefined;
+}
+
+/** The translation calls a prop's value holds, as its host read them. */
+export interface PropFieldTranslations {
+  /** The translation a call reads, by the call as the value writes it (`txt("about.title")`); undefined for any other code. */
+  readonly of: (expression: string) => PropFieldTranslation | undefined;
+  /** The first translation among the calls some code holds (`bild("hero", txt("alt.hero"))` holds the picture's alt text). */
+  readonly within: (code: string) => PropFieldTranslation | undefined;
 }
 
 /**
@@ -62,6 +81,8 @@ export interface PropFieldTranslation {
   /** What an empty field stands for: the primary language's words, which the page shows in their place. */
   readonly placeholder: string;
   readonly state: 'primary' | 'own' | 'inherited';
+  /** What the field is called where the prop's own name says little to the person (`set:html` is the element's content). */
+  readonly label?: string;
   /** Whose words these are ("Inherited from Deutsch"): the label's tooltip. */
   readonly note: string;
   /** The key and the file the words are written to, in the "?" beside the label. */
@@ -94,6 +115,18 @@ export function provenanceResets(provenance: PropFieldProvenance | undefined): b
 }
 
 export type PropFieldExtras = (name: string) => PropFieldExtra | undefined;
+
+/**
+ * Whether code is one call that may hand a text on (`bild("hero", txt("alt.hero"))`). A list or an object draws its
+ * own rows, and joined strings (`txt("a") + "!"`) are no one text: neither shows a text beside its code.
+ */
+export function handsTextOn(code: string): boolean {
+  const text = code.trim();
+  return /^[A-Za-z_$][\w$.]*\s*\(/.test(text) && text.endsWith(')') && !/\)\s*[-+*/%?|&]/.test(text);
+}
+
+/** The translation calls of the prop whose list or object is being drawn: what its items' fields and rows read. */
+export const PropFieldTranslationsContext = createContext<PropFieldTranslations | undefined>(undefined);
 
 export const PropFieldExtrasContext = createContext<PropFieldExtras | undefined>(undefined);
 

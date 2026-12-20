@@ -496,7 +496,8 @@ export function objectText(fields: readonly ObjectRow[] | undefined): string {
 // its first field of words, and only then by code (`text: lorem.replace(…)` is not
 // what a person calls the row "User focused" by), then its first field, because a
 // row with nothing written on it is a row nobody can aim at.
-const NAMES = ['label', 'name', 'title', 'heading', 'text', 'value'] as const;
+export const ITEM_LABEL_KEYS = ['label', 'name', 'title', 'heading', 'text', 'value'] as const;
+const NAMES = ITEM_LABEL_KEYS;
 
 export function itemLabel(item: Item | undefined): string {
   if (!item) {

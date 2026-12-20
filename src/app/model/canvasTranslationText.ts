@@ -1,5 +1,6 @@
-// Translation texts on the canvas: `{t("nav.home")}` and a prop fed by one (`heading={t("card.title")}`), offered as
-// words to type in the language the canvas shows. Typing writes that language's entry in the site's dictionary; where
+// Translation texts on the canvas: `{t("nav.home")}`, an element's HTML (`<h1 set:html={t("hero.title")} />`) and a prop
+// fed by one (`heading={t("card.title")}`, or a component's own default), offered as words to type in the language the
+// canvas shows. Typing writes that language's entry in the site's dictionary; where
 // the language has none yet it shows the primary language's words (inherited, Webflow's model) and typing creates its
 // entry. The reading is src/editor/translationText.ts (pure); this module is the part that touches the canvas and the
 // files: one target per text, the write as one undo step, and the toast that names what changed.
@@ -24,6 +25,7 @@ import {
   type TranslationText,
 } from '../../editor/translationText';
 import { readTranslationSettings, TRANSLATION_SETTINGS_FILE, type TranslationSettings } from '../../editor/translationSettings';
+import { readTranslationMarkup, translationMarkupOfWords, translationMarkupRuns, translationMarkupWithRun } from '../../editor/translationMarkup';
 import { canvasTypedText } from '../../ui/canvasTextDraft';
 import { reportActionToast } from '../../ui/errorNotices';
 import { toastTicket } from '../../ui/toastRelevance';
@@ -55,6 +57,34 @@ export interface TranslationWords {
 
 /** The part of a document a translation write needs: the open file, and the way to change it as one history step. */
 export type TranslationDocument = Pick<CanvasTextDocument, 'file' | 'source' | 'apply' | 'report'>;
+
+/**
+ * A file beside the open one as the document its translation calls are read in: a component whose defaults an instance
+ * shows (`heading = t("card.title", locale)`). Its calls are bound by its own frontmatter, and a dictionary kept in
+ * that file itself is written through the host as any file beside the page is, never through the open page's history
+ * of edits to its own text.
+ */
+export function besideTranslationDocument(
+  file: string,
+  source: string,
+  host: BoundTextHost,
+  words: Pick<TranslationWords, 'sourceChanged'>,
+  report: TranslationDocument['report'],
+): TranslationDocument {
+  return {
+    file,
+    source,
+    apply: async (next) => {
+      const write = host.writeModule;
+      if (write === undefined) {
+        throw new Error(words.sourceChanged);
+      }
+      await write({ file, before: source, after: next });
+      requestCanvasTextRefresh();
+    },
+    report,
+  };
+}
 
 /** One reading of the project's translations for one state of the open file: every text asks the same resolver. */
 export interface TranslationSession {
@@ -114,6 +144,112 @@ interface Printed {
   readonly node: CanvasSourceNode;
   readonly parent: CanvasSourceNode;
   readonly expression: string;
+}
+
+/** An element whose whole content is one expression's HTML: `<h1 set:html={txt("hero.title")} />`. */
+interface PrintedHTML {
+  readonly element: CanvasSourceNode;
+  readonly expression: string;
+}
+
+// The expression an element sets its HTML from, read from the node as the parser gives it (its attributes are not
+// part of what the canvas's own text planner reads, so they are narrowed here).
+function htmlExpressionOf(node: CanvasSourceNode): string | undefined {
+  const props: unknown = 'props' in node ? node.props : undefined;
+  if (typeof props !== 'object' || props === null || !('set:html' in props)) {
+    return undefined;
+  }
+  const attr: unknown = props['set:html'];
+  if (typeof attr !== 'object' || attr === null || !('type' in attr) || !('value' in attr)) {
+    return undefined;
+  }
+  return attr.type === 'expr' && typeof attr.value === 'string' && attr.value.trim() !== '' ? attr.value.trim() : undefined;
+}
+
+// The elements that print an expression as their HTML, outside any loop and any other code, for the same reason.
+function printedHTML(nodes: readonly CanvasSourceNode[]): PrintedHTML[] {
+  const found: PrintedHTML[] = [];
+  const stack: CanvasSourceNode[] = [...nodes].reverse();
+  // Each node is pushed once, so the walk ends with the tree it was given.
+  for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
+    if (node.kind === 'map' || node.kind === 'expr') {
+      continue;
+    }
+    const expression = node.kind === 'element' ? htmlExpressionOf(node) : undefined;
+    if (expression !== undefined) {
+      found.push({ element: node, expression });
+    }
+    stack.push(...[...(node.children ?? [])].reverse());
+  }
+  return found;
+}
+
+/**
+ * The texts of words printed as HTML, as the page holds them: one per text node, each with the words it reads and
+ * what the entry becomes when that text is typed over. Words without markup are one text, written so that nothing
+ * typed becomes a tag. Undefined: the entry holds markup that is not typed over (a block, a script).
+ */
+function htmlRuns(shown: string): readonly { readonly value: string; readonly typed: (words: string) => string }[] | undefined {
+  const reading = readTranslationMarkup(shown);
+  switch (reading.kind) {
+    case 'plain':
+      return [{ value: shown, typed: (words) => translationMarkupOfWords(canvasTypedText(shown, words)) }];
+    case 'markup':
+      return translationMarkupRuns(reading.markup).map((value, index) => ({
+        value,
+        // A text the markup no longer holds cannot be reached: the entry is then left as it is.
+        typed: (words) => translationMarkupWithRun(reading.markup, index, canvasTypedText(value, words)) ?? shown,
+      }));
+    case 'unsafe':
+      return undefined;
+    default: {
+      const exhaustive: never = reading;
+      return exhaustive;
+    }
+  }
+}
+
+// One canvas text per text of each element that prints a translation as its HTML, found by its place in the element.
+async function htmlTranslationEdits(
+  document: CanvasTextDocument,
+  host: BoundTextHost,
+  words: TranslationWords,
+  session: TranslationSession,
+): Promise<CanvasTextEdit[]> {
+  const edits: CanvasTextEdit[] = [];
+  for (const { element, expression } of printedHTML(document.nodes)) {
+    const text = await session.resolve(expression);
+    const parent = element.id === undefined ? undefined : document.pathFor(element.id);
+    if (text === undefined || parent === undefined) {
+      continue;
+    }
+    const shown = shownWords(text);
+    const bound = boundOf(document, host, words, text, 1);
+    const runs = shown.length > CANVAS_TEXT_LIMIT || bound.kind === 'blocked' ? undefined : htmlRuns(shown);
+    for (const [segment, run] of (runs ?? []).entries()) {
+      if (run.value.trim() === '') {
+        continue;
+      }
+      const path = `${parent}#${segment}`;
+      edits.push({
+        target: {
+          kind: 'element',
+          key: path,
+          path,
+          parent,
+          value: run.value,
+          label: 'Edit source',
+          tag: element.name ?? '',
+          siblings: [],
+          nested: false,
+          segment,
+        },
+        bound,
+        apply: (typed) => commitTranslation({ document, host, words, text, value: run.typed(typed) }),
+      });
+    }
+  }
+  return edits;
 }
 
 // The expressions an element or a component prints as its text, outside any loop: a loop's copies print the same
@@ -177,7 +313,7 @@ export async function canvasTranslationEdits(
       });
     }
   }
-  return edits;
+  return [...edits, ...(await htmlTranslationEdits(document, host, words, session))];
 }
 
 function boundOf(document: TranslationDocument, host: BoundTextHost, words: TranslationWords, text: TranslationText, uses: number): CanvasBoundText {
@@ -193,7 +329,7 @@ function boundOf(document: TranslationDocument, host: BoundTextHost, words: Tran
  * one: the words the instance shows in the canvas's language, and the write to that language's entry.
  */
 export function translationPropReader(
-  context: { readonly document: CanvasTextDocument; readonly host: BoundTextHost; readonly words: TranslationWords; readonly session: TranslationSession },
+  context: { readonly document: TranslationDocument; readonly host: BoundTextHost; readonly words: TranslationWords; readonly session: TranslationSession },
   otherwise: (expression: string) => Promise<BoundPropText | undefined>,
 ): (expression: string) => Promise<BoundPropText | undefined> {
   const { document, host, words, session } = context;
@@ -207,11 +343,21 @@ export function translationPropReader(
       return undefined;
     }
     const bound = boundOf(document, host, words, text, 1);
+    // Words that hold inline markup are, where a component prints them as HTML, one text per text node (canvasPropText.ts).
+    const marked = bound.kind === 'blocked' || readTranslationMarkup(shown).kind !== 'markup' ? undefined : htmlRuns(shown);
     return {
       value: bound.kind === 'blocked' ? '' : shown,
       source: `${text.file}\u0000${text.key}\u0000${text.locale}`,
       bound,
       apply: (typed) => commitTranslation({ document, host, words, text, value: canvasTypedText(shown, typed) }),
+      ...(marked === undefined
+        ? {}
+        : {
+            runs: marked.map((run) => ({
+              value: run.value,
+              apply: (typed: string) => commitTranslation({ document, host, words, text, value: run.typed(typed) }),
+            })),
+          }),
     };
   };
 }

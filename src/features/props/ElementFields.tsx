@@ -5,12 +5,13 @@
 import { useTranslate } from '../../lib/i18n/useTranslate';
 import type { RichContext } from './RichContent';
 import { dataPickerPosition } from './dataPickerPosition';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { ResetMenu } from '../../ui/ResetLabel';
 import type { FieldPosition } from './propBindings';
 import { TagField } from './propNodeEditors';
 import { SpreadRow } from './spread/SpreadRow';
 import PropField from './PropField';
+import { PropFieldExtrasContext } from './propFieldExtras';
 import { ListPropField } from './ListPropField';
 import type { ValueChange } from './bindingTypes';
 import { AttributesSection } from './propAttributes';
@@ -306,31 +307,38 @@ export function ElementSchemaFields({ state }: { readonly state: ElementState })
   );
 }
 
+// The attributes a host reads as a translation call (`alt={txt("alt.hero")}`, `set:html={txt("hero.title")}`,
+// propFieldExtras.ts): each is a text field of its own among the element's fields, in the language the canvas shows,
+// and is left out of the Attributes section, which would show its code.
+function useTranslatedAttributes(names: readonly string[]): readonly string[] {
+  const extras = useContext(PropFieldExtrasContext);
+  return extras === undefined ? [] : names.filter((name) => extras(name)?.translation !== undefined);
+}
+
 export function ElementExtraFields({ state }: { readonly state: ElementState }) {
   const { node, slotOptions, projectClasses, loopContext, bindContext, linkContext, onSetProp, dataContext, extraProps, styleField, assetContext } = state;
+  const translated = useTranslatedAttributes(state.attrNames);
   return (
     <>
       {state.spreadValues.map((expression) => (
         <SpreadRow key={`...${expression}`} expression={expression} />
       ))}
-      {extraProps
-        .filter((name) => name !== 'class' && !(styleField && name === 'style'))
-        .map((name) => (
-          <PropField
-            key={name}
-            nodeKey={node.id}
-            bindContext={bindContext || loopContext}
-            field={{ name, type: 'other' }}
-            value={node.props?.[name]}
-            {...spreadOf(state, name)}
-            slotOptions={slotOptions}
-            projectClasses={projectClasses}
-            assetContext={assetContext}
-            linkContext={linkContext}
-            dataContext={dataContext}
-            onChange={(next, immediate) => onSetProp(name, next, immediate)}
-          />
-        ))}
+      {[...extraProps.filter((name) => name !== 'class' && !(styleField && name === 'style')), ...translated].map((name) => (
+        <PropField
+          key={name}
+          nodeKey={node.id}
+          bindContext={bindContext || loopContext}
+          field={{ name, type: 'other' }}
+          value={node.props?.[name]}
+          {...spreadOf(state, name)}
+          slotOptions={slotOptions}
+          projectClasses={projectClasses}
+          assetContext={assetContext}
+          linkContext={linkContext}
+          dataContext={dataContext}
+          onChange={(next, immediate) => onSetProp(name, next, immediate)}
+        />
+      ))}
     </>
   );
 }
@@ -452,13 +460,14 @@ export function ElementAttributes({ state }: { readonly state: ElementState }) {
   // component's attributes prop; an instance's attributes would collide with
   // the props its component declares.
   const element = node.kind === 'element' && /^[a-z][a-z0-9-]*$/.test(String(node.name));
+  const translated = useTranslatedAttributes(attrNames);
   return (
     <>
       {allowAttrs && (
         <AttributesSection
           key="attrs"
           node={node}
-          names={attrNames}
+          names={translated.length === 0 ? attrNames : attrNames.filter((name) => !translated.includes(name))}
           tag={element ? String(node.name) : undefined}
           reservedNames={node.kind === 'component' ? schema.map((field) => field.name) : undefined}
           passedTo={node.kind === 'component' ? attributesTag : undefined}

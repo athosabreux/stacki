@@ -29,7 +29,7 @@ import {
 import { PropFieldPill, PropFieldMenu, PropFieldLabelRow, PropFieldPicker } from './PropFieldLabel';
 import { ConditionalField } from './ConditionalValue';
 import { conditionalOfAttr, valueLanguageOf } from './conditionalModel';
-import { PropFieldExtrasContext, usePropFieldExtra, type PropFieldExtras } from './propFieldExtras';
+import { PropFieldExtrasContext, PropFieldTranslationsContext, usePropFieldExtra, type PropFieldExtras } from './propFieldExtras';
 import { objectGroupOriginal } from './ObjectGroupField';
 import { objectGroupShape } from './objectGroupValue';
 import { entryOfExpression } from '../../editor/entryQuery';
@@ -45,7 +45,10 @@ export { type AssetContext, type PropFieldProps, assetImportOf } from './propFie
 
 export default function PropField(props: PropFieldProps) {
   const extra = usePropFieldExtra(props.field.name);
-  const field = <PropFieldBody {...props} />;
+  const body = <PropFieldBody {...props} />;
+  // The translation calls inside this prop's list or object are what its items' fields and rows read.
+  const field =
+    extra?.translations === undefined ? body : <PropFieldTranslationsContext.Provider value={extra.translations}>{body}</PropFieldTranslationsContext.Provider>;
   // A host that knows what the field's chips hold says so around them (src/ui/chipKind/chipHostFacts.ts); the box
   // draws nothing of its own (display: contents), so the field lays out as it always does.
   return extra?.chipFacts === undefined ? (
@@ -110,10 +113,25 @@ function PropFieldControls({ state }: { readonly state: PropState }) {
   const translate = useTranslate();
   const extras = useContext(PropFieldExtrasContext);
   const name = state.field.name;
-  const translation = extras?.(name)?.translation;
+  const extra = extras?.(name);
+  const translation = extra?.translation;
   const [asCode, setAsCode] = useState(false);
   if (translation === undefined) {
-    return <PropFieldOwnControls state={state} />;
+    const inside = extra?.translationInside;
+    if (inside === undefined) {
+      return <PropFieldOwnControls state={state} />;
+    }
+    // A text handed on inside the prop's code (an image's alt text): the code as it is, and the text under it.
+    return (
+      <>
+        <PropFieldOwnControls state={state} />
+        <TranslationField
+          state={state}
+          translation={{ ...inside, label: translate('shell.translation.textInside', { name: inside.label ?? name }) }}
+          onShowCode={undefined}
+        />
+      </>
+    );
   }
   if (!asCode && !state.custom) {
     return <TranslationField state={state} translation={translation} onShowCode={() => setAsCode(true)} />;

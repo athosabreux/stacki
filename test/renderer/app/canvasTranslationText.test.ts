@@ -1,4 +1,5 @@
-// Goal: a translation call a page prints (`{txt("nav.home")}`) or feeds a prop with (`heading={t("card.title")}`) is a
+// Goal: a translation call a page prints (`{txt("nav.home")}`, `set:html={txt("hero.title")}`) or feeds a prop with
+// (`heading={t("card.title")}`, a list of them, a component's own default `t("card.title", locale)`) is a
 // text of the canvas in the language the canvas shows; typing writes that language's entry of the dictionary as one
 // undo step, an inherited text typed over gets its own entry, the same words write nothing, and a language the editor
 // cannot add an entry for is refused by name. The Settings panel's field says the same about the same text.
@@ -34,12 +35,16 @@ const {
   canvasTranslationEdits,
   translationPropReader,
   translationSession,
+  besideTranslationDocument,
   resetTranslation,
   commitTranslation,
   commitFreshTranslation,
   resetFreshTranslation,
 } = load('src/app/model/canvasTranslationText.ts', isCanvas);
-const { translationField, expressionProps, pageSourceNow } = load('src/app/model/translationFieldModel.ts', isField);
+const { translationField, expressionProps, pageSourceNow, defaultExpressionProps, readPropTranslations, translationPlainWords } = load(
+  'src/app/model/translationFieldModel.ts',
+  isField,
+);
 
 const PAGE = 'src/pages/index.astro';
 const DICTIONARY = 'src/i18n/ui.ts';
@@ -449,4 +454,310 @@ test('a language that is another one’s object under a second name is refused b
   assert.deepEqual(home.bound, { kind: 'blocked', expression: 'nav.home · en < de', file: DICTIONARY, reason: 'missing' });
   await assert.rejects(home.apply('Home'), /en cannot be added/);
   assert.equal(target.files.get(DICTIONARY), aliased);
+});
+
+// A real site's shapes: `t(key, locale)` with a German fallback, a factory, entries that hold inline markup because the
+// page prints them as HTML, a page that hands a list of calls to a component, a component that defaults to calls.
+const SITE_UI = [
+  'export const ui = {',
+  '  "about.linien1": { de: "Klare Linien", en: "Clean lines" },',
+  '  "about.linien2": { de: "warme Materialien" },',
+  '  "alt.essbereich": { de: "Essbereich mit Holztisch", en: "Dining area" },',
+  '  "features.karte1": { de: "Zeitloses<br>Interior", en: "Timeless<br>interior" },',
+  '  "features.karte2": { de: "Mitten in der Altstadt" },',
+  '  "features.zeile1": { de: "Ein Ort", en: "A place" },',
+  `  "start.titel": { de: 'Entdecken Sie Luzern – <span class="text-style-muted">Schritt für Schritt</span> vom Seeufer', en: 'Discover Lucerne – <span class="text-style-muted">step by step</span> from the lake' },`,
+  '  "start.block": { de: "<p>Ein Absatz</p>" },',
+  '} as const;',
+  'export function t(schluessel: keyof typeof ui, locale: string): string {',
+  '  const eintrag = ui[schluessel] as Record<string, string>;',
+  '  return eintrag[locale] || eintrag.de;',
+  '}',
+  'export function uebersetzer(locale: string) {',
+  '  return (schluessel: keyof typeof ui) => t(schluessel, locale);',
+  '}',
+  '',
+].join('\n');
+
+const SITE_FRONTMATTER = [
+  '---',
+  'const { locale } = Astro.props;',
+  "import { uebersetzer } from '../i18n/ui';",
+  'const txt = uebersetzer(locale);',
+  '---',
+  '',
+].join('\n');
+
+const COMPONENT = 'src/components/SectionFeatures.astro';
+const COMPONENT_SOURCE = [
+  '---',
+  'import { t } from "../i18n/ui";',
+  'const {',
+  '  locale = getLocaleFromUrl(Astro.url),',
+  '  headingTop = t("features.zeile1", locale),',
+  '  cardHeadings = [t("features.karte1", locale), t("features.karte2", locale)],',
+  '} = Astro.props;',
+  '---',
+  '<div>{headingTop}</div>',
+  '',
+].join('\n');
+
+const SEGMENTS =
+  '[{ type: "text", value: txt("about.linien1") }, { type: "image", value: bild("hero-2", txt("alt.essbereich")) }, { type: "muted", value: txt("about.linien2") }, { type: "text", value: txt("about.linien1") + "!" }]';
+
+function site(expressions: readonly string[] = []): Project {
+  return project(pageOf(expressions, SITE_FRONTMATTER), { [DICTIONARY]: SITE_UI, [COMPONENT]: COMPONENT_SOURCE });
+}
+
+const translate = (key: string, values?: Readonly<Record<string, unknown>>): string => (values === undefined ? key : `${key} ${JSON.stringify(values)}`);
+
+test('a list of translation calls: each call is its own text, by the call as written; joined strings and other calls stay code', async () => {
+  const target = site();
+  const session = translationSession(target.document, target.host, { locales: () => locales('en'), settingsIssue: target.settingsIssue }, WORDS);
+  const read = await readPropTranslations(SEGMENTS, session.resolve);
+  assert.ok(read !== undefined);
+  assert.equal(read.whole, undefined, 'a list is no one text');
+  assert.deepEqual(
+    [...read.inside].map(([call, text]) => [call, text.state, translationPlainWords(text)]),
+    [
+      ['txt("about.linien1")', 'own', 'Clean lines'],
+      ['txt("alt.essbereich")', 'own', 'Dining area'],
+      ['txt("about.linien2")', 'inherited', 'warme Materialien'],
+    ],
+  );
+  assert.equal(read.inside.has('txt("about.linien1") + "!"'), false, 'a joined string is not looked up as one call');
+  // One call is the whole value; code without a call reads nothing.
+  const whole = await readPropTranslations('txt("about.linien1")', session.resolve);
+  assert.deepEqual([whole?.whole?.value, whole?.inside.size], ['Clean lines', 0]);
+  assert.equal(await readPropTranslations('[1, "two", other.thing, bild("hero-2")]', session.resolve), undefined);
+});
+
+test('the props an instance leaves to a default that is code are read in the component; a prop the page sets is the page\u2019s', () => {
+  const schema = [
+    { name: 'headingTop', default: 't("features.zeile1", locale)', defaultExpr: true },
+    { name: 'cardHeadings', default: '[t("features.karte1", locale), t("features.karte2", locale)]', defaultExpr: true },
+    { name: 'variant', default: 'h2' },
+    { name: 'count', default: 3 },
+    { name: 'empty', default: ' ', defaultExpr: true },
+    { name: 'plain' },
+  ];
+  assert.deepEqual(defaultExpressionProps(schema, {}), [
+    { name: 'headingTop', expression: 't("features.zeile1", locale)' },
+    { name: 'cardHeadings', expression: '[t("features.karte1", locale), t("features.karte2", locale)]' },
+  ]);
+  assert.deepEqual(defaultExpressionProps(schema, { headingTop: { type: 'string', value: 'Mine' }, cardHeadings: { type: 'expr', value: '[]' } }), []);
+  assert.deepEqual(defaultExpressionProps(undefined, undefined), []);
+});
+
+test('a component\u2019s default is read in its own file, written to the dictionary, and its field says the words are shared', async () => {
+  const target = site();
+  const beside = besideTranslationDocument(COMPONENT, COMPONENT_SOURCE, target.host, WORDS, (message) => target.reports.push(message));
+  const translations = { locales: () => locales('en'), settingsIssue: target.settingsIssue };
+  const session = translationSession(beside, target.host, translations, WORDS);
+  // The page binds no `t`: the same call is code there, and a text in the component that imports it.
+  const page = translationSession(target.document, target.host, translations, WORDS);
+  assert.equal(await page.resolve('t("features.zeile1", locale)'), undefined);
+  const text = await session.resolve('t("features.zeile1", locale)');
+  assert.ok(text !== undefined);
+  assert.deepEqual([text.state, text.value, text.file], ['own', 'A place', DICTIONARY]);
+  const actions = { commit: () => Promise.resolve('written' as const), reset: () => undefined };
+  const field = translationField(text, WORDS, translate, actions, { shared: true, html: false });
+  assert.equal(field.note, 'shell.translation.own {"language":"English"}\nshell.translation.shared');
+  assert.equal(field.onCommit, actions.commit, 'plain words are written as typed');
+  await commitFreshTranslation({
+    document: beside,
+    host: target.host,
+    translations,
+    words: WORDS,
+    expression: 't("features.zeile1", locale)',
+    value: 'One place',
+  });
+  assert.equal(target.files.get(DICTIONARY), SITE_UI.replace('en: "A place"', 'en: "One place"'));
+  assert.equal(target.files.get(COMPONENT), COMPONENT_SOURCE, 'the component is not written');
+  assert.equal(target.files.get(PAGE), target.document.source, 'nor is the page');
+  // An inherited item of the default list gets its own entry, and Reset takes it out again.
+  const again = translationSession(beside, target.host, translations, WORDS);
+  const defaults = await readPropTranslations('[t("features.karte1", locale), t("features.karte2", locale)]', again.resolve);
+  assert.deepEqual(
+    [...(defaults?.inside ?? [])].map(([call, item]) => [call, item.state]),
+    [
+      ['t("features.karte1", locale)', 'own'],
+      ['t("features.karte2", locale)', 'inherited'],
+    ],
+  );
+  const before = target.files.get(DICTIONARY) ?? '';
+  await commitFreshTranslation({
+    document: beside,
+    host: target.host,
+    translations,
+    words: WORDS,
+    expression: 't("features.karte2", locale)',
+    value: 'In the old town',
+  });
+  assert.equal(target.files.get(DICTIONARY), before.replace('{ de: "Mitten in der Altstadt" }', '{ de: "Mitten in der Altstadt", en: "In the old town" }'));
+  await resetFreshTranslation({ document: beside, host: target.host, translations, words: WORDS, expression: 't("features.karte2", locale)' });
+  assert.equal(target.files.get(DICTIONARY), before, 'reset removes exactly what typing added');
+});
+
+test('a dictionary kept in the component itself is written through the host, never through the open page', async () => {
+  const own = [
+    '---',
+    'const ui = { "card.title": { de: "Karte", en: "Card" } };',
+    'const { locale = Astro.currentLocale } = Astro.props;',
+    'const t = (key: keyof typeof ui, language: string) => ui[key][language] || ui[key].de;',
+    'const { heading = t("card.title", locale) } = Astro.props;',
+    '---',
+    '<h2>{heading}</h2>',
+    '',
+  ].join('\n');
+  const file = 'src/components/Card.astro';
+  const target = project(pageOf([], SITE_FRONTMATTER), { [DICTIONARY]: SITE_UI, [file]: own });
+  const beside = besideTranslationDocument(file, own, target.host, WORDS, (message) => target.reports.push(message));
+  const translations = { locales: () => locales('en'), settingsIssue: target.settingsIssue };
+  await commitFreshTranslation({ document: beside, host: target.host, translations, words: WORDS, expression: 't("card.title", locale)', value: 'Cards' });
+  assert.equal(target.files.get(file), own.replace('en: "Card"', 'en: "Cards"'));
+  assert.equal(target.files.get(PAGE), target.document.source, 'the open page keeps its text');
+  assert.deepEqual(
+    target.history.map((step) => step.file),
+    [file],
+    'one step, on the component',
+  );
+});
+
+test('an entry with inline markup is a field of plain words: markup stays, typed markup characters become entities', async () => {
+  const target = site();
+  const session = translationSession(target.document, target.host, { locales: () => locales('en'), settingsIssue: target.settingsIssue }, WORDS);
+  const committed: string[] = [];
+  const actions = {
+    commit: (value: string) => {
+      committed.push(value);
+      return Promise.resolve('written' as const);
+    },
+    reset: () => undefined,
+  };
+  const title = await session.resolve('txt("start.titel")');
+  assert.ok(title !== undefined);
+  const field = translationField(title, WORDS, translate, actions);
+  assert.equal(field.value, 'Discover Lucerne – step by step from the lake', 'no tag is shown');
+  assert.equal(field.note, 'shell.translation.own {"language":"English"}\nshell.translation.markupKept');
+  await field.onCommit?.('Discover Lucerne – stride by stride from the lake & beyond');
+  assert.deepEqual(committed, ['Discover Lucerne – <span class="text-style-muted">stride by stride</span> from the lake &amp; beyond']);
+  assert.equal(translationPlainWords(title), 'Discover Lucerne – step by step from the lake', 'a row or a title reads the words');
+  // A line break is shown as one and typed as one.
+  const card = await session.resolve('txt("features.karte1")');
+  assert.ok(card !== undefined);
+  const cardField = translationField(card, WORDS, translate, actions);
+  assert.equal(cardField.value, 'Timeless\ninterior');
+  await cardField.onCommit?.('Timeless\ninteriors\nand more');
+  assert.equal(committed[1], 'Timeless<br>interiors<br>and more');
+  // A language that inherits takes the markup of the words it shows.
+  const german = site();
+  const inheritedSession = translationSession(
+    german.document,
+    german.host,
+    { locales: () => locales('fr', ['de', 'en', 'fr']), settingsIssue: german.settingsIssue },
+    WORDS,
+  );
+  const inherited = await inheritedSession.resolve('txt("start.titel")');
+  assert.ok(inherited !== undefined);
+  const inheritedField = translationField(inherited, WORDS, translate, actions);
+  assert.deepEqual([inheritedField.state, inheritedField.value], ['inherited', 'Entdecken Sie Luzern – Schritt für Schritt vom Seeufer']);
+  await inheritedField.onCommit?.('Entdecken Sie Luzern – pas à pas vom Seeufer');
+  assert.equal(committed[2], 'Entdecken Sie Luzern – <span class="text-style-muted">pas à pas</span> vom Seeufer');
+});
+
+test('markup that is not inline is shown as its words, read-only, with the file to edit; words printed as HTML are escaped', async () => {
+  const target = site();
+  const session = translationSession(target.document, target.host, { locales: () => locales('de'), settingsIssue: target.settingsIssue }, WORDS);
+  const actions = { commit: () => Promise.resolve('written' as const), reset: () => undefined };
+  const block = await session.resolve('txt("start.block")');
+  assert.ok(block !== undefined);
+  const field = translationField(block, WORDS, translate, actions);
+  assert.deepEqual([field.value, field.onCommit], ['Ein Absatz', undefined]);
+  assert.equal(field.note, 'shell.translation.markupReadOnly {"tag":"<p>","file":"src/i18n/ui.ts"}');
+  // Plain words where the place prints HTML (`set:html`, a prop the component prints as HTML).
+  const committed: string[] = [];
+  const plain = await session.resolve('txt("about.linien1")');
+  assert.ok(plain !== undefined);
+  const html = translationField(
+    plain,
+    WORDS,
+    translate,
+    {
+      commit: (value) => {
+        committed.push(value);
+        return Promise.resolve('written' as const);
+      },
+      reset: () => undefined,
+    },
+    { shared: false, html: true },
+  );
+  assert.equal(html.value, 'Klare Linien');
+  await html.onCommit?.('Klare <Linien> & Formen');
+  assert.deepEqual(committed, ['Klare &lt;Linien&gt; &amp; Formen']);
+});
+
+// An element that prints one expression as its HTML, as the parser gives it: the attribute is on the node.
+function htmlElement(id: string, name: string, expression: string): CanvasSourceNode {
+  const node: CanvasSourceNode & { readonly props: Readonly<Record<string, { readonly type: 'expr'; readonly value: string }>> } = {
+    id,
+    kind: 'element',
+    name,
+    props: { 'set:html': { type: 'expr', value: expression } },
+  };
+  return node;
+}
+
+test('`set:html={txt("…")}` on an element: each text of the entry is a canvas text found by its place, markup left as written', async () => {
+  const page = pageOf([], SITE_FRONTMATTER);
+  const nodes = [
+    htmlElement('n0', 'h1', 'txt("start.titel")'),
+    htmlElement('n1', 'p', 'txt("about.linien1")'),
+    htmlElement('n2', 'div', 'txt("start.block")'),
+    htmlElement('n3', 'p', 'html'),
+  ];
+  const target = project({ source: page.source, nodes }, { [DICTIONARY]: SITE_UI });
+  const found = await edits(target, locales('en'));
+  assert.deepEqual(
+    found.map((edit) => [edit.target.path, edit.target.parent, edit.target.tag, edit.target.segment, edit.target.value]),
+    [
+      ['0#0', '0', 'h1', 0, 'Discover Lucerne – '],
+      ['0#1', '0', 'h1', 1, 'step by step'],
+      ['0#2', '0', 'h1', 2, ' from the lake'],
+      ['1#0', '1', 'p', 0, 'Clean lines'],
+    ],
+    'markup that is not inline, and any other expression, offer no text',
+  );
+  const muted = found[1];
+  assert.ok(muted !== undefined);
+  await muted.apply('one step <at> a time');
+  assert.equal(target.files.get(DICTIONARY), SITE_UI.replace('>step by step</span>', '>one step &lt;at&gt; a time</span>'));
+  await muted.apply('step by step');
+  // A text without markup is written so that nothing typed becomes a tag.
+  const again = await edits(target, locales('en'));
+  const lines = again[3];
+  assert.ok(lines !== undefined);
+  await lines.apply('Clean & clear');
+  assert.match(target.files.get(DICTIONARY) ?? '', /en: "Clean &amp; clear"/);
+  // Inside a loop one attribute stands for every copy: left alone.
+  const looped = project(
+    { source: page.source, nodes: [{ id: 'n9', kind: 'map', head: 'items.map((item) => (', children: nodes }] },
+    { [DICTIONARY]: SITE_UI },
+  );
+  assert.deepEqual(await edits(looped, locales('en')), []);
+});
+
+test('a prop fed by an entry with inline markup carries its texts, each with its own write', async () => {
+  const target = site();
+  const session = translationSession(target.document, target.host, { locales: () => locales('en'), settingsIssue: target.settingsIssue }, WORDS);
+  const read = translationPropReader({ document: target.document, host: target.host, words: WORDS, session }, () => Promise.resolve(undefined));
+  const title = await read('{txt("start.titel")}');
+  assert.deepEqual(
+    title?.runs?.map((run) => run.value),
+    ['Discover Lucerne – ', 'step by step', ' from the lake'],
+  );
+  await title?.runs?.[2]?.apply(' from the lakeshore');
+  assert.equal(target.files.get(DICTIONARY), SITE_UI.replace('</span> from the lake', '</span> from the lakeshore'));
+  // Words without markup are one text, as before.
+  assert.equal((await read('{txt("about.linien1")}'))?.runs, undefined);
 });

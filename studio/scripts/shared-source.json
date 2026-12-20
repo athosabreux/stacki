@@ -2382,6 +2382,7 @@
     "src/features/props/LinkPageChooser.tsx",
     "src/features/props/ListAddButton.tsx",
     "src/features/props/ListField.tsx",
+    "src/features/props/listItemTranslations.ts",
     "src/features/props/listItemVariants.ts",
     "src/features/props/ListPropField.tsx",
     "src/features/props/listRowLook.css",

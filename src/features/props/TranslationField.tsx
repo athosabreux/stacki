@@ -25,7 +25,8 @@ import './translationField.css';
 interface TranslationFieldProps {
   readonly state: Pick<PropState, 'name'>;
   readonly translation: PropFieldTranslation;
-  readonly onShowCode: () => void;
+  /** Shows the code the prop holds. Undefined where the code is already drawn beside the text (a text inside other code). */
+  readonly onShowCode: (() => void) | undefined;
 }
 
 interface Pending {
@@ -90,10 +91,10 @@ export function TranslationField({ state, translation, onShowCode }: Translation
           onClick={resets ? onLabelClick : undefined}
         >
           <FieldTypeIcon type="string" name={name} />
-          {name}
+          {translation.label ?? name}
         </span>
         <PropTip text={`${translation.note}\n\n${translation.tip}`} />
-        <CodeBraceButton label={translate('shell.translation.showCode')} pressed={false} onClick={onShowCode} />
+        {onShowCode !== undefined && <CodeBraceButton label={translate('shell.translation.showCode')} pressed={false} onClick={onShowCode} />}
         {menu !== undefined && onReset !== undefined && (
           <ResetMenu
             position={menu}
@@ -109,7 +110,7 @@ export function TranslationField({ state, translation, onShowCode }: Translation
       </label>
       <AutoTextarea
         value={draft}
-        aria-label={name}
+        aria-label={translation.label ?? name}
         placeholder={translation.placeholder}
         readOnly={onCommit === undefined}
         onChange={(event) => setDraft(event.target.value)}

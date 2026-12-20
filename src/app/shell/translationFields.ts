@@ -3,12 +3,18 @@
 // what is typed there is written to that language's entry of the site's dictionary. The reading and the write are the
 // canvas's own (canvasTranslationText.ts), so the panel and a double click on the canvas always agree.
 //
+// Three more places hold such calls and are read the same way. A list or an object the prop is set to
+// (`segments={[{ value: txt("about.title") }]}`): each call inside is its item's text field, and its row reads as the
+// words. A prop the page leaves to its component's default (`heading = t("card.title", locale)`): the call is read in
+// the component's own file, and the field says that the words are shared. An element's attribute (`set:html`, `alt`).
+//
 // The texts are read again whenever what they are read from changes: the open file, the selection, the language the
 // canvas shows, and any write beside the page (canvasTextRefresh.ts, which the host's writes, Undo and Redo signal).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { TranslationLocales, TranslationText } from '../../editor/translationText';
+import { translationCallsIn, type TranslationLocales } from '../../editor/translationText';
 import { onCanvasTextRefresh, requestCanvasTextRefresh } from '../../features/preview/canvasTextRefresh';
-import type { PropFieldExtra, PropFieldExtras, PropFieldTranslationOutcome } from '../../features/props/propFieldExtras';
+import { handsTextOn } from '../../features/props/propFieldExtras';
+import type { PropFieldExtra, PropFieldExtras, PropFieldTranslation, PropFieldTranslationOutcome } from '../../features/props/propFieldExtras';
 import { canvasLocales } from '../../features/siteLocales/canvasLocales';
 import type { Translator } from '../../lib/i18n/localeContext';
 import { projectRelativePath } from '../../lib/projectPath';
@@ -16,21 +22,37 @@ import { useSameValue } from '../../lib/sameValue';
 import { useLiveValue } from '../../ui/liveValue';
 import type { ShellView } from '../App';
 import {
+  besideTranslationDocument,
   commitFreshTranslation,
   resetFreshTranslation,
   translationSession,
   type TranslationDocument,
   type TranslationWords,
 } from '../model/canvasTranslationText';
-import { expressionProps, pageSourceNow, translationField, type PageWrite } from '../model/translationFieldModel';
+import {
+  defaultExpressionProps,
+  expressionProps,
+  pageSourceNow,
+  readPropTranslations,
+  translationField,
+  type PageWrite,
+  type PropExpression,
+  type PropTranslations,
+} from '../model/translationFieldModel';
 import { boundTextHost } from './desktopCanvasText';
 import { translationWords } from './translationWords';
 
-type Texts = ReadonlyMap<string, TranslationText>;
+/** What a prop's code reads as translations, and the file that code stands in: the open page, or the component that defaults it. */
+interface PropReading {
+  readonly expression: string;
+  readonly origin: 'page' | 'component';
+  readonly translations: PropTranslations;
+}
+
+type Texts = ReadonlyMap<string, PropReading>;
 const NO_TEXTS: Texts = new Map();
 
-const sameExpressions = (left: ReturnType<typeof expressionProps>, right: ReturnType<typeof expressionProps>): boolean =>
-  JSON.stringify(left) === JSON.stringify(right);
+const sameExpressions = (left: readonly PropExpression[], right: readonly PropExpression[]): boolean => JSON.stringify(left) === JSON.stringify(right);
 
 /** Asks for the canvas's texts to be read again when the canvas shows another language: they are that language's words. */
 export function useCanvasLocaleRefresh(): void {
@@ -54,6 +76,12 @@ export function useTranslationFields(
   const props = shown && node !== undefined && (node.kind === 'component' || node.kind === 'element') ? node.props : undefined;
   // Rebuilt with the node on every render; the same props keep the same list, so the texts are not read again for it.
   const expressions = useSameValue(expressionProps(props), sameExpressions);
+  // The component whose defaults the instance shows where the page sets nothing, and those defaults that are code.
+  const component = shown && node?.kind === 'component' && app.selectedComponent?.origin?.kind !== 'package' ? app.selectedComponent : undefined;
+  const componentFile = component === undefined ? undefined : (component.file ?? projectRelativePath(app.project.path, component.path, window.avb.platform));
+  const defaults = useSameValue(component === undefined ? [] : defaultExpressionProps(app.selectedSchema, props), sameExpressions);
+  // The props the component prints as HTML: what is typed there is written so that none of it becomes markup.
+  const htmlProps = useSameValue(component?.htmlProps ?? [], (left, right) => left.join('\u0000') === right.join('\u0000'));
   const latest = useRef(app);
   latest.current = app;
   const [texts, setTexts] = useState<Texts>(NO_TEXTS);
@@ -64,17 +92,31 @@ export function useTranslationFields(
   const context = useTranslationContext(latest, translate, path, source, locales);
   useEffect(() => {
     let current = true;
-    if (context === undefined || expressions.length === 0) {
+    if (context === undefined || expressions.length + defaults.length === 0) {
       setTexts(NO_TEXTS);
       return undefined;
     }
     const read = async (): Promise<void> => {
-      const session = translationSession(context.document, boundTextHost(latest.current), { locales: () => context.locales, settingsIssue }, context.words);
-      const found = new Map<string, TranslationText>();
+      const host = boundTextHost(latest.current);
+      const translations = { locales: () => context.locales, settingsIssue };
+      const found = new Map<string, PropReading>();
+      const page = translationSession(context.document, host, translations, context.words);
       for (const { name, expression } of expressions) {
-        const text = await session.resolve(expression);
-        if (text !== undefined) {
-          found.set(name, text);
+        const reading = await readPropTranslations(expression, page.resolve);
+        if (reading !== undefined) {
+          found.set(name, { expression, origin: 'page', translations: reading });
+        }
+      }
+      // A default is the component's code: its calls are bound by the component's own frontmatter.
+      const componentSource = componentFile === undefined || defaults.length === 0 ? undefined : await host.readFile(componentFile);
+      if (componentFile !== undefined && componentSource !== undefined) {
+        const beside = besideTranslationDocument(componentFile, componentSource, host, context.words, context.document.report);
+        const session = translationSession(beside, host, translations, context.words);
+        for (const { name, expression } of defaults) {
+          const reading = await readPropTranslations(expression, session.resolve);
+          if (reading !== undefined) {
+            found.set(name, { expression, origin: 'component', translations: reading });
+          }
         }
       }
       if (current) {
@@ -90,7 +132,7 @@ export function useTranslationFields(
     return () => {
       current = false;
     };
-  }, [context, expressions, refreshes, settingsIssue]);
+  }, [context, expressions, defaults, componentFile, refreshes, settingsIssue]);
   // Writes go one after another, each reading the files as the one before it left them: a second edit made before
   // the panel has read the first one's result is still written against what is on disk, never against what was shown.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -104,38 +146,80 @@ export function useTranslationFields(
       latest.current.showToast(error instanceof Error ? error.message : String(error));
       return 'refused';
     };
-    const fresh = (expression: string) => ({
-      document: freshDocument(context.document, latest.current, {
-        last: pageWrite.current,
-        remember: (write) => {
-          pageWrite.current = write;
-        },
-      }),
-      host: boundTextHost(latest.current),
-      translations: { locales: () => context.locales, settingsIssue },
-      words: context.words,
-      expression,
-    });
+    // The file the call stands in as it is at the moment of the write: the open page, or the component read again.
+    const fresh = async (expression: string, origin: PropReading['origin']) => {
+      const host = boundTextHost(latest.current);
+      const shared = { host, translations: { locales: () => context.locales, settingsIssue }, words: context.words, expression };
+      if (origin === 'page') {
+        const document = freshDocument(context.document, latest.current, {
+          last: pageWrite.current,
+          remember: (write) => {
+            pageWrite.current = write;
+          },
+        });
+        return { ...shared, document };
+      }
+      const now = componentFile === undefined ? undefined : await host.readFile(componentFile);
+      if (componentFile === undefined || now === undefined) {
+        throw new Error(context.words.sourceChanged);
+      }
+      return { ...shared, document: besideTranslationDocument(componentFile, now, host, context.words, context.document.report) };
+    };
     const queued = (work: () => Promise<void>): Promise<PropFieldTranslationOutcome> => {
       const run = queue.current.then(work).then((): PropFieldTranslationOutcome => 'written', failed);
       queue.current = run;
       return run;
     };
+    const fieldOf = (reading: PropReading, expression: string, name: string | undefined): PropFieldTranslation | undefined => {
+      const text = name === undefined ? reading.translations.inside.get(expression) : reading.translations.whole;
+      if (text === undefined) {
+        return undefined;
+      }
+      const field = translationField(
+        text,
+        context.words,
+        translate,
+        {
+          commit: (value) => queued(async () => commitFreshTranslation({ ...(await fresh(expression, reading.origin)), value })),
+          reset: () => void queued(async () => resetFreshTranslation(await fresh(expression, reading.origin))),
+        },
+        { shared: reading.origin === 'component', html: name !== undefined && (name === HTML_DIRECTIVE || htmlProps.includes(name)) },
+      );
+      // An element's `set:html` is its content, and is called that.
+      return name === HTML_DIRECTIVE && node?.kind === 'element' ? { ...field, label: translate('props.element.content') } : field;
+    };
+    // Built once per reading: the same field objects for as long as the texts are the same.
+    const built = new Map<string, Pick<PropFieldExtra, 'translation' | 'translations' | 'translationInside'>>();
+    for (const [name, reading] of texts) {
+      const whole = fieldOf(reading, reading.expression, name);
+      if (whole !== undefined) {
+        built.set(name, { translation: whole });
+        continue;
+      }
+      const inside = new Map<string, PropFieldTranslation>();
+      for (const call of reading.translations.inside.keys()) {
+        const field = fieldOf(reading, call, undefined);
+        if (field !== undefined) {
+          inside.set(call, field);
+        }
+      }
+      const within = (code: string): PropFieldTranslation | undefined => translationCallsIn(code).flatMap((call) => inside.get(call) ?? [])[0];
+      // A list or an object draws its own rows and fields; any other code that hands a text on shows it under the code.
+
+      built.set(name, {
+        translations: { of: (expression) => inside.get(expression.trim()), within },
+        translationInside: handsTextOn(reading.expression) ? within(reading.expression) : undefined,
+      });
+    }
     return (name: string): PropFieldExtra | undefined => {
       const extra = base?.(name);
-      const text = texts.get(name);
-      const expression = expressions.find((entry) => entry.name === name)?.expression;
-      if (text === undefined || expression === undefined) {
-        return extra;
-      }
-      const translation = translationField(text, context.words, translate, {
-        commit: (value) => queued(() => commitFreshTranslation({ ...fresh(expression), value })),
-        reset: () => void queued(() => resetFreshTranslation(fresh(expression))),
-      });
-      return { ...extra, translation };
+      const own = built.get(name);
+      return own === undefined ? extra : { ...extra, ...own };
     };
-  }, [base, context, expressions, settingsIssue, texts, translate]);
+  }, [base, context, componentFile, htmlProps, node?.kind, settingsIssue, texts, translate]);
 }
+
+const HTML_DIRECTIVE = 'set:html';
 
 // The open file as it is now, and its writes remembered: a dictionary kept in the page itself changes the page's
 // source with every write, and the app's own copy is a render behind the write just made (pageSourceNow).

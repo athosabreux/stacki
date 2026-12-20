@@ -14,6 +14,8 @@ import { itemFieldOf, itemFieldValue } from './listItemShape';
 import { itemRowDeclaration, itemRowField, type DeclaredItemType } from './listItemType';
 import type { PropItemKind } from '../../../shared/properties/propSchema';
 import PropField from './PropField';
+import { PropFieldExtrasContext } from './propFieldExtras';
+import { useItemFieldExtras } from './listItemTranslations';
 import { PropPreviewContext } from './propPreviewContext';
 import type { RichContext } from './RichContent';
 import './listScalar.css';
@@ -60,21 +62,25 @@ export default function ListScalarItem(props: ListScalarItemProps) {
     props.onChange({ text: next.text, quote: next.quote });
   };
   const shown = draft ?? itemFieldValue(field);
+  // An item that is a translation call (`t("features.card1", locale)`) is the text it reads (listItemTranslations.ts).
+  const extras = useItemFieldExtras(name, field);
   const invalid = kind === 'number' && draft !== undefined && !NUMBER_TEXT.test(draft.type === 'bare' ? '' : draft.value.trim());
   return (
     <div className={`list-scalar-item${invalid ? ' is-invalid' : ''}`}>
       {/* No live canvas preview: this field is not a prop of the element, whatever its name. */}
       <PropPreviewContext.Provider value={undefined}>
-        <PropField
-          nodeKey="item:value"
-          field={
-            props.rich === true && kind === 'text' ? { ...itemRowField(kind, name, declared), doc: '@format richtext' } : itemRowField(kind, name, declared)
-          }
-          value={shown}
-          bindContext={props.bindContext}
-          dataContext={props.dataContext}
-          onChange={write}
-        />
+        <PropFieldExtrasContext.Provider value={extras}>
+          <PropField
+            nodeKey="item:value"
+            field={
+              props.rich === true && kind === 'text' ? { ...itemRowField(kind, name, declared), doc: '@format richtext' } : itemRowField(kind, name, declared)
+            }
+            value={shown}
+            bindContext={props.bindContext}
+            dataContext={props.dataContext}
+            onChange={write}
+          />
+        </PropFieldExtrasContext.Provider>
       </PropPreviewContext.Provider>
     </div>
   );

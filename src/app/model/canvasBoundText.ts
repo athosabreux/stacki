@@ -351,6 +351,18 @@ export interface BoundPropText {
   readonly source?: string;
   readonly bound: CanvasBoundText;
   readonly apply: (typed: string) => Promise<void>;
+  /**
+   * For words that hold inline markup and are printed as HTML (a translation's `Discover <span>Lucerne</span>`): each
+   * text of them as the page holds it, in order, with the write that changes that text alone and leaves the markup as
+   * it is. Absent: the words are one text, or their markup is not typed over.
+   */
+  readonly runs?: readonly BoundPropRun[];
+}
+
+/** One text of words printed as HTML: what it reads, and its own write. */
+export interface BoundPropRun {
+  readonly value: string;
+  readonly apply: (typed: string) => Promise<void>;
 }
 
 /**

@@ -29,6 +29,8 @@ import ListAddButton from './ListAddButton';
 import ItemKindSwitch from './ItemKindSwitch';
 import { RowLabel, RowLeading, RowWords, rowLabelPlain, type RowAssetContext } from './ListRowLook';
 import { blankItemOfVariant, editableShape, listVariantsOf, richTextItems, variantOfItem, type ItemVariant } from './listItemVariants';
+import { PropFieldExtrasContext } from './propFieldExtras';
+import { translatedItemLabel, useItemFieldExtras, useTranslatedWords } from './listItemTranslations';
 
 // A prop that takes a list, edited as a list.
 //
@@ -216,6 +218,7 @@ function ItemFieldControl(props: {
   // Code the list cannot hold yet stays on screen here, because the number box
   // shows only what it is given and `-` has to survive on the way to `-2`.
   const [draft, setDraft] = useState<Attr | undefined>(undefined);
+  const extras = useItemFieldExtras(field.key, field);
   if (declaration.kind === 'list' || declaration.kind === 'group') {
     return (
       <NestedFieldEditor
@@ -247,7 +250,8 @@ function ItemFieldControl(props: {
     }
   };
   return (
-    <>
+    // A field that is a translation call is the text it reads (listItemTranslations.ts).
+    <PropFieldExtrasContext.Provider value={extras}>
       <PropField
         nodeKey={`item:${field.key}`}
         field={props.required === true ? { ...itemFieldDefinition(field.key, declaration), optional: false } : itemFieldDefinition(field.key, declaration)}
@@ -258,7 +262,7 @@ function ItemFieldControl(props: {
         assetContext={projectPath === undefined ? undefined : { projectPath, filePath: props.filePath, onPickAsset: pickAsset }}
         onChange={write}
       />
-    </>
+    </PropFieldExtrasContext.Provider>
   );
 }
 
@@ -718,6 +722,9 @@ function ListRow({ item, index, state }: { readonly item: Item; readonly index: 
   const gap = drag.kind === 'dragging' ? drag.gap : undefined;
   const open = editor.kind === 'existing' && editor.index === index;
   const variant = state.variants.length > 0 ? variantOfItem(item, state.variants) : undefined;
+  // A row named by a translation call is spoken as its words, as it is drawn (ListRowLook.tsx).
+  const words = useTranslatedWords();
+  const spoken = translatedItemLabel(item, words) ?? rowLabelPlain(item);
   // One item has nowhere to go: no handle to drag it by.
   const oneItem = state.layout === 'one-item';
   return (
@@ -747,7 +754,7 @@ function ListRow({ item, index, state }: { readonly item: Item; readonly index: 
       expanded={open}
       disabled={state.disabled}
       removeDisabled={state.disabled || state.items.length <= state.itemsMin}
-      removeLabel={translate('props.list.removeItem', { item: rowLabelPlain(item) || translate('props.list.item') })}
+      removeLabel={translate('props.list.removeItem', { item: spoken || translate('props.list.item') })}
       icon={variant === undefined ? undefined : <RowLeading item={item} variant={variant} assets={state.assets} />}
       onOpen={(event) => toggleListRow(event, state, index, item)}
       onRemove={() => remove(index)}
