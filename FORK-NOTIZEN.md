@@ -76,6 +76,10 @@ Siehe Abschnitt „Fortschritt“ unten; wird bei jedem Schritt nachgeführt.
       Abschnitte, `@hidden`, Sprach-Prop aus der Anfrage versteckt, Link-Feld mit Typ/Seite/„Öffnen in“,
       `localizedPath("/pfad", locale)` als Seite, Schalter „Sichtbar | Versteckt“ / „Ja | Nein“
       (siehe docs/component-properties.md, „How an instance shows the props“)
+- [x] CMS-Listenzeilen mit Vorschaubild und lesbarem Titel (Galerie aus `mediaBlock`), siehe „Entwurf: Listenzeilen mit Bild“
+- [x] Variablen-Panel wie Webflow-Collections: Sammlungsname/Reihenfolge aus `@collection`/`@order`, Modi „Base/Dark“,
+      Kommentar-Gruppen in Modus-Tabellen, Breakpoints als Spalten, lokale Variablen ausblendbar,
+      siehe „Entwurf: Variablen als Collections“
 - [ ] Später (Webflow kann es, hier noch nicht gebaut): Sichtbarkeit eines Elements pro Sprache und
       Klassen-/Style-Overrides pro Sprache.
 - [ ] Später: Übersicht „übersetzt / erbt noch / fehlt“ über alle Schlüssel einer Sprache.
@@ -330,6 +334,63 @@ sprang auf die offene Seite zurück.
 **Grenze.** Der Umschalter sucht dieselbe Adresse in der anderen Sprache. Übersetzte Slugs (`/apartment/eins` ↔
 `/en/apartment/one`) findet er nicht; dafür müsste er wissen, welche Einträge zusammengehören.
 
+## Entwurf: Listenzeilen mit Bild
+
+**Ziel.** Eine Liste wie eine Galerie (`gallery: [mediaBlock]`) zeigt zugeklappt in jeder Zeile das Bild und einen
+lesbaren Titel, wie Sanity Studio, statt fünfmal „Bild“ ohne Bild.
+
+- **Bild:** `preview.select.media` des Typs wird gelesen (`RemoteRowPreview.media`, `electron/content/sanitySchema.ts`).
+  Die Zeile zeigt das Bild, auf das der Pfad zeigt (ein Bildfeld `{ asset: { _ref } }` oder direkt ein `_ref`); eine
+  Liste aus Bildern mit eigenen Feldern zeigt das Bild jedes Eintrags. Adresse: die, die das Laden des Dokuments für
+  das Asset gefunden hat, sonst gebaut aus der Asset-ID (`image-<id>-<w>x<h>-<ext>`) und Projekt/Datensatz eines
+  anderen Bilds desselben Dokuments (`https://cdn.sanity.io/images/<projekt>/<datensatz>/<id>-<w>x<h>.<ext>`).
+  Gezeigt in 64 px (`w=64&h=64&fit=crop&auto=format`, dieselbe Grösse wie Verweis-Bilder), `loading="lazy"`.
+  Nur Bild-Assets; eine Datei oder ein Pfad durch einen Verweis auf ein anderes Dokument fragt nichts an.
+  (`src/features/cms/remoteRowMedia.ts`)
+- **Titel:** Hat der Typ einen `preview` mit `title` oder `media`, gilt die Reihenfolge: Vorschau-Titel (auch
+  `alt.0.value` in der Primärsprache) → `caption` → Dateiname des Bilds (`originalFilename`) → Typname.
+  Der Untertitel ist die Vorschau-Zeile ohne Wiederholung des Titels.
+- **Einzelnes Bildfeld:** war schon immer als Bild-Kachel sichtbar (kein Zuklappen im CMS-Panel); keine Änderung.
+
+## Entwurf: Variablen als Collections
+
+**Ziel.** Das Variablen-Panel zeigt die Token-Dateien einer Website wie Webflow seine Variablen-Collections: lesbare
+Namen in gewollter Reihenfolge, Modi und Breakpoints als Spalten, Hilfsvariablen einzelner Elemente aus dem Weg.
+Gelesen wird nur, was die Website schreibt; Stacki schreibt keine `@collection`-Kommentare.
+
+- **Name und Reihenfolge** (`electron/project/cssVarCollections.ts`, `collectionOf`): Kommentare vor der ersten Regel
+  einer Datei. `@collection Primitives` gibt den Namen, `@order 1` die Reihenfolge; ersatzweise eine erste Zeile
+  „Collection: X“; sonst der Dateiname in Wörtern (`rec-sections.css` → „Rec sections“, `baseStyles.css` →
+  „Base Styles“). Dateien mit `@order` stehen vorne, nach der Zahl; die übrigen behalten ihre Reihenfolge. Zwei
+  gleiche Namen bekommen ihren Ordner dahinter („Theme (tokens)“). Astro-`<style>`-Blöcke heissen weiter nach ihrem
+  Pfad. Der Dateiname bleibt im Tooltip (`rel`).
+- **Modi** (`modeLabels`): Spalten heissen nach dem Wort, das Klasse oder Attribut des Modus nennt; gemeinsame
+  Anfangswörter fallen weg (`.color-mode-base`/`.color-mode-dark` → „Base“/„Dark“, `.theme-light` → „Light“,
+  `[data-theme="dark"]` → „Dark“); `:root` ohne eigene Klasse heisst „Base“. Ohne lesbares Wort bleiben die alten
+  Namen. Der Gruppenname bleibt der gemeinsame Teil („Color mode“).
+- **Kommentar-Gruppen in Modus-Tabellen** (`modeSections`): Haben die Regeln Kommentar-Überschriften, werden sie wie
+  in einer Ein-Regel-Datei zu Abschnitten, über alle Modi nach Titel zusammengeführt. Sie sind nur Anzeige (keine
+  Umbenennung über das Panel, weil derselbe Kommentar in mehreren Regeln steht). Ohne Überschriften wie bisher
+  Abschnitte nach gemeinsamem Präfix.
+- **Breakpoints** (`breakpointOf`, `withBreakpoints` in `cssVarModel.ts`): Eine Regel in genau einer
+  `@media (max-width|min-width: N)`-Abfrage, die nur Namen einer Ein-Regel-Gruppe mit gleichem Selektor neu setzt,
+  wird deren Spalte: „Base“, dann `min-width` breit zuerst („≥ 1280px“), dann „Tablet“ (< 992 px), „Mobile landscape“
+  (< 768), „Mobile“ (< 480), andere Breiten als „≤ N px“. Die drei Webflow-Namen sind übersetzt
+  (`variables.breakpoint.*`). Spalten-ID ist die `@media`-Zeile (eindeutig in der Datei). Eine Breakpoint-Zelle trägt
+  `breakpoint`; „Neue Variable“ und Zeilen-Verschieben lassen sie aus (der Server findet eine Deklaration über den
+  Selektor, die Basis-Regel hat denselben). Andere Abfragen (`prefers-*`, Bereiche, verschachtelt) und Regeln mit
+  einem Namen, den die Basis nicht hat oder in einer Familien-Tabelle zeigt, bleiben eigene Gruppen.
+- **Lokale Variablen** (`isLocalRule`, `src/features/variables/localVariables.ts`): Eine Gruppe ist lokal, wenn keine
+  ihrer Regeln `:root`/`html`/`body`/`:host`/`*` oder ein Modus ist (einzelne Klasse/Attribut mit
+  theme/mode/scheme/dark/light, auch `:root[data-theme=…]`). Lokale Gruppen sind ausgeblendet, bis der Augen-Knopf
+  „Lokale Variablen anzeigen“ im Panel-Kopf an ist (pro Projekt gemerkt, lokaler Speicher). Eine Datei nur aus lokalen
+  Gruppen verschwindet so lange aus der Liste; Zähler zählen nur Gezeigtes; Auswahl-Indizes bleiben die der Datei.
+  Astro-`<style>`-Blöcke sind nie lokal: sie erscheinen ohnehin nur dort, wo sie gelten (`variablePlace.ts`).
+
+**Bewusst nicht in diesem Schritt:** Die Variablen-Auswahl im Style-Panel gruppiert weiter nach Dateiname
+(`panelVariableList.ts`); eine Regel, die einen Modus nur teilweise überschreibt (`:root[data-theme="dark"] { --border }`
+neben der Dark-Spalte), bleibt eine eigene Gruppe; Breakpoints für Modus-Gruppen (Dark × Tablet) gibt es nicht.
+
 ## Abweichungen vom Original
 
 Stellen, an denen der Fork das Verhalten oder eine Signatur des Originals ändert (nicht nur etwas hinzufügt). Bei
@@ -371,6 +432,11 @@ einem Rebase auf `upstream/main` sind das die Stellen, an denen Konflikte oder g
 | Props einer Komponenten-Instanz heissen nach `@label`, sonst nach dem Code-Namen in Wörtern („Button Href“); Abschnitte nach `@group`; Link-Feld in Zeilen | `ElementSchemaFields` → neues `ComponentPropFields.tsx`, `PropFieldLabel.tsx`, `LinkField.tsx` (`layout`, `openIn`, `localized`, `fallbackPath`) | Webflow-Panel. Tests, die ein Feld über den Code-Namen suchen, finden es jetzt auch über `label[data-prop-name]` (`propInstanceUX`, `normalFieldMenu`, `propBoundsPreview`, `richPreviewRows`, `forwardedProps`, `computedDefaultPlaceholder`, `variantOptions`, `mixedListItems`, `listTranslationRows`, `spreadPanel`, `defaultsPropLabels`, `structure/dynamicBlockSettings`, `structure/dynamicFieldStates`). |
 | `PropTags` hat `groups`, `label`, `labels`, `hidden`; `SETTING_TAG` und `settingTags.TAG_LINE` kennen `@label`, `@label:<sprache>`, `@group:<sprache>`, `@hidden` | `shared/properties/propTags.ts`, `src/features/componentProperties/settingTags.ts` | Neue Tags, aus dem Tooltip herausgehalten. Test `propertySettings` prüft „keine Art-Einstellungen“ jetzt ohne den neuen Block Beschriftung/Abschnitt. |
 | `readsRequestLanguage(expression)` neu exportiert | `src/editor/translationText.ts` | Sprach-Prop aus der Anfrage verstecken. |
+| `RemoteRowPreview` hat optional `media`; eine Listenzeile, deren Typ einen `preview` mit `title` oder `media` hat, heisst nach dem Vorschau-Titel (Kette bis zum Typnamen) statt nach dem Typnamen | `shared/properties/cmsRemoteSchema.ts`, `electron/content/sanitySchema.ts`, `src/features/cms/RemoteListEditor.tsx` (`previewedWords`) | Listenzeilen wie im Studio, mit Bild. |
+| `FileModel` hat `title`/`order`, `Group` `local`, `Column`/`Cell` `breakpoint`; Dateien nach `@order` sortiert; Modus-Spalten heissen „Base/Dark/Light“ statt nach der Klasse | `electron/project/cssVarModel.ts`, `shared/ipc/ipcWire.ts`, `src/ipc/variablesBridge.ts` | Variablen als Collections. Tests `cssVars` („Light,Dark,Brand“), `varsView` („Name\|Light\|Dark“), `varsPanel`, `varsPanelTree`, `variablePlace` (Sammlungsnamen statt Dateinamen) angepasst. |
+| `@media`-Breitenregeln einer Ein-Regel-Gruppe sind Spalten statt eigene Gruppen; `movesForDrop` und „Neue Variable“ lassen Breakpoint-Zellen/-Spalten aus | `withBreakpoints` in `cssVarModel.ts`, `src/features/variables/variableRows.ts`, `VariablesView.tsx` | Breakpoints wie Webflow. |
+| `fileToOpen(files, selected, local = 'shown')` | `src/features/variables/VariablesPanel.tsx` | Lokale Variablen ausblendbar. |
+| Neue Dateien in `studio/scripts/shared-source.json` | `src/features/cms/remoteRowMedia.ts`, `electron/project/cssVarCollections.ts`, `src/features/variables/localVariables.ts` | Sonst baut Stacki Studio nicht. |
 
 
 ## Entwurf: Übersetzungstexte bearbeiten (Astro-Seiten-i18n)
