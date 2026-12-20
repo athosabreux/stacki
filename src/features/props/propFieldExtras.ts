@@ -44,7 +44,38 @@ export interface PropFieldExtra {
    * (src/ui/chipKind/chipHostFacts.ts): each chip's kind, its value for the tooltip, and its Not set state.
    */
   readonly chipFacts?: string;
+  /**
+   * The prop's value is a translation call (`t("card.title")`) the host can read (src/app/shell/translationFields.ts):
+   * the field is the text of the language the canvas shows instead of the code, written to that language's entry.
+   */
+  readonly translation?: PropFieldTranslation;
 }
+
+/**
+ * A translation as a field. `own`: the language shown has its own words (the label takes the accent, as an override
+ * does). `inherited`: it shows the primary language's words, and typing creates its own. `primary`: the language shown
+ * is the primary one, the source the others inherit from.
+ */
+export interface PropFieldTranslation {
+  /** The language's words: its own, or the primary's while it inherits. Empty for an entry that holds no words. */
+  readonly value: string;
+  /** What an empty field stands for: the primary language's words, which the page shows in their place. */
+  readonly placeholder: string;
+  readonly state: 'primary' | 'own' | 'inherited';
+  /** Whose words these are ("Inherited from Deutsch"): the label's tooltip. */
+  readonly note: string;
+  /** The key and the file the words are written to, in the "?" beside the label. */
+  readonly tip: string;
+  /**
+   * Writes the words to the language's entry and says how it went, so words the host refused can be tried again.
+   * Undefined: they cannot be written from here, and `note` says why.
+   */
+  readonly onCommit: ((value: string) => Promise<PropFieldTranslationOutcome>) | undefined;
+  /** Takes the language's own words out again, so it inherits. Undefined where there is nothing to take out. */
+  readonly onReset: (() => void) | undefined;
+}
+
+export type PropFieldTranslationOutcome = 'written' | 'refused';
 
 /**
  * `inherited`: nothing is set here and the label turns orange. `noted`: set here, with something to say about it.

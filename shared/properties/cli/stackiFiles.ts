@@ -62,6 +62,11 @@ export const STACKI_UNSETTABLE: readonly UnsettableEntry[] = [
     reason:
       "Stacki's record of the package.json scripts it added to run lint audits when the site builds: written only by the Audits setting, so Off can restore them.",
   },
+  {
+    path: '.stacki/i18n.json',
+    reason:
+      'Names the translation functions and the dictionary of a multilingual site where the editor cannot recognise them itself (src/editor/translationSettings.ts): written by hand, and the CLI has no schema for it yet.',
+  },
   { path: '.stacki/preview/', reason: 'Generated preview checkouts: rebuilt by the app, ignored by git.' },
   { path: '.stacki/canvas/', reason: 'Generated defaults-preview canvases: created and removed by the app, ignored by git.' },
   { path: '.stacki/io/', reason: 'Write staging and lock files of the document actors, and the CLI undo journal: not settings.' },

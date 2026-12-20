@@ -47,7 +47,7 @@ it was the case the first release never covered (`canvasTextBinding.ts` reads a 
 | A function from a package (`defineContent({…})`), a global (`make()`) | refused: call | refused: call, naming the function and line |
 | A method (`words.join(" ")`), a tagged template (`` html`…` ``), `await fetch(…)` | refused: call | refused: call, naming it and the line |
 | `parse(raw, options)` (a second argument may change the reading) | refused: call | refused: call |
-| `t("key")` where `t` reads `messages[key]` | refused: call | refused: computed, at the line of `messages[key]` |
+| `t("key")` where `t` reads `messages[key]` | refused: call | refused: computed, at the line of `messages[key]`; on a site in several languages it is a translation text (below) |
 | A function that joins its argument (`text + "!"`) | refused: call | refused: concatenation, in the function's file and line |
 | An argument that is a `let` | refused: call | refused: mutable |
 | A YAML block scalar (`|`, `>`) or a scalar folded over lines | — | refused: multiline |
@@ -80,6 +80,49 @@ the entry and refuses unless its field still holds the words the canvas traced; 
 the other way round, recorded as one history command. Studio follows and writes the page's own frontmatter data only (its server
 check, `printedLiterals`, lists each loop item's literal so a role with the text permission may write exactly what the canvas
 offers); it has no collection host.
+
+### Translation texts (fork)
+
+On a site built in several languages (astro.config `i18n`), a translation call is a text of the canvas in the language the
+canvas shows: `{t("nav.home")}`, a frontmatter const set to one (`const title = t("page.title")` printed as `{title}`), and
+a prop fed by one (`<Card heading={t("card.title")} />`). The words are written to that language's entry of the site's
+dictionary. Webflow Localization is the model: the primary language is the source; another language shows the primary's
+words until it has its own, typing there adds its entry, and the Settings panel's "Reset to inherited" removes it.
+
+| Dictionary | Read and written |
+|---|---|
+| Keyed by key: `{ "nav.home": { de: "Start", en: "Home" } }` | The language's string in the key's entry; a missing language is added after the entry's last one |
+| Keyed by language: `{ en: { "nav.home": "Home" }, de: { … } }` (each part written out, a const, or an import) | The key's string in the language's part; a missing key is added after the part's last one |
+| One file per language (`en.json`, `locales/de/common.json`, a path with a hole such as `import.meta.glob('./locales/*.json')`) | That language's file; JSON entries are added (nested groups too) and the file stays valid JSON; a YAML scalar is rewritten, never added |
+
+A call counts when it has exactly one string literal and its name is bound in the frontmatter to an import or to a
+call's result (`const t = useTranslations(lang)`). The function that binding names is read, never run, with the
+functions it calls: only the objects and data files it reads can be the dictionary, the ones it reads into
+(`ui[lang][key]`) before the ones it only names, and each is recognised by the site's language codes alone. An object
+the function never mentions is not a dictionary (`icon('home')` beside `labels = { home: { en, de } }` stays code), and
+two objects it reads that both hold the key are not chosen between. `.stacki/i18n.json` (`{ "functions": ["t"],
+"dictionary": "src/i18n/{locale}.json", "fallback": true }`) names any of the three where the reading is not enough.
+
+| Case | What happens |
+|---|---|
+| A language without an entry | Shows the primary's words (`inherited`); typing adds the entry after the object's last one, with the file's indentation, quotes, comma and line endings; a comment beside the last entry stays with it |
+| `en: ""` | The language's own, empty entry. Where the site falls back with `\|\|` (or the settings say `"fallback": true`) the page shows the primary's words in its place: they are the field's placeholder and what the canvas finds. With `??`, or no fallback that is known, the page shows nothing there |
+| Reset | Removes the entry's own line, its comma, the comment beside it and a note directly above it, never a neighbour's. Comment lines above an entry are a group heading, and stay, when a blank line or the opening brace stands above them or one of them draws a rule (three or more of `─ - = * #`); in doubt the comment stays. Offered only where the function reads the dictionary twice with a fallback between (`ui[lang][key] \|\| ui[defaultLang][key]`, `entry[locale] ?? entry.de`) or the settings say `"fallback": true`, and never for the primary language: in a typed dictionary a missing entry would otherwise break the site. A fallback between anything else (`lang ?? defaultLang`) does not count |
+| `{ en, de: en }` (one object under two names) | Shown as inherited, never written: the write would change the other language |
+| One language nests its keys, another writes them flat | Found under either spelling; a new entry is written as the target language writes its own where each file keeps to one spelling |
+| A JSON file with a byte order mark | The mark is kept; entries are added and removed as in any JSON file |
+
+The same two guards as any bound text hold, and a third: a file that changed since it was read is not written, the typed
+words replace only a literal's bytes, and an added or removed entry is written only when the result parses as cleanly as
+the file did (JSON must still be JSON). A language the editor cannot add an entry for (the dictionary has no part for it, a
+YAML file, an alias) is refused by name (`blocked.missing`). A dynamic key, an entry that is not one plain string, a spread
+that may supply the entry, and a call inside a loop stay code, as before. The Settings panel reads the text again at the
+moment of each write and makes its writes one after another, so two quick edits never meet a stale reading.
+
+Where it lives: `src/editor/translationText.ts`, `translationSource.ts`, `translationSettings.ts` (pure),
+`src/app/model/canvasTranslationText.ts` (canvas targets and the write), `src/app/shell/translationFields.ts` and
+`src/features/props/TranslationField.tsx` (the Settings panel's field), `src/features/siteLocales/canvasLocales.ts` (the
+language shown). Tests: `test/renderer/editor/translationText.test.ts`, `test/renderer/app/canvasTranslationText.test.ts`.
 
 ### Writing a YAML scalar
 

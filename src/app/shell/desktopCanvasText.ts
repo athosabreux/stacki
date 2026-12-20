@@ -12,8 +12,13 @@ import { componentReference } from '../model/componentReference';
 import { DEFAULT_SLOT_FIELD } from '../../../shared/properties/componentDefaults';
 import { projectRelativePath } from '../../lib/projectPath';
 import { assetScopeOf, shownAssetNodes } from '../../editor/richAssetImports';
+import { requestCanvasTextRefresh } from '../../features/preview/canvasTextRefresh';
+import { canvasLocales } from '../../features/siteLocales/canvasLocales';
+import { canvasTranslationEdits, translationPropReader, translationSession, type TranslationHost } from '../model/canvasTranslationText';
+import { translationWords } from './translationWords';
 
-export function desktopCanvasText(app: ShellView, translate: Translator): CanvasTextDocument | undefined {
+/** `settingsIssue` is the canvas's own memory of its last complaint about `.stacki/i18n.json` (canvasTranslationText.ts TranslationHost). */
+export function desktopCanvasText(app: ShellView, translate: Translator, settingsIssue: TranslationHost['settingsIssue']): CanvasTextDocument | undefined {
   const state = app.pageState;
   const file = app.openEditableFile?.path;
   if (!file || !state?.editable || state.parsedFrom !== state.source) {
@@ -39,26 +44,36 @@ export function desktopCanvasText(app: ShellView, translate: Translator): Canvas
   return {
     file: projectRelativePath(app.project.path, file, window.avb.platform),
     projectPath: app.project.path,
-    loadContent: async (document) => [
-      ...(await canvasContentEdits(document, translate('shell.canvasText.sharedContent'))),
-      ...(await canvasBoundEdits(document, host, words)),
-      ...(await canvasPropEdits(document, {
-        label: translate('shell.canvasText.componentText'),
-        projectPath: app.project.path,
-        file,
-        nodes: state.model.nodes,
-        imports: 'imports' in state.model ? state.model.imports : [],
-        frontmatter: state.model.extraFrontmatter,
-        components: app.insertables,
-        relative: (path) => projectRelativePath(app.project.path, path, window.avb.platform),
-        read: readComponent,
-        setProp: (nodeId, prop, value, placement) =>
-          app.setProp(nodeId, prop, value, true, undefined, placement === undefined ? undefined : { [prop]: placement }),
-        bound: boundPropReader(document, host, words),
-        boundList: boundListCounter(document, host),
-        boundCollection: boundCollectionReader(document, host, words),
-      })),
-    ],
+    loadContent: async (document) => {
+      // Translation texts (`t("key")`) in the language the canvas shows; the refusal the tracing gives a const set to
+      // such a call is dropped for each one, since the text is offered here.
+      const session = translationSession(document, host, { locales: canvasLocales.get, settingsIssue }, translationWords(translate));
+      const translated = await canvasTranslationEdits(document, host, translationWords(translate), session);
+      const claimed = new Set(translated.map((edit) => edit.target.path));
+      const traced = (await canvasBoundEdits(document, host, words)).filter((edit) => !claimed.has(edit.target.path));
+      return [
+        ...(await canvasContentEdits(document, translate('shell.canvasText.sharedContent'))),
+        ...translated,
+        ...traced,
+        ...(await canvasPropEdits(document, {
+          label: translate('shell.canvasText.componentText'),
+          projectPath: app.project.path,
+          file,
+          nodes: state.model.nodes,
+          imports: 'imports' in state.model ? state.model.imports : [],
+          frontmatter: state.model.extraFrontmatter,
+          components: app.insertables,
+          relative: (path) => projectRelativePath(app.project.path, path, window.avb.platform),
+          read: readComponent,
+          setProp: (nodeId, prop, value, placement) =>
+            app.setProp(nodeId, prop, value, true, undefined, placement === undefined ? undefined : { [prop]: placement }),
+          // A prop fed by a translation call is read as one first; any other binding is followed as before.
+          bound: translationPropReader({ document, host, words: translationWords(translate), session }, boundPropReader(document, host, words)),
+          boundList: boundListCounter(document, host),
+          boundCollection: boundCollectionReader(document, host, words),
+        })),
+      ];
+    },
     source: state.source,
     nodes: state.model.nodes,
     pathFor: app.pathFor,
@@ -113,7 +128,7 @@ async function readComponent(path: string): Promise<ComponentSource | undefined>
 
 // The data modules a page's text comes from, read and written under the project
 // root. A write is one undo step on the same history the page's edits use.
-function boundTextHost(app: ShellView): BoundTextHost {
+export function boundTextHost(app: ShellView): BoundTextHost {
   const root = app.project.path;
   const separator = root.includes('\\') ? '\\' : '/';
   const absolute = (rel: string) => `${root}${separator}${rel.split('/').join(separator)}`;
@@ -123,6 +138,8 @@ function boundTextHost(app: ShellView): BoundTextHost {
       throw new Error(`${file} changed on disk`);
     }
     await writeText(root, file, next);
+    // The catalog and the Settings panel read these files: a write, its Undo and its Redo each ask for a fresh reading.
+    requestCanvasTextRefresh();
   };
   return {
     readModule: async (fromFile, spec) => {
