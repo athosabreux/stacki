@@ -182,6 +182,7 @@ function projectBridge() {
     importPastedImages: invoke('assets:importPasted'),
     moveAsset: invoke('assets:move'),
     convertAsset: invoke('assets:convert'),
+    replaceImageStack: invoke('assets:replaceStack'),
     renameAsset: invoke('assets:rename'),
     deleteAsset: invoke('assets:delete'),
     mkdirAssets: invoke('assets:mkdir'),

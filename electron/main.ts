@@ -11,6 +11,7 @@ import { SanityLogin } from './content/sanityLogin';
 import { cmsPreviewEnvironment } from './content/cmsPreviewEnvironment';
 import { registerProjectMetadataHandlers } from './handlers/projectMetadataHandlers';
 import { registerImageConversionHandler } from './handlers/imageConversionHandler';
+import { registerImageVariantHandlers } from './handlers/imageVariantHandlers';
 import { registerGitRepositoryHandlers } from './handlers/gitRepositoryHandlers';
 import { listenForPreviewFailures } from './preview/previewFailure';
 import { attachWindowRecovery, type WindowRecovery } from './app/windowRecovery';
@@ -1546,6 +1547,7 @@ registerBreakpointSyncHandlers(host);
 registerGitHandlers(host);
 registerGitRepositoryHandlers(host);
 registerImageConversionHandler(host);
+registerImageVariantHandlers(host);
 registerPageHandlers(host, { current: () => devServers.current(), restart: (projectPath) => devServers.restartForNewIntegration(projectPath) });
 registerDesignModeHandlers(host, { appDataRoot: app.getPath('userData'), onQuit: (listener) => app.on('will-quit', listener), platform: process.platform }); // Design mode (experimental): docs/design-mode/REMOVE.md
 registerPageTemplateHandlers(

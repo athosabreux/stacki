@@ -132,4 +132,7 @@ export const messages = {
   'error.thumbnails.noDependencies': '이 프로젝트에는 아직 의존성이 설치되지 않았습니다.',
   'error.project.yarnPlugAndPlay':
     '이 프로젝트의 패키지는 Yarn Plug’n’Play로 설치되어 있어 Stacki에서 아직 미리 볼 수 없습니다. .yarnrc.yml에서 nodeLinker를 node-modules로 설정하고 다시 설치한 뒤 다시 여세요.',
+  'error.images.busy': '다른 이미지 작업이 실행 중입니다. 끝난 후 다시 시도하세요.',
+  'error.images.stackSource': '스택을 교체할 PNG, JPEG, WebP, AVIF 또는 TIFF 이미지를 선택하세요.',
+  'error.images.stackUnsupported': '{name}은(는) 새 이미지로 다시 만들 수 없습니다. PNG, JPEG, WebP, AVIF 파일만 가능합니다.',
 } as const satisfies CatalogOf<MessageKey>;

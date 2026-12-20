@@ -20,8 +20,14 @@ import {
   readAssetListing,
   renameAsset,
   replaceAsset,
+  replaceImageStack,
   uploadAssets,
 } from './assetPanelBridge';
+import { NO_STACKS, buildAssetStacks, stackRole, stackedFiles, type AssetStack, type StackRole } from './assetStacks';
+import { AssetStackMarks } from './AssetStackMarks';
+import { encodingOfExtension } from '../../../shared/properties/imageVariants';
+import { canConvertAssets } from '../../ipc/editorEnvironment';
+import { choiceDialog } from '../../ui/ConfirmDialog';
 import { ChevronRightIcon, CompressIcon, CopyIcon, FolderIcon, FolderPlusIcon, TrashIcon, UploadCloudIcon, UploadIcon } from '../../ui/Icons';
 import { AssetSources, type SourceNavigation } from './AssetSources';
 import { copyLink, localAssetLink } from './assetLinks';
@@ -228,7 +234,8 @@ interface AssetActions {
   readonly makeDirectory: (name: string) => Promise<void>;
   readonly commitRename: (entry: AssetPanelEntry, value: string) => void;
   readonly remove: (file: AssetFile) => void;
-  readonly replace: (file: AssetFile) => void;
+  /** Replaces a file; one in a stack of size variants may instead replace the whole stack (asked first). */
+  readonly replace: (file: AssetFile, stack: AssetStack | undefined) => void;
   /** A drop's handler: files from the computer upload, and a dragged asset moves unless `moves` is false (the All assets grid). */
   readonly dropInto: (destinationRel: string, options?: { readonly moves: boolean }) => React.DragEventHandler<HTMLElement>;
   readonly dragOverInto: (destinationRel: string) => React.DragEventHandler<HTMLElement>;
@@ -266,7 +273,7 @@ function useAssetActions(props: AssetsPanelProps, state: AssetPanelState): Asset
   const dropInto = useDropInto(project.path, showToast, setDragTarget, move);
   const dragOverInto = useDragOverInto(setDragTarget, acceptsDrop);
   const dragOverFiles = useDragOverInto(setDragTarget, acceptsFiles);
-  const replace = useCallback(
+  const replaceOne = useCallback(
     (file: AssetFile): void => {
       void replaceAsset(project.path, file.rel).then((result) => {
         if (!result.ok) {
@@ -277,6 +284,12 @@ function useAssetActions(props: AssetsPanelProps, state: AssetPanelState): Asset
       });
     },
     [project.path, showToast, translate, translateDescribed],
+  );
+  const replace = useCallback(
+    (file: AssetFile, stack: AssetStack | undefined): void => {
+      void replaceWithStackChoice(file, stack, { projectPath: project.path, showToast, translate, replaceOne });
+    },
+    [project.path, showToast, translate, replaceOne],
   );
   return { pickUpload, makeDirectory, commitRename, remove, replace, dropInto, dragOverInto, dragOverFiles };
 }
@@ -561,6 +574,7 @@ function AssetPanelBody({
         folders={visible.folders}
         files={visible.files}
         view={choice.view}
+        groupVariants={choice.groupVariants}
         search={{ searching, query, acrossFolders: visible.acrossFolders }}
       />
       <AssetFooter
@@ -728,6 +742,7 @@ function AssetContents({
   folders,
   files,
   view,
+  groupVariants,
   search,
 }: {
   readonly props: AssetsPanelProps;
@@ -737,9 +752,18 @@ function AssetContents({
   readonly folders: readonly AssetPanelEntry[];
   readonly files: readonly AssetFile[];
   readonly view: AssetView;
+  /** Whether size variants of one image show as one stack (the footer's view menu turns it off). */
+  readonly groupVariants: boolean;
   readonly search: { readonly searching: boolean; readonly query: string; readonly acrossFolders: boolean };
 }) {
   const translate = useTranslate();
+  // Stacks are built from the files already filtered and sorted, so a search still finds a single variant.
+  const stacks = useMemo(() => (groupVariants ? buildAssetStacks(files) : NO_STACKS), [groupVariants, files]);
+  const [openStacks, setOpenStacks] = useState<ReadonlySet<string>>(() => new Set());
+  const drawn = useMemo(() => stackedFiles(files, stacks, openStacks), [files, stacks, openStacks]);
+  const toggleStack = useCallback((stack: AssetStack): void => {
+    setOpenStacks((previous) => (previous.has(stack.key) ? new Set([...previous].filter((key) => key !== stack.key)) : new Set([...previous, stack.key])));
+  }, []);
   // The body is state, not a ref: the item list measures against it in a layout effect, which runs before this
   // ancestor's ref is attached (AssetItems.tsx, `scroller`). Setting the state re-renders once with the element.
   const [scroller, setScroller] = useState<HTMLDivElement | undefined>(undefined);
@@ -785,7 +809,7 @@ function AssetContents({
       ))}
       <AssetItems
         view={view}
-        items={files}
+        items={drawn}
         label={translate('assets.items.label')}
         grid={look.grid}
         scroller={scroller}
@@ -801,6 +825,8 @@ function AssetContents({
             actions={actions}
             showPath={search.acrossFolders}
             onShowInFolder={flatScope ? showInFolder : undefined}
+            stack={stackRole(file, stacks, openStacks)}
+            onToggleStack={toggleStack}
           />
         )}
       />
@@ -956,6 +982,8 @@ function AssetTile({
   actions,
   showPath,
   onShowInFolder,
+  stack,
+  onToggleStack,
 }: {
   readonly file: AssetFile;
   readonly view: AssetView;
@@ -968,6 +996,9 @@ function AssetTile({
   readonly showPath: boolean;
   /** The All assets grid's way to the file's folder; absent in the folder view, where the file is already in it. */
   readonly onShowInFolder: ((file: AssetFile) => void) | undefined;
+  /** What the file is to a stack of size variants: its head (with the count), a variant in an open stack, or nothing. */
+  readonly stack: StackRole;
+  readonly onToggleStack: (stack: AssetStack) => void;
 }) {
   const translate = useTranslate();
   if (!props.pick && state.batch.selecting) {
@@ -977,7 +1008,7 @@ function AssetTile({
   return (
     <div
       {...slot}
-      className={`asset-tile asset-tile-${view} ${props.pick ? 'pickable' : ''} ${props.pick?.current === file.rel ? 'selected' : ''}`}
+      className={`asset-tile asset-tile-${view} ${props.pick ? 'pickable' : ''} ${props.pick?.current === file.rel ? 'selected' : ''} ${stackClass(stack)}`}
       draggable={state.renaming !== file.rel}
       onDragStart={(event) => startAssetDrag(event, file.rel)}
       data-tooltip={assetTitle(file, { editable, picking: Boolean(props.pick) }, translate)}
@@ -994,6 +1025,7 @@ function AssetTile({
           }
         }}
       />
+      <AssetStackMarks file={file} role={stack} onToggle={onToggleStack} />
       <div className="asset-tile-text">
         {state.renaming === file.rel ? (
           <RenameInput entry={file} onCommit={actions.commitRename} />
@@ -1017,7 +1049,11 @@ function AssetTile({
               ? []
               : [{ label: translate('assets.tile.showInFolder'), icon: <FolderOpenIcon size={13} />, onSelect: () => onShowInFolder(file) }]),
             ...(convertible(file) ? conversionMenu(file, state.batch, translate) : []),
-            { label: translate('assets.tile.replace'), icon: <UploadIcon size={13} />, onSelect: () => actions.replace(file) },
+            {
+              label: translate('assets.tile.replace'),
+              icon: <UploadIcon size={13} />,
+              onSelect: () => actions.replace(file, stack.kind === 'none' ? undefined : stack.stack),
+            },
             {
               label: translate('assets.delete.action'),
               icon: <TrashIcon size={13} />,
@@ -1098,4 +1134,64 @@ function clearInput(inputElement: HTMLInputElement): void {
 
 function conversionMenu(file: AssetFile, batch: AssetBatch, translate: Translator) {
   return [{ label: translate('assets.tile.compress'), icon: <CompressIcon size={13} />, onSelect: () => batch.setCompression([file]) }];
+}
+
+function stackClass(role: StackRole): string {
+  switch (role.kind) {
+    case 'none':
+      return '';
+    case 'head':
+      return role.open ? 'asset-stack-head is-open' : 'asset-stack-head';
+    case 'member':
+      return 'asset-stack-member';
+    default: {
+      const exhaustive: never = role;
+      return exhaustive;
+    }
+  }
+}
+
+/**
+ * Replace on a file of a stack asks first (Lightroom-style): this file only, or every file of the stack from the new
+ * picture at each file's own width and format, under the same names (electron/project/imageVariants.ts). A stack holding
+ * a file the encoder cannot write (SVG, GIF, TIFF), or a host without an encoder, replaces the one file as before.
+ */
+async function replaceWithStackChoice(
+  file: AssetFile,
+  stack: AssetStack | undefined,
+  context: { readonly projectPath: string; readonly showToast: Toast; readonly translate: Translator; readonly replaceOne: (file: AssetFile) => void },
+): Promise<void> {
+  const { translate } = context;
+  const regenerable =
+    stack !== undefined &&
+    canConvertAssets &&
+    stack.members.every((member) => encodingOfExtension(member.name.slice(member.name.lastIndexOf('.') + 1)) !== undefined);
+  if (!regenerable) {
+    context.replaceOne(file);
+    return;
+  }
+  const answer = await choiceDialog({
+    title: translate('assets.replace.stackTitle', { name: file.name }),
+    body: translate('assets.replace.stackBody', { count: stack.members.length }),
+    choices: [
+      { id: 'file', label: translate('assets.replace.single'), hint: translate('assets.replace.singleHint', { name: file.name }) },
+      { id: 'stack', label: translate('assets.replace.stack'), hint: translate('assets.replace.stackHint'), recommended: true },
+    ],
+  });
+  if (answer === 'file') {
+    context.replaceOne(file);
+    return;
+  }
+  if (answer !== 'stack') {
+    return;
+  }
+  const result = await replaceImageStack(
+    context.projectPath,
+    stack.members.map((member) => member.rel),
+  );
+  if (!result.ok) {
+    context.showToast(result.error, 'error');
+  } else if (result.value.replaced > 0) {
+    context.showToast(translate('assets.toast.stackReplaced', { name: stack.head.name, count: result.value.replaced }), 'success');
+  }
 }

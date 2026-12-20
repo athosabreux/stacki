@@ -3,7 +3,7 @@
  * files, not part of the site, so they live in this app's local storage (as the insert palette's folder
  * pill does, src/features/palette/insertPreferences.ts), never in a tracked `.stacki/` file.
  *
- * Stored as one short list of [project, { view, sort }] pairs, newest first. Opening many projects
+ * Stored as one short list of [project, { view, sort, groupVariants }] pairs, newest first. Opening many projects
  * forgets the least recently changed first; that bounds the list, never a project's assets. Storage is
  * shared with every earlier build, so what it holds is parsed like any input, and missing, full or
  * blocked storage falls back to the defaults without ever stopping the panel from drawing.
@@ -26,9 +26,11 @@ export const ASSET_VIEW_PROJECTS_MAX = 50;
 export interface AssetViewChoice {
   readonly view: AssetView;
   readonly sort: AssetSort;
+  /** Whether size variants of one image show as one stack (assetStacks.ts). */
+  readonly groupVariants: boolean;
 }
 
-export const ASSET_VIEW_CHOICE_DEFAULT: AssetViewChoice = { view: ASSET_VIEW_DEFAULT, sort: ASSET_SORT_DEFAULT };
+export const ASSET_VIEW_CHOICE_DEFAULT: AssetViewChoice = { view: ASSET_VIEW_DEFAULT, sort: ASSET_SORT_DEFAULT, groupVariants: true };
 
 export type StoredAssetViews = ReadonlyArray<readonly [string, AssetViewChoice]>;
 
@@ -40,7 +42,12 @@ function parseChoice(stored: unknown): AssetViewChoice | undefined {
   }
   const view: unknown = Reflect.get(stored, 'view');
   const sort: unknown = Reflect.get(stored, 'sort');
-  return isAssetView(view) && isAssetSort(sort) ? { view, sort } : undefined;
+  // Builds before stacks stored no `groupVariants`; their choice is kept, with stacks on as the default.
+  const groupVariants: unknown = Reflect.get(stored, 'groupVariants');
+  if (!isAssetView(view) || !isAssetSort(sort)) {
+    return undefined;
+  }
+  return { view, sort, groupVariants: typeof groupVariants === 'boolean' ? groupVariants : ASSET_VIEW_CHOICE_DEFAULT.groupVariants };
 }
 
 const SPEC: ProjectPreferenceSpec<AssetViewChoice> = { storageKey: ASSET_VIEWS_KEY, projectsMax: ASSET_VIEW_PROJECTS_MAX, parseValue: parseChoice };

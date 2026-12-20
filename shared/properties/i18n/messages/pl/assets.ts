@@ -281,4 +281,16 @@ export const messages = {
   'assets.view.label': 'Widok: {view}',
   'assets.view.list': 'Lista',
   'assets.view.menu': 'Widok zasobów',
+  'assets.view.groupVariants': 'Grupuj warianty rozmiaru',
+  'assets.stack.expand': 'Pokaż warianty rozmiaru (pliki: {count})',
+  'assets.stack.collapse': 'Ukryj warianty rozmiaru',
+  'assets.stack.original': 'Oryginał',
+  'assets.replace.stackTitle': 'Zastąp {name}',
+  'assets.replace.stackBody': 'Ten plik należy do stosu wariantów rozmiaru (pliki w stosie: {count}).',
+  'assets.replace.single': 'Zastąp tylko ten plik',
+  'assets.replace.singleHint': 'Zmienia się tylko {name}; pozostałe rozmiary zachowują stary obraz.',
+  'assets.replace.stack': 'Zastąp cały stos',
+  'assets.replace.stackHint':
+    'Każdy rozmiar zostanie utworzony na nowo z nowego obrazu, z własną szerokością, formatem i nazwą, więc wszystkie strony dalej działają.',
+  'assets.toast.stackReplaced': 'Zastąpiono stos {name} (zaktualizowane pliki: {count}).',
 } as const satisfies CatalogOf<MessageKey>;

@@ -79,6 +79,7 @@ import type { InstructionListing, InstructionWriteResult } from '../properties/i
 import type { LengthUnit } from '../properties/lengthUnit';
 import type { SelectorRemoval, SelectorReport } from '../properties/selectorUsage';
 import type { ConversionResult } from './assetConversion';
+import type { StackReplaceResult } from './assetVariants';
 import type { CommitDiffResult } from './gitCommitDiff';
 import type { CommitAvatarResult } from './commitAvatars';
 import type { GitHubUserSearchResult } from './githubUserSearch';
@@ -272,6 +273,7 @@ export interface IpcResults extends AiResults, AgentResults, FileExplorerResults
   readonly 'assets:writeText': {
     readonly ok: true;
   };
+  readonly 'assets:replaceStack': StackReplaceResult;
   readonly 'cms:assetRef':
     | {
         readonly value: string;

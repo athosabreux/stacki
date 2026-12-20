@@ -134,4 +134,7 @@ export const messages = {
   'error.thumbnails.noDependencies': 'इस प्रोजेक्ट में अभी कोई डिपेंडेंसी इंस्टॉल नहीं है।',
   'error.project.yarnPlugAndPlay':
     'इस प्रोजेक्ट के पैकेज Yarn Plug’n’Play से इंस्टॉल हुए हैं, जिसका प्रीव्यू Stacki अभी नहीं दिखा सकता। .yarnrc.yml में nodeLinker को node-modules करें, फिर से इंस्टॉल करें और प्रोजेक्ट दोबारा खोलें।',
+  'error.images.busy': 'एक और इमेज कार्य चल रहा है। उसके पूरा होने पर फिर से कोशिश करें।',
+  'error.images.stackSource': 'स्टैक बदलने के लिए PNG, JPEG, WebP, AVIF या TIFF तस्वीर चुनें।',
+  'error.images.stackUnsupported': '{name} को नई तस्वीर से दोबारा नहीं बनाया जा सकता: यह केवल PNG, JPEG, WebP और AVIF फ़ाइलों के साथ संभव है।',
 } as const satisfies CatalogOf<MessageKey>;

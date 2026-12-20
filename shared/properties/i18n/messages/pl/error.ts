@@ -141,4 +141,7 @@ export const messages = {
   'error.thumbnails.noDependencies': 'Ten projekt nie ma jeszcze zainstalowanych zależności.',
   'error.project.yarnPlugAndPlay':
     'Pakiety tego projektu zainstalowano przez Yarn Plug’n’Play, którego Stacki nie potrafi jeszcze wyświetlić. Ustaw nodeLinker na node-modules w .yarnrc.yml, zainstaluj ponownie i otwórz projekt.',
+  'error.images.busy': 'Trwa inne zadanie na obrazach. Spróbuj ponownie, gdy się zakończy.',
+  'error.images.stackSource': 'Wybierz obraz PNG, JPEG, WebP, AVIF lub TIFF, aby zastąpić stos.',
+  'error.images.stackUnsupported': 'Nie można utworzyć {name} na nowo z nowego obrazu: da się to zrobić tylko z plikami PNG, JPEG, WebP i AVIF.',
 } as const satisfies CatalogOf<MessageKey>;

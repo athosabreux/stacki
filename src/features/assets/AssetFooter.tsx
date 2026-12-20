@@ -101,7 +101,7 @@ export function sortEntriesOf(
 }
 
 export function viewEntries(choice: AssetViewChoice, translate: Translator, onChange: (next: AssetViewChoice) => void): readonly MenuEntry[] {
-  return ASSET_VIEWS.map((view): MenuEntry => ({
+  const views = ASSET_VIEWS.map((view): MenuEntry => ({
     kind: 'item',
     id: `view-${view}`,
     label: viewText(view, translate),
@@ -109,6 +109,18 @@ export function viewEntries(choice: AssetViewChoice, translate: Translator, onCh
     checked: view === choice.view,
     onSelect: () => onChange({ ...choice, view }),
   }));
+  // Size variants of one image (hero-400.avif, hero-800.avif) as one stack, in every view (assetStacks.ts).
+  return [
+    ...views,
+    { kind: 'divider', id: 'view-divider' },
+    {
+      kind: 'toggle',
+      id: 'view-group-variants',
+      label: translate('assets.view.groupVariants'),
+      on: choice.groupVariants,
+      onChange: (groupVariants) => onChange({ ...choice, groupVariants }),
+    },
+  ];
 }
 
 function sortText(sort: AssetSort, translate: Translator): string {

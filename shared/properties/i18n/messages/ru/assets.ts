@@ -281,4 +281,16 @@ export const messages = {
   'assets.view.label': 'Вид: {view}',
   'assets.view.list': 'Список',
   'assets.view.menu': 'Вид ресурсов',
+  'assets.view.groupVariants': 'Группировать варианты размера',
+  'assets.stack.expand': 'Показать варианты размера (файлов: {count})',
+  'assets.stack.collapse': 'Скрыть варианты размера',
+  'assets.stack.original': 'Оригинал',
+  'assets.replace.stackTitle': 'Заменить {name}',
+  'assets.replace.stackBody': 'Этот файл входит в стопку вариантов размера (файлов в стопке: {count}).',
+  'assets.replace.single': 'Заменить только этот файл',
+  'assets.replace.singleHint': 'Изменится только {name}; остальные размеры сохранят старое изображение.',
+  'assets.replace.stack': 'Заменить всю стопку',
+  'assets.replace.stackHint':
+    'Каждый размер создаётся заново из нового изображения — с той же шириной, форматом и именем, поэтому все страницы продолжают работать.',
+  'assets.toast.stackReplaced': 'Стопка {name} заменена (обновлено файлов: {count}).',
 } as const satisfies CatalogOf<MessageKey>;

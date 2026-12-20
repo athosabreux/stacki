@@ -139,4 +139,7 @@ export const messages = {
   'error.thumbnails.noDependencies': 'Ce projet n’a pas encore de dépendances installées.',
   'error.project.yarnPlugAndPlay':
     'Les paquets de ce projet ont été installés avec Yarn Plug’n’Play, que Stacki ne peut pas encore prévisualiser. Réglez nodeLinker sur node-modules dans .yarnrc.yml, réinstallez puis rouvrez le projet.',
+  'error.images.busy': 'Un autre traitement d’image est en cours. Réessayez quand il sera terminé.',
+  'error.images.stackSource': 'Choisissez une image PNG, JPEG, WebP, AVIF ou TIFF pour remplacer la pile.',
+  'error.images.stackUnsupported': '{name} ne peut pas être recréé à partir d’une nouvelle image : seuls les fichiers PNG, JPEG, WebP et AVIF le peuvent.',
 } as const satisfies CatalogOf<MessageKey>;

@@ -133,6 +133,9 @@ export const messages = {
   'error.thumbnails.noDependencies': 'This project has no dependencies installed yet.',
   'error.project.yarnPlugAndPlay':
     'This project’s packages were installed with Yarn Plug’n’Play, which Stacki can’t preview yet. Set nodeLinker to node-modules in .yarnrc.yml, install again and reopen.',
+  'error.images.busy': 'Another image job is running. Try again when it finishes.',
+  'error.images.stackSource': 'Choose a PNG, JPEG, WebP, AVIF or TIFF image to replace the stack with.',
+  'error.images.stackUnsupported': '{name} cannot be made again from a new picture: only PNG, JPEG, WebP and AVIF files can.',
 } as const satisfies CatalogOf<`error.${string}`>;
 
 export type MessageKey = keyof typeof messages;

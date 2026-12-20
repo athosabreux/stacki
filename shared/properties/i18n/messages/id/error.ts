@@ -133,4 +133,7 @@ export const messages = {
   'error.thumbnails.noDependencies': 'Proyek ini belum memiliki dependensi yang terinstal.',
   'error.project.yarnPlugAndPlay':
     'Paket proyek ini dipasang dengan Yarn Plug’n’Play, yang belum bisa dipratinjau Stacki. Setel nodeLinker ke node-modules di .yarnrc.yml, pasang ulang, lalu buka kembali.',
+  'error.images.busy': 'Ada tugas gambar lain yang sedang berjalan. Coba lagi setelah selesai.',
+  'error.images.stackSource': 'Pilih gambar PNG, JPEG, WebP, AVIF, atau TIFF untuk mengganti tumpukan.',
+  'error.images.stackUnsupported': '{name} tidak dapat dibuat ulang dari gambar baru: hanya file PNG, JPEG, WebP, dan AVIF yang bisa.',
 } as const satisfies CatalogOf<MessageKey>;

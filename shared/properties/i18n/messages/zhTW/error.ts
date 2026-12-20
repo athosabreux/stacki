@@ -131,4 +131,7 @@ export const messages = {
   'error.thumbnails.noDependencies': '此專案尚未安裝任何相依套件。',
   'error.project.yarnPlugAndPlay':
     '此專案的套件是用 Yarn Plug’n’Play 安裝的，Stacki 目前還無法預覽。請在 .yarnrc.yml 中將 nodeLinker 設為 node-modules，重新安裝後再開啟。',
+  'error.images.busy': '另一個圖片工作正在執行。請在完成後再試一次。',
+  'error.images.stackSource': '請選擇一張 PNG、JPEG、WebP、AVIF 或 TIFF 圖片來取代該堆疊。',
+  'error.images.stackUnsupported': '無法用新圖片重新產生 {name}：只有 PNG、JPEG、WebP 和 AVIF 檔案可以。',
 } as const satisfies CatalogOf<MessageKey>;

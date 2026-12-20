@@ -138,4 +138,7 @@ export const messages = {
   'error.thumbnails.noDependencies': 'בפרויקט הזה עדיין לא הותקנו תלויות.',
   'error.project.yarnPlugAndPlay':
     'החבילות של הפרויקט הותקנו עם Yarn Plug’n’Play, ו-Stacki עדיין לא יכולה להציג לו תצוגה מקדימה. הגדירו את nodeLinker ל-node-modules בקובץ ‎.yarnrc.yml, התקינו שוב ופתחו מחדש.',
+  'error.images.busy': 'משימת תמונה אחרת פועלת. נסו שוב כשהיא תסתיים.',
+  'error.images.stackSource': 'בחרו תמונת PNG,‏ JPEG,‏ WebP,‏ AVIF או TIFF כדי להחליף את הערימה.',
+  'error.images.stackUnsupported': 'אי אפשר ליצור מחדש את {name} מתמונה חדשה: זה אפשרי רק בקובצי PNG,‏ JPEG,‏ WebP ו-AVIF.',
 } as const satisfies CatalogOf<MessageKey>;

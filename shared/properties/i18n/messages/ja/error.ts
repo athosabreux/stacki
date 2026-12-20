@@ -133,4 +133,7 @@ export const messages = {
   'error.thumbnails.noDependencies': 'このプロジェクトにはまだ依存関係がインストールされていません。',
   'error.project.yarnPlugAndPlay':
     'このプロジェクトのパッケージは Yarn Plug’n’Play でインストールされていて、Stacki はまだプレビューできません。.yarnrc.yml の nodeLinker を node-modules にして、インストールし直してから開き直してください。',
+  'error.images.busy': '別の画像処理が実行中です。終了してからもう一度お試しください。',
+  'error.images.stackSource': 'スタックを置き換える PNG、JPEG、WebP、AVIF、または TIFF 画像を選択してください。',
+  'error.images.stackUnsupported': '{name} は新しい画像から作り直せません。作り直せるのは PNG、JPEG、WebP、AVIF ファイルだけです。',
 } as const satisfies CatalogOf<MessageKey>;

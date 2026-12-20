@@ -1,4 +1,5 @@
 import { parseConversionResult, type ImageFormat } from '../../../shared/ipc/assetConversion';
+import { parseStackReplaceResult } from '../../../shared/ipc/assetVariants';
 import type { Parser } from '../../../shared/core/boundary';
 import type { Result } from '../../../shared/core/result';
 import type { WireAssetEntry } from '../../../shared/ipc/ipcResults';
@@ -224,4 +225,10 @@ async function request<Value>(parse: Parser<Value>, invoke: () => Promise<unknow
 export function convertAsset(projectPath: string, rel: string, format: ImageFormat) {
   const payload = parseIpcPayload('assets:convert', { projectPath, rel, format });
   return request(parseConversionResult, () => window.avb.convertAsset(payload));
+}
+
+/** Asks for a new picture and rewrites every file of a stack from it, keeping names, widths and formats; 0 when cancelled. */
+export function replaceImageStack(projectPath: string, rels: readonly string[]) {
+  const payload = parseIpcPayload('assets:replaceStack', { projectPath: toProjectPath(projectPath), rels });
+  return request(parseStackReplaceResult, () => window.avb.replaceImageStack(payload));
 }

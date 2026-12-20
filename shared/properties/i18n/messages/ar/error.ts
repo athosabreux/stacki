@@ -144,4 +144,7 @@ export const messages = {
   'error.thumbnails.noDependencies': 'لم تُثبَّت أي تبعيات في هذا المشروع بعد.',
   'error.project.yarnPlugAndPlay':
     'ثُبّتت حزم هذا المشروع باستخدام Yarn Plug’n’Play، ولا يستطيع Stacki معاينته بعد. اضبط nodeLinker على node-modules في ‎.yarnrc.yml ثم أعد التثبيت وافتح المشروع من جديد.',
+  'error.images.busy': 'هناك مهمة صور أخرى قيد التشغيل. حاول مرة أخرى عند انتهائها.',
+  'error.images.stackSource': 'اختر صورة PNG أو JPEG أو WebP أو AVIF أو TIFF لاستبدال المجموعة بها.',
+  'error.images.stackUnsupported': 'لا يمكن إعادة إنشاء {name} من صورة جديدة: هذا ممكن فقط لملفات PNG وJPEG وWebP وAVIF.',
 } as const satisfies CatalogOf<MessageKey>;

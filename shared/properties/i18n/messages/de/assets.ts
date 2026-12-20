@@ -271,4 +271,16 @@ export const messages = {
   'assets.view.label': 'Ansicht: {view}',
   'assets.view.list': 'Liste',
   'assets.view.menu': 'Asset-Ansicht',
+  'assets.view.groupVariants': 'Größenvarianten gruppieren',
+  'assets.stack.expand': 'Größenvarianten zeigen (Dateien: {count})',
+  'assets.stack.collapse': 'Größenvarianten ausblenden',
+  'assets.stack.original': 'Original', // same
+  'assets.replace.stackTitle': '{name} ersetzen',
+  'assets.replace.stackBody': 'Diese Datei gehört zu einem Stapel von Größenvarianten (Dateien im Stapel: {count}).',
+  'assets.replace.single': 'Nur diese Datei ersetzen',
+  'assets.replace.singleHint': 'Nur {name} ändert sich; die anderen Größen behalten das alte Bild.',
+  'assets.replace.stack': 'Ganzen Stapel ersetzen',
+  'assets.replace.stackHint':
+    'Jede Größe wird aus dem neuen Bild neu erzeugt, in ihrer eigenen Breite und ihrem Format und unter ihrem Namen, sodass alle Seiten weiter funktionieren.',
+  'assets.toast.stackReplaced': 'Stapel von {name} ersetzt (aktualisierte Dateien: {count}).',
 } as const satisfies CatalogOf<MessageKey>;

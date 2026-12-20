@@ -133,4 +133,7 @@ export const messages = {
   'error.thumbnails.noDependencies': 'Bu projede henüz bağımlılık yüklü değil.',
   'error.project.yarnPlugAndPlay':
     'Bu projenin paketleri Yarn Plug’n’Play ile kurulmuş; Stacki bunun önizlemesini henüz gösteremiyor. .yarnrc.yml dosyasında nodeLinker değerini node-modules yapın, yeniden kurun ve projeyi tekrar açın.',
+  'error.images.busy': 'Başka bir görsel işlemi sürüyor. Bittiğinde yeniden deneyin.',
+  'error.images.stackSource': 'Yığını değiştirmek için bir PNG, JPEG, WebP, AVIF veya TIFF görseli seçin.',
+  'error.images.stackUnsupported': '{name} yeni bir görselden yeniden oluşturulamaz: bu yalnızca PNG, JPEG, WebP ve AVIF dosyalarında mümkündür.',
 } as const satisfies CatalogOf<MessageKey>;

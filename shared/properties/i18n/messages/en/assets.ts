@@ -268,6 +268,17 @@ export const messages = {
   'assets.view.label': 'View: {view}',
   'assets.view.list': 'List',
   'assets.view.menu': 'Asset view',
+  'assets.view.groupVariants': 'Group size variants',
+  'assets.stack.expand': 'Show size variants (files: {count})',
+  'assets.stack.collapse': 'Hide size variants',
+  'assets.stack.original': 'Original',
+  'assets.replace.stackTitle': 'Replace {name}',
+  'assets.replace.stackBody': 'This file belongs to a stack of size variants (files in the stack: {count}).',
+  'assets.replace.single': 'Replace this file only',
+  'assets.replace.singleHint': 'Only {name} changes; the other sizes keep the old picture.',
+  'assets.replace.stack': 'Replace whole stack',
+  'assets.replace.stackHint': 'Every size is made again from the new picture, at its own width and format and under its own name, so every page keeps working.',
+  'assets.toast.stackReplaced': 'Replaced the stack of {name} (files updated: {count}).',
 } as const satisfies CatalogOf<`assets.${string}`>;
 
 export type MessageKey = keyof typeof messages;

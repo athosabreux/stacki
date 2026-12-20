@@ -404,6 +404,8 @@ export const IPC_PAYLOADS = {
   'assets:importPasted': object({ ...project, use: parsePasteImageUse, images: parsePasteImportImages }),
   'assets:upload': object({ ...project, destRel: pathText, filePaths: optional(list(pathText)) }),
   'assets:writeText': object({ ...relative, text }),
+  // Rewrites every file of a stack of size variants from one new picture (shared/ipc/assetVariants.ts).
+  'assets:replaceStack': object({ ...project, rels: list(parseImagePath) }),
   'cms:assetRef': object({ ...relative, assetRel: pathText }),
   // A data file's plain variables: read them, or add, remove or restore one (shared/properties/cmsConstants.ts).
   'cms:constants': object({ ...relative }),

@@ -141,4 +141,7 @@ export const messages = {
   'error.thumbnails.noDependencies': 'В этом проекте ещё не установлены зависимости.',
   'error.project.yarnPlugAndPlay':
     'Пакеты проекта установлены через Yarn Plug’n’Play, а Stacki пока не умеет показывать такой предпросмотр. Задайте в .yarnrc.yml nodeLinker: node-modules, переустановите пакеты и откройте проект снова.',
+  'error.images.busy': 'Уже выполняется другая операция с изображениями. Повторите попытку, когда она завершится.',
+  'error.images.stackSource': 'Выберите изображение PNG, JPEG, WebP, AVIF или TIFF, чтобы заменить стопку.',
+  'error.images.stackUnsupported': '{name} нельзя создать заново из нового изображения: это возможно только для файлов PNG, JPEG, WebP и AVIF.',
 } as const satisfies CatalogOf<MessageKey>;

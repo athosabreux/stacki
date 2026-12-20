@@ -1,4 +1,5 @@
 import type { ImageFormat } from '../../../shared/ipc/assetConversion';
+import type { StackReplaceResult } from '../../../shared/ipc/assetVariants';
 import type { Parser } from '../../../shared/core/boundary';
 import type { Result } from '../../../shared/core/result';
 import type { MessageRef } from '../../../shared/properties/i18n/messageRef';
@@ -186,4 +187,9 @@ async function request<Value>(parse: Parser<Value>, invoke: () => Promise<unknow
 // Encoding currently belongs to the desktop host, not the Cloudflare worker.
 export function convertAsset(_projectPath: string, _rel: string, _format: ImageFormat): Promise<Result<never, string>> {
   return Promise.resolve({ ok: false, error: 'Image conversion requires the desktop app.' });
+}
+
+// Sizes are encoded by the desktop host, like conversion (canConvertAssets is false here).
+export function replaceImageStack(_projectPath: string, _rels: readonly string[]): Promise<Result<StackReplaceResult, string>> {
+  return Promise.resolve({ ok: false, error: 'Replacing a stack requires the desktop app.' });
 }

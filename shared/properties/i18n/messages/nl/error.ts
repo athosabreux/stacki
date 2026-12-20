@@ -135,4 +135,7 @@ export const messages = {
   'error.thumbnails.noDependencies': 'Dit project heeft nog geen afhankelijkheden geïnstalleerd.',
   'error.project.yarnPlugAndPlay':
     'De pakketten van dit project zijn met Yarn Plug’n’Play geïnstalleerd; daarvan kan Stacki nog geen voorbeeld tonen. Zet nodeLinker in .yarnrc.yml op node-modules, installeer opnieuw en open het project weer.',
+  'error.images.busy': 'Er loopt al een andere afbeeldingstaak. Probeer het opnieuw als die klaar is.',
+  'error.images.stackSource': 'Kies een PNG-, JPEG-, WebP-, AVIF- of TIFF-afbeelding om de stapel mee te vervangen.',
+  'error.images.stackUnsupported': '{name} kan niet opnieuw uit een nieuwe afbeelding worden gemaakt: dat kan alleen met PNG-, JPEG-, WebP- en AVIF-bestanden.',
 } as const satisfies CatalogOf<MessageKey>;

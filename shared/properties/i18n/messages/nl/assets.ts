@@ -271,4 +271,16 @@ export const messages = {
   'assets.view.label': 'Weergave: {view}',
   'assets.view.list': 'Lijst',
   'assets.view.menu': 'Assetweergave',
+  'assets.view.groupVariants': 'Groottevarianten groeperen',
+  'assets.stack.expand': 'Groottevarianten tonen (bestanden: {count})',
+  'assets.stack.collapse': 'Groottevarianten verbergen',
+  'assets.stack.original': 'Origineel',
+  'assets.replace.stackTitle': '{name} vervangen',
+  'assets.replace.stackBody': 'Dit bestand hoort bij een stapel groottevarianten (bestanden in de stapel: {count}).',
+  'assets.replace.single': 'Alleen dit bestand vervangen',
+  'assets.replace.singleHint': 'Alleen {name} verandert; de andere formaten houden de oude afbeelding.',
+  'assets.replace.stack': 'Hele stapel vervangen',
+  'assets.replace.stackHint':
+    'Elk formaat wordt opnieuw gemaakt uit de nieuwe afbeelding, op zijn eigen breedte, in zijn eigen bestandstype en onder zijn eigen naam, zodat alle pagina’s blijven werken.',
+  'assets.toast.stackReplaced': 'Stapel van {name} vervangen (bijgewerkte bestanden: {count}).',
 } as const satisfies CatalogOf<MessageKey>;
