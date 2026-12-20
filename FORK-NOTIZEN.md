@@ -102,7 +102,15 @@ string value“, kein rohes `language`-Feld, kein Hinzufügen/Entfernen von Zeil
   Region/Schrift: `de-CH`, `pt_BR`), nur über Text (nie Zahlen/Schalter/Daten), und nicht eines der Wörter oder
   Einheiten, die auch Sprachcodes sind (`to`, `as`, `id`, `no`, `it`, `km`, `mi`, `hr` …). Hat das Feld im Schema
   einen Titel, muss er die Sprache nennen („Deutsch“, „German“, „DE“); dann gilt auch ein mehrdeutiger Code.
+  Der Titel darf in Englisch, in der Sprache selbst, in einer der Nachbarsprachen (deutsche Website: „Englisch“,
+  „Französisch“) oder in einer Oberflächensprache von Stacki stehen.
   Dreibuchstabige Codes zählen nie (`lat`, `lng`, `min`, `max`).
+- **Preis der Sperrliste:** Die gesperrten Codes sind echte Sprachen (`it` Italienisch, `no` Norwegisch, `hr`
+  Kroatisch, `tr` Türkisch, `tl` Filipino, `id` Indonesisch, `he` Hebräisch, `hi` Hindi …). Eine Website **ohne**
+  lesbare Sprachliste und **ohne** Feldtitel wird in diesen Sprachen nicht als übersetzt erkannt (`{ en, it }`
+  bleibt eine Gruppe mit zwei Feldern „en“ und „it“, bearbeitbar wie bisher). Das ist gewollt: Eine Gruppe als
+  Gruppe zu zeigen verliert nichts; einen Link `{ to, as }` als „Tongaisch / Assamesisch“ zu zeigen ist falsch.
+  Abhilfe auf der Website: Sprachliste in `sanity.config` als Literal, oder den Feldern Titel geben („Italiano“).
 - Beim Lesen eines Objekts zählen nur die Schlüssel, die der Typ als Sprachen nennt; `alt`, `caption` usw. bleiben
   unangetastet im Wert.
 

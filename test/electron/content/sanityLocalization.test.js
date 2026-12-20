@@ -70,6 +70,10 @@ export const suite = defineType({
     defineField({ name: "link", type: "object", fields: [{ name: "to", type: "string" }, { name: "as", type: "string" }] }),
     defineField({ name: "other", type: "object", fields: [{ name: "fr", type: "string" }, { name: "es", type: "string" }] }),
     defineField({ name: "titled", type: "object", fields: [{ name: "it", type: "string", title: "Italiano" }, { name: "no", type: "string", title: "Norsk" }] }),
+    defineField({ name: "german", type: "object", fields: [{ name: "de", type: "string", title: "Deutsch" }, { name: "en", type: "string", title: "Englisch" }, { name: "fr", type: "string", title: "Französisch" }] }),
+    defineField({ name: "corners", type: "object", fields: [{ name: "tl", type: "string" }, { name: "tr", type: "string" }] }),
+    defineField({ name: "inside", type: "object", fields: [{ name: "in", type: "string" }, { name: "fr", type: "string" }] }),
+    defineField({ name: "turkish", type: "object", fields: [{ name: "tr", type: "string", title: "Türkçe" }, { name: "en", type: "string", title: "English" }] }),
     defineField({ name: "mistitled", type: "object", fields: [{ name: "fr", type: "string", title: "From" }, { name: "es", type: "string", title: "Estimate" }] }),
     defineField({
       name: "checked", type: "object",
@@ -307,7 +311,7 @@ test('schema: a group of nothing but languages is a translated field; any other 
     assert.equal(types.claim.languageChecks, undefined, 'no language asked anything, nothing carried');
     assert.equal(types.title.languageChecks, undefined, 'a check on the plugin’s list is on the list, and stays on the field');
     // With the site's languages known, no other key is ever guessed to be one.
-    for (const name of ['place', 'mixed', 'single', 'labelled', 'distance', 'link', 'other', 'titled', 'mistitled']) {
+    for (const name of ['place', 'mixed', 'single', 'labelled', 'distance', 'link', 'other', 'titled', 'mistitled', 'corners', 'inside', 'turkish']) {
       assert.equal(types[name].kind, 'object', name);
     }
     assert.equal(types.price.kind, 'localized', 'keys the site lists as its languages are believed for numbers too');
@@ -350,6 +354,10 @@ test('schema: the preview keeps a path into a translated title, and a picture’
     assert.deepEqual(schema.preview, { title: 'title.0.value', media: 'photos.0', parts: [{ key: 'subtitle', path: 'summary' }] });
     assert.deepEqual(schema.languages, LANGUAGES);
   });
+    assert.equal(types.german.kind, 'localized', 'titles in the language of the key beside them: a German site calls `en` Englisch');
+    assert.equal(types.corners.kind, 'object', 'top-left and top-right, not Filipino and Turkish');
+    assert.equal(types.inside.kind, 'object', '`in` is a word, though the platform still reads it as Indonesian');
+    assert.equal(types.turkish.kind, 'localized', 'titled as the languages they are, a code that is also an abbreviation is one');
 });
 
 test('documents: values sit in their translated fields; an unsettled inner type takes the value’s', () => {
@@ -436,6 +444,9 @@ test('values alone: a group keyed by nothing but languages is a translated field
   assert.equal(inferType({ de: 12, en: 14 }, LANGUAGES).kind, 'localized', 'the site’s own languages are believed for numbers too');
   assert.equal(inferType({ de: 'Kurz', en: 'A long text\nover two lines' }, LANGUAGES).kind, 'localized', 'a short line and a long text are both text');
   assert.equal(inferType({ _type: 'slug', current: 'a' }).kind, 'slug');
+  assert.equal(inferType({ tl: 'a', tr: 'b' }).kind, 'object', 'corners');
+  assert.equal(inferType({ in: 'a', fr: 'b' }).kind, 'object');
+  assert.equal(inferType({ km: 'zwölf', mi: 'seven' }).kind, 'object', 'units, even over words');
   assert.equal(inferType({ _type: 'reference', _ref: 'x' }).kind, 'reference');
   const nested = inferType({ items: [{ _key: 'i', _type: 'card', title: [entry('k', 'de', 'Karte')] }] }, LANGUAGES);
   assert.equal(nested.fields[0].type.of[0].fields[0].type.kind, 'localized', 'a translated field inside a list item is found too');

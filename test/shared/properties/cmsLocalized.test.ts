@@ -306,6 +306,9 @@ test('a site that lists no languages: only keys that can hardly be anything else
     ['mi', 'hr'],
     ['st', 'en'],
     ['de', 'it'],
+    ['tl', 'tr'],
+    ['in', 'fr'],
+    ['km', 'mi'],
   ]) {
     assert.equal(ids(pair), undefined, pair.join(', '));
   }
@@ -331,6 +334,45 @@ test('a site that lists no languages: only keys that can hardly be anything else
     ]),
     ['de', 'en', 'fr'],
     'in English, as the code, or inside a longer title',
+  );
+  assert.deepEqual(
+    ids([
+      ['de', 'Deutsch'],
+      ['en', 'Englisch'],
+    ]),
+    ['de', 'en'],
+    'in the language of the key beside it',
+  );
+  assert.deepEqual(
+    ids([
+      ['de', 'Allemand'],
+      ['en', 'Anglais'],
+      ['fr', 'Français'],
+    ]),
+    ['de', 'en', 'fr'],
+  );
+  assert.deepEqual(
+    ids([
+      ['de', 'Alemán'],
+      ['en', 'Inglés'],
+    ]),
+    ['de', 'en'],
+    'or in a language Stacki’s own interface is shown in',
+  );
+  assert.deepEqual(
+    ids([
+      ['tl', 'Filipino'],
+      ['tr', 'Türkçe'],
+    ]),
+    ['tl', 'tr'],
+    'titled, a code that is also an abbreviation is a language',
+  );
+  assert.equal(
+    ids([
+      ['tl', 'Top left'],
+      ['tr', 'Top right'],
+    ]),
+    undefined,
   );
   assert.equal(
     ids([

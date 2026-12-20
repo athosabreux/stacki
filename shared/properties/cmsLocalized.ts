@@ -17,6 +17,7 @@
 // cell, a list row and a reference show that language's value.
 
 import { assert } from '../core/assert';
+import { LOCALES } from '../core/i18n/locales';
 import {
   isLanguageId,
   remoteList,
@@ -243,7 +244,6 @@ function withObjectKey(
   return typeof written['_key'] === 'string' ? typed : undefined;
 }
 
-// Where a new entry names its language: as the entries beside it do, and in an empty list as the site's plugin does.
 // The one entry of a language that is shown and written: the first that holds a value, as `localizedValues`
 // reads it, else the first of that language at all (a placeholder with no value yet). -1 when it has none.
 function shownEntry(items: readonly RemoteValue[], language: string): number {
@@ -251,6 +251,7 @@ function shownEntry(items: readonly RemoteValue[], language: string): number {
   return valued !== -1 ? valued : items.findIndex((item) => entryLanguage(item) === language);
 }
 
+// Where a new entry names its language: as the entries beside it do, and in an empty list as the site's plugin does.
 function languageKeyed(storage: Extract<RemoteLocalizedType['storage'], { readonly shape: 'array' }>, items: readonly RemoteValue[]): 'field' | 'key' {
   const entries = items.flatMap((item) => {
     const object = remoteObject(item);
@@ -335,11 +336,16 @@ export function looksLikeLanguage(name: string): boolean {
 /**
  * Two-letter codes that are words, units or parts far more often than languages when a site has not said which
  * languages it is written in: `to` (Tongan), `as` (Assamese), `id` (Indonesian), `no` (Norwegian), `km` (Khmer),
- * `mi` (Māori), `hr` (Croatian). A key spelled so is a language only where its field's own title names the language.
+ * `mi` (Māori), `hr` (Croatian), `tl` and `tr` (Filipino and Turkish, and a box's top corners). A key spelled so
+ * is a language only where its field's own title names the language. The price is that a site listing no languages
+ * and titling none of its keys is not read as translated in Italian, Norwegian, Croatian or Turkish (`{ en, it }`):
+ * showing a group as the group it is stored as loses nothing, while showing a link as two languages is wrong.
  */
 const AMBIGUOUS_CODES: ReadonlySet<string> = new Set([
-  ...['am', 'an', 'as', 'be', 'he', 'hi', 'id', 'is', 'it', 'la', 'my', 'no', 'or', 'se', 'so', 'to'],
-  ...['ha', 'hr', 'kg', 'km', 'lb', 'mg', 'mi', 'ml', 'mn', 'ms', 'st'],
+  // Words: English ones, and `in`, which the platform still reads as Indonesian.
+  ...['am', 'an', 'as', 'be', 'he', 'hi', 'id', 'in', 'is', 'it', 'la', 'my', 'no', 'or', 'se', 'so', 'to'],
+  // Units and abbreviations: kilometres and miles, hours and minutes, top-left and top-right.
+  ...['ha', 'hr', 'kg', 'km', 'lb', 'mg', 'mi', 'ml', 'mn', 'ms', 'st', 'tl', 'tr'],
 ]);
 
 /** One key of a group that may be a translated value: its name, and the title its schema gives it, if it gives one. */
@@ -374,39 +380,48 @@ export function localizedObjectLanguages(
     // The site's order, primary first, and nothing the group does not hold.
     return names.every((name) => known.has(name)) ? configured.filter((language) => names.includes(language.id)) : undefined;
   }
-  if (holds !== 'words' || !keys.every(plausibleLanguage)) {
+  if (holds !== 'words' || !keys.every((key) => plausibleLanguage(key, names))) {
     return undefined;
   }
   return names.map((id) => ({ id, title: '' }));
 }
 
 // Whether a key of a site that lists no languages is one: by its title where its schema gives one, else by its code.
-function plausibleLanguage(key: LanguageKey): boolean {
+function plausibleLanguage(key: LanguageKey, names: readonly string[]): boolean {
   if (!looksLikeLanguage(key.name)) {
     return false;
   }
   if (key.title === undefined || key.title.trim() === '') {
     return !AMBIGUOUS_CODES.has(key.name);
   }
-  return titleNamesLanguage(key.title, key.name);
+  return titleNamesLanguage(key.title, key.name, names);
 }
 
-// "Deutsch", "German", "DE", "Text (Deutsch)": the title is the code, or holds the language's name in English or in itself.
-function titleNamesLanguage(title: string, code: string): boolean {
+// "Deutsch", "German", "DE", "Text (Deutsch)", and beside a `de` key "Englisch": the title is the code, or holds
+// the language's name as some language a person editing the schema would write it in: English, the language
+// itself, the languages of the keys beside it (a German site titles `en` "Englisch"), or a language Stacki's own
+// interface is shown in.
+function titleNamesLanguage(title: string, code: string, beside: readonly string[]): boolean {
   const said = title.trim().toLowerCase();
   const tag = code.replace(/_/g, '-');
   if (said === code.toLowerCase() || said === tag.toLowerCase()) {
     return true;
   }
   const primary = LANGUAGE_TAG.exec(code)?.[1] ?? code;
-  const names = [
-    languageNames('en', 'none')?.of(tag),
-    languageNames(tag, 'none')?.of(tag),
-    languageNames('en', 'none')?.of(primary),
-    languageNames(primary, 'none')?.of(primary),
-  ];
-  return names.some((name) => name !== undefined && name !== '' && said.includes(name.toLowerCase()));
+  const writers = new Set(['en', ...beside.map((name) => name.replace(/_/g, '-')), ...LOCALES]);
+  for (const writer of writers) {
+    for (const named of [tag, primary]) {
+      const name = languageNames(writer, 'none')?.of(named)?.toLowerCase();
+      // A name of a letter or two would be found inside any word.
+      if (name !== undefined && name.length >= NAME_CHARS_MIN && said.includes(name)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
+
+const NAME_CHARS_MIN = 3;
 
 /**
  * A language's name for a label: the site's own title for it, else the platform's name for the code in the language
