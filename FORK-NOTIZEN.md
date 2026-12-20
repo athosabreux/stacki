@@ -66,6 +66,9 @@ Siehe Abschnitt „Fortschritt“ unten; wird bei jedem Schritt nachgeführt.
 - [x] Listen-Titel aus zweisprachigen Feldern
 - [x] Sprachumschalter auf der Leinwand (Astro-i18n-Routen), Menü nach Webflow (Suche, „Primärsprache“, „Alle Sprachen verwalten“)
 - [x] Übersetzungstexte auf der Leinwand und im Einstellungs-Panel bearbeiten (Zweig `feat/sprachumschalter`)
+- [x] Seitennamen unabhängig vom SEO-Titel (Webflow: „Name“ der Seite), Sprachordner im Seiten-Panel unsichtbar,
+      siehe „Entwurf: Seitennamen und Sprachordner“
+- [x] Sprachumschalter findet `/` und `/about` einer Website mit `[...lang]/`-Ordner (Rest-Parameter darf leer sein)
 - [ ] Später (Webflow kann es, hier noch nicht gebaut): Sichtbarkeit eines Elements pro Sprache und
       Klassen-/Style-Overrides pro Sprache.
 - [ ] Später: Übersicht „übersetzt / erbt noch / fehlt“ über alle Schlüssel einer Sprache.
@@ -156,6 +159,102 @@ nur geprüfte Feldnamen, ganze Zahlen und Sprachcodes.
 binden ein übersetztes Feld noch nicht pro Sprache; Payload-Lokalisierung ist unverändert; ein Zurücksetzen-Knopf
 „wieder erben“ ist das Leeren des Feldes.
 
+## Entwurf: Seitennamen und Sprachordner
+
+**Ziel.** Eine Seite heisst im Seiten-Panel, im Seiten-Umschalter der Titelleiste, im Brotkrümel, im Link-Feld, in der
+Sitemap, in Pins und Hinweisen so, wie der Nutzer sie nennt, nie wie ihr SEO-Titel. Vorbild ist Webflow: „Name“ der
+Seite und SEO-Titel sind zwei Felder. Der gescannte `title` bleibt für SEO erhalten, benennt aber nichts mehr.
+
+**Name setzen.** Seiteneinstellungen (Zahnrad an der Zeile) → Allgemein → „Name“; bei Ordnern im Umbenennen-Fenster
+über dem URL-Namen. Enter oder Verlassen des Feldes speichert. Leeren (oder den Vorschlag wieder eintippen) entfernt
+den Namen. Es wird keine Seitendatei angefasst, die Adresse bleibt.
+
+**Wo es liegt.** `.stacki/pages.json`, neben der Reihenfolge: `"names": { "about.astro": "Über uns", "blog/": "Journal" }`.
+Schlüssel wie bei `entries` (relativ zu `src/pages`, Ordner mit `/` am Ende). Fehlt, wenn nichts benannt ist, damit
+bestehende Dateien Byte für Byte gleich bleiben. Parser: `shared/properties/pageOrder.ts` (`parsePageOrder`,
+`withPageName`, `movePageOrderKeys`); CLI-Register: `shared/properties/cli/files/pagesFile.ts`. Benennt Stacki eine
+Seite oder einen Ordner um oder verschiebt sie, wandert der Name mit (`pageRenamePlan.ts`); beim Startseiten-Tausch
+bleibt der Name bei seiner Datei (`pageSettingsPlan.ts`). Löschen (einzeln oder mehrere im Auswahlmodus) entfernt die
+Namen der gelöschten Seiten und Ordner im selben Schritt (`forgottenNames`), Undo bringt sie zurück; eine später
+angelegte Seite am selben Pfad erbt also keinen alten Namen. Der Platz in `entries` bleibt wie bisher stehen.
+Ein von Hand eingetragener Name mit Leerzeichen am Rand wird beim Lesen gekürzt, nicht abgelehnt.
+
+**Vorschlag ohne eigenen Namen** (`src/lib/pageName.ts`, `pageDefaultLabel`):
+
+| Datei | Name |
+|---|---|
+| `index.astro`, `[...lang]/index.astro`, `en/index.astro` | „Startseite“ / „Home“ (Wort der Oberfläche) |
+| `blog/index.astro` | wie der Ordner: „Blog“ (bzw. dessen eigener Name) |
+| `early-access.astro`, `about.astro`, `404.astro` | „Early Access“, „About“, „404“ |
+| `apartment/[slug].astro` | „Apartment-Vorlage“ |
+| `[seite].astro`, `[...lang]/[seite].astro` | „Seite-Vorlage“ (nach dem Parameter, weil kein eigener Ordner da ist) |
+| `[bereich]/[slug].astro` | „Bereich-Vorlage“ |
+
+Binde- und Unterstriche werden Leerzeichen, jedes Wort beginnt gross. Abkürzungen kennt die Regel nicht („faq“ wird
+„Faq“); dafür ist das Namensfeld da.
+
+**Sprachordner sind unsichtbar** (Entscheid des Eigentümers). Ein Ordner der obersten Ebene, der nur für die Sprache
+steht, bekommt im Seiten-Panel keine Zeile und benennt nichts: `[lang]`, `[...lang]`, `[locale]`, `[...locale]`, oder
+ein Ordner, der wie eine Sprache aus `astro.config` → `i18n.locales` heisst (nicht die Primärsprache, solange ihre
+Seiten ohne Ordner an der Wurzel liegen). Seine Seiten und Ordner stehen auf der obersten Ebene, gemischt mit den
+Seiten daneben, sortiert nach `pages.json`. Die Zeile zeigt die Adresse ohne den Parameter (`/about` statt
+`/[...lang]/about`); ein echter Sprachordner bleibt in der Adresse (`/en/about`). Nur die oberste Ebene zählt, weil
+Astro die Sprache an den Anfang der Adresse stellt.
+
+- Nur die Anzeige ändert sich. Dateien, Routen, Schlüssel in `pages.json`, Auswahl und Löschen arbeiten mit dem echten
+  Pfad. Der unsichtbare Ordner ist auch im Auswahlmodus keine Zeile: „Alles auswählen“ wählt seine Seiten einzeln.
+- Reihenfolge per Drag: Die oberste Ebene ist eine Liste über beide Ordner hinweg (`reorderPageEntries` schreibt sie
+  als einen Lauf). Es wird dabei nie eine Datei verschoben.
+- Drop auf die oberste Ebene (`pageDropDirectory`): Eine Seite aus einem Unterordner des Sprachordners landet im
+  Sprachordner selbst, nicht in `src/pages`; eine Seite, die schon dort liegt, bleibt, wo sie ist. Aus dem Sprachordner
+  heraus kommt eine Seite nur, wenn man sie bewusst auf eine sichtbare Ordnerzeile zieht, oder über das Feld „Ordner“
+  in den Seiteneinstellungen (dort stehen weiterhin die echten Pfade).
+- Bei einer Website mit einem Ordner je Sprache (`about.astro` und `en/about.astro`) stehen dadurch zwei Zeilen „About“
+  untereinander, unterscheidbar an der Adresse darunter. Das folgt aus dem Entscheid; siehe „Offen“.
+
+**Ein Speicher für alle Listen.** `src/lib/pageNamingStore.ts` hält die Namen und die Sprachordner des offenen Projekts.
+Gefüllt von `usePageNamesSource` (liest `pages.json` beim Öffnen, nach Umbenennen und bei Rückkehr ins Fenster; das
+Seiten-Panel meldet jede Änderung sofort) und von `setCanvasSite` (Sprachen aus der Config). Komponenten lesen mit
+`usePageNaming()`, reine Funktionen bekommen den Wert als Parameter (`pageDisplayLabel(page, translate, naming)`).
+
+**Offen / bewusst nicht in diesem Schritt:**
+- Das Hausicon und „Startseite kann nicht gelöscht werden“ gelten weiterhin nur für `index.*` an der Wurzel
+  (`isHomePage`), nicht für `[...lang]/index.astro`.
+- „Neue Seite“ legt weiterhin an der Wurzel an; in den Sprachordner kommt sie über Seiteneinstellungen → Ordner.
+- Studio zeigt die Namen (Seiten und Ordner), blendet Sprachordner aber nicht aus und hat kein Namensfeld.
+- Die Sitemap benennt eine Ordnerzeile nach dem Namen des Seitenordners an dieser Adresse (`blog/` → `/blog`); ein
+  Ordner mit Parameter im Pfad steht für keine einzelne Adresse und behält den Namen aus der Adresse.
+- Im Seiten-Panel findet die Suche eine Seite weiterhin auch über ihren echten Pfad (`[...lang]/about.astro`).
+- Ein Name ist einer für alle Sprachen (nicht pro Sprache übersetzbar).
+
+## Sprachumschalter: Routen mit Sprach-Parameter
+
+**Fehler.** Auf `/en` „Deutsch“ wählen meldete „Diese Seite gibt es unter / nicht auf Deutsch“ und blieb auf Englisch.
+Ursache: `/` ist ein Eintrag von `/[...lang]` mit leerem Parameter, und der Musterabgleich verlangte für einen
+Rest-Parameter mindestens ein Segment und liess ihn nur am Ende zu. Damit passte auch `/about` nicht auf
+`/[...lang]/about`.
+
+**Jetzt** (`src/lib/routePattern.ts`, `routeFitsPattern`): `[name]` nimmt genau ein Segment, `[...name]` keines, eines
+oder mehrere, an jeder Stelle, wie Astro. Sind die Sprachen der Website bekannt, nimmt ein Sprach-Parameter nur einen
+Sprachordner, und der Rest-Parameter nimmt ihn immer, wenn die Adresse mit einem beginnt: `/en` ist die Startseite auf
+Englisch und nicht die Seite „en“ von `/[...lang]/[seite]`. `canvasLandingFor` wählt unter mehreren passenden Vorlagen
+die genaueste (weniger Rest-Parameter, dann mehr ausgeschriebene Segmente). Das Link-Feld nutzt denselben Abgleich
+(`isTemplateAddress`), listet also auch `/about` und `/en/about` als Einträge von `/[...lang]/about`.
+
+**Gibt es die Seite?** (`localeSwitchOf` in `src/app/model/previewPage.ts`, `switchCanvasLocale` in der neuen Datei
+`src/app/shell/localeSwitch.ts`): eigene Seite → öffnen; die Vorlage auf der Leinwand →
+öffnen, wenn ihre Einträge die Adresse nennen, sonst Hinweis; eine andere Vorlage → erst ihre Einträge lesen
+(`page:dynamicPaths`), weil ein Muster auch Adressen trifft, die die Website nicht baut (`/en/kit`). Kommt die Antwort,
+zählt nur die zuletzt gewählte Sprache. Der Hinweis nennt keine Route mehr: „Diese Seite gibt es auf Deutsch nicht.“
+
+**Nebenwirkung für Links auf der Leinwand** (`followCanvasRoute` nutzt denselben Abgleich): Eine Adresse, die auf eine
+Vorlage passt, öffnet diese Vorlage an dieser Adresse, auch wenn die Website sie nicht baut (dann zeigt die Leinwand
+die 404 der Website). Früher passten solche Adressen bei Websites mit `[...lang]/` auf gar nichts, und die Leinwand
+sprang auf die offene Seite zurück.
+
+**Grenze.** Der Umschalter sucht dieselbe Adresse in der anderen Sprache. Übersetzte Slugs (`/apartment/eins` ↔
+`/en/apartment/one`) findet er nicht; dafür müsste er wissen, welche Einträge zusammengehören.
+
 ## Abweichungen vom Original
 
 Stellen, an denen der Fork das Verhalten oder eine Signatur des Originals ändert (nicht nur etwas hinzufügt). Bei
@@ -175,6 +274,18 @@ einem Rebase auf `upstream/main` sind das die Stellen, an denen Konflikte oder g
 | `inferType` erkennt Übersetzungen im Wert | `sanityFields.ts` | Vorher: normale Liste/Gruppe. |
 | `RemoteType` hat die Art `localized`; jede erschöpfende `switch`-Stelle hat einen Fall dafür | `shared/properties/cmsRemoteSchema.ts` und die Stellen in `src/features/cms/**`, `src/features/props/loopCatalog.ts`, `electron/content/sanitySite.ts` | Neue Feldart. Kommt im Original eine neue `switch`-Stelle dazu, meldet der Compiler sie. |
 | Neue Dateien in `studio/scripts/shared-source.json` | vier Einträge | Sonst baut Stacki Studio nicht. |
+| `pageDisplayLabel(page, translate, naming)`: dritter Parameter Pflicht; der Name kommt nie mehr aus `title` | `src/lib/pageName.ts` und alle Aufrufer (Seiten, Link-Feld, Sitemap, Titelleiste, Pins, Studio) | Seitenname unabhängig vom SEO-Titel. |
+| Seiten ohne Namen heissen nach der Datei mit Grossbuchstaben („About“ statt „about“); `[slug].astro` an der Wurzel heisst „Slug Template“ statt „Page Template“; `blog/index.astro` heisst „Blog“ statt „index“ | `pageDefaultLabel` | Saubere Namen ohne SEO-Titel. |
+| Tests auf die neuen Namen umgestellt | `test/renderer/pages/pageTitles.test.js`, `pageSwitcher`, `pageSelectMode`, `pageSettingsDialog`, `pageRenameDialog`, `test/renderer/props/linkPagePicker.test.js`, `test/renderer/sitemap/sitemapDesign.test.ts`, `studio/test/pageTitles.test.ts` | Folge der zwei Zeilen darüber. |
+| `PageOrder` hat optional `names`; `PageOrderController.save` antwortet `Promise<boolean>`; `reorderPageEntries` ordnet auch eine Ebene, deren Zeilen in zwei Ordnern liegen (die Prüfung „alle im selben Ordner“ ist weg) | `shared/properties/pageOrder.ts`, `src/features/pages/pageOrderPersistence.ts` | Namen in `pages.json`; unsichtbarer Sprachordner. |
+| `usePageOrderDrag` braucht `levelOf`; `usePageSelection` braucht `hidden`; `PageTreeView` braucht `naming` und `hidden`; `PagesPanel.renderPageSettings(page, close, name)` | `src/features/pages/*` | Unsichtbarer Sprachordner; Namensfeld. |
+| `routeMatchesTemplate` ist entfernt; `isTemplateAddress` und `canvasLandingFor` nutzen `routeFitsPattern` (Rest-Parameter überall, auch leer; Schrägstrich am Ende egal) | `src/features/props/linkType.ts`, `src/app/model/previewPage.ts`, Test `test/renderer/props/linkEntries.test.js` | Sprachumschalter-Fehler; `/posts/a/` gilt jetzt als Adresse von `/posts/[slug]`. |
+| `shell.localeSwitcher.noPage` hat keinen Platzhalter `{route}` mehr | 18 Kataloge `shell.ts` | Natürlicher Satz. |
+| `pageFolderDisplayName('[bereich]')` ist „Bereich“ (Klammern weg), Unterstriche trennen Wörter | `src/lib/pageName.ts` | Lesbare Ordnernamen. |
+| Neue Dateien in `studio/scripts/shared-source.json` | `src/lib/pageNamingStore.ts`, `src/lib/routePattern.ts`, `src/features/pages/PageNameField.tsx` | Sonst baut Stacki Studio nicht. |
+| Löschen (einzeln und mehrfach) schreibt `.stacki/pages.json`, wenn die gelöschte Seite oder der Ordner einen Namen hatte (`step.texts` ist dann nicht mehr leer) | `electron/handlers/pageSettingsPlan.ts` (`planRemove`, `forgottenNames`), `pageBulkRemovePlan.ts` | Kein geerbter Name für eine neue Seite am selben Pfad. |
+| `PageFacts` hat `folders`; `pageFacts` braucht `naming` | `src/features/sitemap/sitemapFacts.ts`, `PageRows.tsx` | Ordnernamen in der Sitemap. |
+| `canvasSiteLocales` neu exportiert | `src/features/siteLocales/canvasLocales.ts` | Sprachen ohne Leinwand-Adresse lesen. |
 
 
 ## Entwurf: Übersetzungstexte bearbeiten (Astro-Seiten-i18n)
@@ -257,7 +368,7 @@ einer Schleife) bleibt Code wie bisher.
 **Sprachumschalter.** Sprachen, `base` und `trailingSlash` kommen aus der Config; der `base`-Pfad wird vor dem Lesen
 des Sprachordners entfernt, `defaultLocale` darf der `path` einer `{ path, codes }`-Sprache sein, Codes wie `pt_BR`
 werden als `pt-BR` benannt. Gibt es die Seite in der gewählten Sprache nicht, bleibt die Leinwand stehen und ein
-Hinweis sagt es. **Offen:** Seiten, die es in einer Sprache nur über Astros `i18n.fallback` (Rewrite) gibt, haben keine
+Hinweis sagt es. (Wie das geprüft wird: „Sprachumschalter: Routen mit Sprach-Parameter“.) **Offen:** Seiten, die es in einer Sprache nur über Astros `i18n.fallback` (Rewrite) gibt, haben keine
 eigene Seitendatei; sie werden noch nicht als reine Vorschau geladen (dafür bräuchte es einen Vorschau-Weg ohne
 Seiten- oder Integrations-Eintrag, wie ihn injizierte Routen haben), sondern ebenfalls mit dem Hinweis beantwortet. Die aktuelle Sprache liegt in einem kleinen Store (`canvasLocales.ts`), den das Projektfenster füllt,
 nicht der Umschalter selbst.
