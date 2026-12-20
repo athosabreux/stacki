@@ -5,7 +5,7 @@
 // case-blind names, unicode, equal and missing modified times, size ties, and every sort reversed.
 // The layout checks the grid's column count against CSS auto-fill arithmetic and that the drawn
 // window stays bounded by the viewport however long the list is. The view preferences are checked
-// against an in-memory storage: restored per project, independent between projects, bounded, and
+// against an in-memory storage: restored per project (with the size-variant stack switch), independent between projects, bounded, and
 // falling back to the defaults on anything malformed, including a storage that throws.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -158,39 +158,55 @@ function memoryStorage() {
 
 test('the view and sort are remembered per project, each independently', () => {
   const storage = memoryStorage();
-  assert.deepEqual(preferences.loadAssetViewChoice('/one', storage), { view: 'grid', sort: 'newest' }, 'a new project opens on the defaults');
-  preferences.saveAssetViewChoice('/one', { view: 'list', sort: 'nameAscending' }, storage);
-  preferences.saveAssetViewChoice('/two', { view: 'compact', sort: 'largest' }, storage);
-  assert.deepEqual(preferences.loadAssetViewChoice('/one', storage), { view: 'list', sort: 'nameAscending' });
-  assert.deepEqual(preferences.loadAssetViewChoice('/two', storage), { view: 'compact', sort: 'largest' });
-  preferences.saveAssetViewChoice('/one', { view: 'grid', sort: 'oldest' }, storage);
-  assert.deepEqual(preferences.loadAssetViewChoice('/two', storage), { view: 'compact', sort: 'largest' }, 'changing one leaves the other');
-  assert.deepEqual(preferences.loadAssetViewChoice('C:\\Sites\\One', storage), { view: 'grid', sort: 'newest' }, 'a Windows path is its own project');
+  assert.deepEqual(
+    preferences.loadAssetViewChoice('/one', storage),
+    { view: 'grid', sort: 'newest', groupVariants: true },
+    'a new project opens on the defaults',
+  );
+  preferences.saveAssetViewChoice('/one', { view: 'list', sort: 'nameAscending', groupVariants: true }, storage);
+  preferences.saveAssetViewChoice('/two', { view: 'compact', sort: 'largest', groupVariants: true }, storage);
+  assert.deepEqual(preferences.loadAssetViewChoice('/one', storage), { view: 'list', sort: 'nameAscending', groupVariants: true });
+  assert.deepEqual(preferences.loadAssetViewChoice('/two', storage), { view: 'compact', sort: 'largest', groupVariants: true });
+  preferences.saveAssetViewChoice('/one', { view: 'grid', sort: 'oldest', groupVariants: true }, storage);
+  assert.deepEqual(
+    preferences.loadAssetViewChoice('/two', storage),
+    { view: 'compact', sort: 'largest', groupVariants: true },
+    'changing one leaves the other',
+  );
+  assert.deepEqual(
+    preferences.loadAssetViewChoice('C:\\Sites\\One', storage),
+    { view: 'grid', sort: 'newest', groupVariants: true },
+    'a Windows path is its own project',
+  );
 });
 
 test('the remembered list is bounded and forgets the least recently changed first', () => {
   const storage = memoryStorage();
   for (let index = 0; index <= preferences.ASSET_VIEW_PROJECTS_MAX; index += 1) {
-    preferences.saveAssetViewChoice(`/project-${index}`, { view: 'list', sort: 'oldest' }, storage);
+    preferences.saveAssetViewChoice(`/project-${index}`, { view: 'list', sort: 'oldest', groupVariants: true }, storage);
   }
   const stored = preferences.parseStoredAssetViews(storage.values.get(preferences.ASSET_VIEWS_KEY));
   assert.equal(stored.length, preferences.ASSET_VIEW_PROJECTS_MAX);
-  assert.deepEqual(preferences.loadAssetViewChoice('/project-0', storage), { view: 'grid', sort: 'newest' });
-  assert.deepEqual(preferences.loadAssetViewChoice(`/project-${preferences.ASSET_VIEW_PROJECTS_MAX}`, storage), { view: 'list', sort: 'oldest' });
+  assert.deepEqual(preferences.loadAssetViewChoice('/project-0', storage), { view: 'grid', sort: 'newest', groupVariants: true });
+  assert.deepEqual(preferences.loadAssetViewChoice(`/project-${preferences.ASSET_VIEW_PROJECTS_MAX}`, storage), {
+    view: 'list',
+    sort: 'oldest',
+    groupVariants: true,
+  });
 });
 
 test('anything malformed in storage is dropped, never trusted', () => {
-  const good = ['/good', { view: 'list', sort: 'smallest' }];
-  for (const raw of [undefined, 42, '', 'not json', '{}', '[1,2]', JSON.stringify([['/a', { view: 'tiles', sort: 'newest' }]])]) {
+  const good = ['/good', { view: 'list', sort: 'smallest', groupVariants: true }];
+  for (const raw of [undefined, 42, '', 'not json', '{}', '[1,2]', JSON.stringify([['/a', { view: 'tiles', sort: 'newest', groupVariants: true }]])]) {
     assert.deepEqual(preferences.parseStoredAssetViews(raw), []);
   }
   const mixed = JSON.stringify([
     good,
-    ['', { view: 'list', sort: 'newest' }],
+    ['', { view: 'list', sort: 'newest', groupVariants: true }],
     ['/x'],
     ['/y', { view: 'list' }],
     ['/z', 'grid'],
-    ['/good', { view: 'grid', sort: 'newest' }],
+    ['/good', { view: 'grid', sort: 'newest', groupVariants: true }],
   ]);
   assert.deepEqual(preferences.parseStoredAssetViews(mixed), [good], 'only the valid entry, once');
   const throwing = {
@@ -201,7 +217,20 @@ test('anything malformed in storage is dropped, never trusted', () => {
       throw new Error('full');
     },
   };
-  assert.deepEqual(preferences.loadAssetViewChoice('/one', throwing), { view: 'grid', sort: 'newest' });
-  assert.doesNotThrow(() => preferences.saveAssetViewChoice('/one', { view: 'list', sort: 'newest' }, throwing));
-  assert.throws(() => preferences.saveAssetViewChoice('', { view: 'list', sort: 'newest' }, memoryStorage()), /A remembered choice belongs to a project/);
+  assert.deepEqual(preferences.loadAssetViewChoice('/one', throwing), { view: 'grid', sort: 'newest', groupVariants: true });
+  assert.doesNotThrow(() => preferences.saveAssetViewChoice('/one', { view: 'list', sort: 'newest', groupVariants: true }, throwing));
+  assert.throws(
+    () => preferences.saveAssetViewChoice('', { view: 'list', sort: 'newest', groupVariants: true }, memoryStorage()),
+    /A remembered choice belongs to a project/,
+  );
+});
+
+test('size-variant stacks are on by default, a choice to turn them off is remembered, and older entries keep their view', () => {
+  const storage = memoryStorage();
+  preferences.saveAssetViewChoice('/one', { view: 'list', sort: 'newest', groupVariants: false }, storage);
+  assert.deepEqual(preferences.loadAssetViewChoice('/one', storage), { view: 'list', sort: 'newest', groupVariants: false });
+  const older = JSON.stringify([['/old', { view: 'compact', sort: 'largest' }]]);
+  assert.deepEqual(preferences.parseStoredAssetViews(older), [['/old', { view: 'compact', sort: 'largest', groupVariants: true }]]);
+  const odd = JSON.stringify([['/odd', { view: 'grid', sort: 'newest', groupVariants: 'yes' }]]);
+  assert.deepEqual(preferences.parseStoredAssetViews(odd), [['/odd', { view: 'grid', sort: 'newest', groupVariants: true }]]);
 });

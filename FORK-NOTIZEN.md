@@ -83,7 +83,11 @@ Siehe Abschnitt „Fortschritt“ unten; wird bei jedem Schritt nachgeführt.
 - [ ] Später (Webflow kann es, hier noch nicht gebaut): Sichtbarkeit eines Elements pro Sprache und
       Klassen-/Style-Overrides pro Sprache.
 - [ ] Später: Übersicht „übersetzt / erbt noch / fehlt“ über alle Schlüssel einer Sprache.
-- [ ] Später: Panel „Sprachen“ nach Webflow Localize (Locales-Tabelle, Routing, hreflang), KI-Übersetzung (Ton, Ausschlüsse, Glossar).
+- [x] Assets: Bild-Stapel aus Größenvarianten (wie Lightroom) und Hochladen mit Breiten, Format und Qualität,
+      siehe „Entwurf: Bild-Stapel und Hochladen mit Größen“
+- [ ] Später: Panel „Sprachen“ nach Webflow Localize (Locales-Tabelle, Routing, hreflang).
+- Entschieden (2026-12-20): **keine KI-Übersetzung.** Die Übersetzungen schreibt der Nutzer selbst; Ton, Ausschlüsse
+  und Glossar für eine maschinelle Übersetzung werden nicht gebaut.
 
 ## Entwurf: Übersetzte Sanity-Felder („localized“)
 
@@ -391,6 +395,50 @@ Gelesen wird nur, was die Website schreibt; Stacki schreibt keine `@collection`-
 (`panelVariableList.ts`); eine Regel, die einen Modus nur teilweise überschreibt (`:root[data-theme="dark"] { --border }`
 neben der Dark-Spalte), bleibt eine eigene Gruppe; Breakpoints für Modus-Gruppen (Dark × Tablet) gibt es nicht.
 
+## Entwurf: Bild-Stapel und Hochladen mit Größen
+
+**Ziel.** Größenvarianten eines Bildes (`hero-400.avif`, `hero-800.avif`, `hero-1600.avif`, `hero.jpg`) sind im
+Assets-Panel **eine** Kachel/Zeile mit Zähler, wie ein Stapel in Lightroom; Hochladen fragt nach Breiten, Format und
+Qualität und legt die Dateien so an, dass sie als Stapel erscheinen. Für alle Websites, nichts Seitenspezifisches.
+
+- **Namen lesen** (`shared/properties/imageVariants.ts`, `parseVariantName`): `name-800.ext`, `name_800.ext`,
+  `name-800w.ext` (Breite), `name@2x.ext`/`name@1.5x.ext` (Dichte); ohne Endung ist es das Original. Eine Zahl gilt nur
+  als Breite, wenn sie 16 bis 16384 ist (`icon-2.png`, `id-123456.png` bleiben Namen). Bilder: PNG, JPEG, WebP, AVIF,
+  GIF, TIFF, SVG. Bekannte Grenze: `team-2024.jpg` und `team-2025.jpg` werden ein Stapel „team“ (aufklappbar, nichts
+  geht verloren).
+- **Stapel** (`src/features/assets/assetStacks.ts`): gleicher Ordner + gleicher Grundname (Gross-/Kleinschreibung egal),
+  mindestens zwei Dateien. Stellvertreter („head“): das Original (bei mehreren Formaten das grössere), sonst die
+  breiteste Variante. Auswahl, Ziehen auf die Leinwand, Link kopieren, Picker usw. auf einem zugeklappten Stapel nutzen
+  den Stellvertreter. Gruppiert wird die schon gefilterte und sortierte Liste: Eine Suche findet weiterhin eine einzelne
+  Variante (dann allein gezeigt); der Stapel steht dort, wo sein Stellvertreter einsortiert ist.
+- **Anzeige** (`AssetStackMarks.tsx`, `assetStacks.css`): Zähler mit Pfeil oben links auf dem Vorschaubild; Klick klappt
+  auf, die Varianten stehen direkt hinter dem Stellvertreter (grösste zuerst), mit Grösse `800w`/`@2x`/„Original“; Format
+  steht in der Endung, Pixel und Bytes in der Listenansicht. Offene Stapel haben eine weiche Akzentfläche. Schalter
+  „Größenvarianten gruppieren“ im Ansichtsmenü der Fusszeile, Standard an, pro Projekt gemerkt
+  (`assetViewPreferences.ts`, Feld `groupVariants`; ältere Einträge ohne das Feld behalten Ansicht und Sortierung).
+- **Ersetzen im Stapel** (`replaceWithStackChoice` in `AssetsPanel.tsx`): Fragt „Nur diese Datei ersetzen“ oder „Ganzen
+  Stapel ersetzen“. Ganzer Stapel (`assets:replaceStack`, `electron/project/imageVariants.ts`): neues Bild wählen, jede
+  Datei wird in ihrer **jetzigen Breite** und im **Format ihrer Endung** neu erzeugt, unter demselben Namen; Verweise
+  bleiben gültig. Ein kleineres neues Bild wird dafür vergrössert (die Breite im Namen muss stimmen, `srcset`). Erst
+  werden alle Dateien geprüft und kodiert, dann je über eine Temp-Datei ersetzt; eine nicht kodierbare Datei (SVG, GIF,
+  TIFF) im Stapel ändert nichts. Enthält der Stapel so eine Datei, wird gar nicht gefragt, nur die eine Datei ersetzt.
+  Qualität beim Neu-Erzeugen: AVIF 62, WebP 75, JPEG 80, PNG verlustfrei.
+- **Hochladen mit Größen** (`AssetUploadDialog` in `AssetCompressionDialog.tsx`, `AssetUploadFlow.tsx`,
+  `assets:pickFiles`/`assets:importVariants`): Sind beim Hochladen (Knopf oder Ablegen vom Rechner) Rasterbilder dabei,
+  fragt der Dialog nach Breiten (400/800/1200/1600/2400 und eigene), Format (AVIF/WebP/JPEG/Format behalten), Qualität
+  (Regler, beim Formatwechsel AVIF 62, WebP 75, JPEG 80) und „Originaldatei zusätzlich behalten“. Ausgabe
+  `<name>-<breite>.<ext>` (`planVariantOutputs`); ein schon vorhandenes Grössen-Suffix im Quellnamen wird ersetzt
+  (`hero-1600.jpg` → `hero-800.avif`). Nur Breiten ≤ Bildbreite; ist keine gewählte Breite klein genug, einmal in der
+  eigenen Breite. Vorhandene Namen werden nie überschrieben (gezählt und gemeldet). Andere Dateien werden unverändert
+  kopiert. „Format behalten“: PNG bleibt verlustfrei PNG, TIFF wird JPEG. Die letzte Wahl wird pro Projekt gemerkt
+  (`assetUploadPreferences.ts`, lokaler Speicher). Kodiert mit `sharp` (war schon da, `imageEncoder.ts`).
+- **Studio:** hat keinen Encoder (`canConvertAssets = false`): Hochladen kopiert wie bisher, Ersetzen ersetzt nur die
+  Datei; Stapel werden angezeigt.
+
+**Bewusst offen:** Im Auswahlmodus (Mehrfachauswahl) ist ein zugeklappter Stapel nur sein Stellvertreter (Löschen
+löscht nicht den ganzen Stapel). Kein Tastenkürzel zum Auf-/Zuklappen (der Zähler ist ein eigener Knopf in der
+Tab-Reihenfolge).
+
 ## Abweichungen vom Original
 
 Stellen, an denen der Fork das Verhalten oder eine Signatur des Originals ändert (nicht nur etwas hinzufügt). Bei
@@ -437,6 +485,13 @@ einem Rebase auf `upstream/main` sind das die Stellen, an denen Konflikte oder g
 | `@media`-Breitenregeln einer Ein-Regel-Gruppe sind Spalten statt eigene Gruppen; `movesForDrop` und „Neue Variable“ lassen Breakpoint-Zellen/-Spalten aus | `withBreakpoints` in `cssVarModel.ts`, `src/features/variables/variableRows.ts`, `VariablesView.tsx` | Breakpoints wie Webflow. |
 | `fileToOpen(files, selected, local = 'shown')` | `src/features/variables/VariablesPanel.tsx` | Lokale Variablen ausblendbar. |
 | Neue Dateien in `studio/scripts/shared-source.json` | `src/features/cms/remoteRowMedia.ts`, `electron/project/cssVarCollections.ts`, `src/features/variables/localVariables.ts` | Sonst baut Stacki Studio nicht. |
+| `AssetViewChoice` hat `groupVariants`; das Ansichtsmenü hat darunter einen Schalter; Test `assetOrder.test.js` erwartet das Feld | `src/features/assets/assetViewPreferences.ts`, `AssetFooter.tsx` (`viewEntries`) | Bild-Stapel ein/aus. |
+| Hochladen (Knopf und Ablegen) geht über `AssetUploadFlow.tsx`: mit Bildern erst der Grössen-Dialog, dann `assets:importVariants` statt `assets:upload`/`assets:pickUpload`; `useDropInto` nimmt ein Optionsobjekt; `actions.replace(file, stack)` | `src/features/assets/AssetsPanel.tsx` | Hochladen mit Grössen, Ersetzen im Stapel. Ohne Encoder (Studio) und ohne `public/` wie bisher. |
+| Neue IPC-Kanäle `assets:pickFiles`, `assets:importVariants`, `assets:replaceStack` (Payload, Ergebnis, Preload, Design-Modus-Liste, Testbeispiele) | `shared/ipc/ipcPayloads.ts`, `ipcResults.ts`, `preloadApi.ts`, `electron/preload/preloadBridge.ts`, `electron/lib/designMode/designFence.ts`, `electron/main.ts`, `test/shared/ipc/ipcPayloads.test.ts` | Rein additiv. |
+| `imageEncoder.ts` hat zusätzlich `readImageWidth` und `encodeVariant` | `electron/project/imageEncoder.ts` | Rein additiv; `encodeImage` unverändert. |
+| Studio-Adapter hat Platzhalter `localFilePaths`, `pickAssetFiles`, `importImageVariants`, `replaceImageStack` | `studio/adapters/src/features/assets/assetPanelBridge.ts` | Gleiche Exporte wie Desktop. |
+| `// same` an „Tablet“/„Mobile“ der Breakpoint-Namen (de, id, it, nl, pl, ptBR, tr, fr) | `shared/properties/i18n/messages/*/variables.ts` | `catalogParity` war seit dem Variablen-Commit rot. |
+| Neue Dateien in `studio/scripts/shared-source.json` | `shared/ipc/assetVariants.ts`, `shared/properties/imageVariants.ts`, `src/features/assets/{AssetStackMarks.tsx,AssetUploadFlow.tsx,assetStacks.css,assetStacks.ts,assetUploadPreferences.ts}` | Sonst baut Stacki Studio nicht. |
 
 
 ## Entwurf: Übersetzungstexte bearbeiten (Astro-Seiten-i18n)

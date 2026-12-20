@@ -153,6 +153,14 @@ const fields = {
 
 const aiChat = { projectPath: '/site', chat: `c${'a'.repeat(24)}` };
 const metadataSamples: Readonly<Record<string, unknown>> = {
+  // An upload with sizes and a stack replacement (shared/ipc/assetVariants.ts; bad shapes in test/renderer/assets/assetStacks.test.js).
+  'assets:importVariants': {
+    projectPath: '/site',
+    destRel: 'public/images',
+    filePaths: ['/photos/hero.jpg'],
+    options: { widthsPx: [800, 400], format: 'avif', quality: 62, keepOriginal: false },
+  },
+  'assets:replaceStack': { projectPath: '/site', rels: ['public/images/hero-400.avif', 'public/images/hero-800.avif'] },
   // Start from GitHub (shared/ipc/githubStart.ts; its bad shapes are in test/electron/project/githubStart.test.js).
   'github:startInspect': { source: { owner: 'agency', name: 'template', branch: undefined } },
   'github:startCreate': {
