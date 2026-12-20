@@ -7,6 +7,7 @@ import { desktopConfigOptionsHost } from '../../ipc/configOptionsBridge';
 import { configAccessOf, type ConfigOptionsHost, type ConfigUndo } from '../../lib/configOptionsHost';
 import { requestSettingsSection } from '../../lib/settingsSections';
 import type { CodeReveal } from '../../lib/codeReveal';
+import type { TranslationStatusHost } from '../../features/siteLocales/TranslationStatusView';
 
 export function DesktopLanguages({
   projectPath,
@@ -14,6 +15,7 @@ export function DesktopLanguages({
   record,
   notify,
   openFile,
+  status,
 }: {
   readonly projectPath: string;
   readonly code: boolean;
@@ -21,6 +23,8 @@ export function DesktopLanguages({
   readonly notify: (message: string) => void;
   /** Opens a project file in the code window, at a line when given; undefined where the role has no code. */
   readonly openFile: ((file: string, at?: CodeReveal) => void) | undefined;
+  /** The translation status's reading of the project and its links; absent before the shell has handed one. */
+  readonly status?: TranslationStatusHost | undefined;
 }) {
   // The app's undo and file opener are read when used, so the host is not rebuilt on every render.
   const recordRef = useRef(record);
@@ -39,5 +43,5 @@ export function DesktopLanguages({
       }),
     [projectPath, code, canOpen],
   );
-  return <LanguagesPanel config={config} notify={notify} openConfig={() => requestSettingsSection('config')} />;
+  return <LanguagesPanel config={config} notify={notify} openConfig={() => requestSettingsSection('config')} status={status} />;
 }

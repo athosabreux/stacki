@@ -87,6 +87,7 @@ import { FileChangePanelPortal } from '../../features/files/FileChangePanel';
 import { useFileChanges } from '../../features/files/useFileChanges';
 import type { Translator } from '../../lib/i18n/localeContext';
 import { CmsPanel, VariablesPanel, CodePanel, SelectorsPanel, ProjectSettingsPanel, SanitySiteBrowser, SanitySiteRow, preloadPanels } from '../appPanels';
+import { desktopLanguageStatus } from './desktopLanguageStatus';
 import { canvasPageOf, findEditorNodeById } from '../../editor/pageState';
 import { parsePseudoLayerTarget } from '../../../shared/page/pseudoElements';
 import { projectRelative, type VariablePlace } from '../../editor/variablePlace';
@@ -780,6 +781,7 @@ function LeftPanelBody({ app, tab }: { readonly app: ShellView; readonly tab: Le
           openFile={(file, at) => void app.openProjectFile(file, at)}
           previewKey={app.devStatus === 'on' ? `on:${app.devUrl}` : app.devStatus}
           pages={{ scan: app.scan.pages, open: (page) => app.onSelectPage(page) }}
+          languageStatus={desktopLanguageStatus(app)}
           onOpenFile={(file) => {
             app.setLeftTab('files');
             revealInFiles(app.project.path, parseExplorerPath(file), 'file');

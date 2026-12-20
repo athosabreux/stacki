@@ -10,11 +10,13 @@
 // Webflow marks an override: it takes the accent colour of a filled field only
 // when that language has a value of its own, and stays plain while the language
 // inherits from the primary one (`shownValue`).
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { documentLanguages, languageTitle, localizedLanguages, localizedValues } from '../../../shared/properties/cmsLocalized';
 import type { RemoteDocumentField } from '../../../shared/properties/cmsRemote';
 import type { RemoteLanguage, RemoteType, RemoteValue } from '../../../shared/properties/cmsRemoteSchema';
 import { useLocale, useTranslate } from '../../lib/i18n/useTranslate';
+import { cmsLanguageRequest } from '../../ui/cmsLanguageRequest';
+import { useLiveValue } from '../../ui/liveValue';
 import Dropdown from '../../ui/Dropdown';
 
 /**
@@ -45,6 +47,14 @@ export function RemoteLanguageScope(props: { readonly fields: readonly RemoteDoc
   const translate = useTranslate();
   const { locale } = useLocale();
   const [chosen, setChosen] = useState(ALL_LANGUAGES);
+  // A language asked for from outside (Settings > Languages, a text to translate) is taken once, then forgotten.
+  const requested = useLiveValue(cmsLanguageRequest);
+  useEffect(() => {
+    if (requested !== undefined) {
+      setChosen(requested);
+      cmsLanguageRequest.set(undefined);
+    }
+  }, [requested]);
   const languages = documentLanguages(props.fields);
   if (languages.length === 0) {
     return props.children;

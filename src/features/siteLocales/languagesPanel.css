@@ -132,3 +132,122 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.languages-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.languages-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.languages-section-head h3 {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.languages-link:disabled {
+  color: var(--text-dim);
+  cursor: default;
+}
+.languages-status,
+.languages-missing ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.languages-status-row {
+  display: flex;
+  width: 100%;
+  min-height: 28px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.languages-status-row:disabled {
+  cursor: default;
+}
+.languages-status-row:not(:disabled):hover,
+.languages-status-row:focus-visible {
+  background: var(--bg-hover);
+  outline: none;
+}
+.languages-status-chevron {
+  display: inline-flex;
+  width: 10px;
+  flex: 0 0 auto;
+  color: var(--text-dim);
+}
+.languages-status-count {
+  margin-left: auto;
+  color: var(--text-dim);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.languages-missing {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 0 6px 22px;
+}
+.languages-missing-group h4 {
+  margin: 0 0 2px;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.languages-missing-item {
+  display: flex;
+  width: 100%;
+  min-height: 24px;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+button.languages-missing-item {
+  cursor: pointer;
+}
+button.languages-missing-item:hover,
+button.languages-missing-item:focus-visible {
+  background: var(--bg-hover);
+  outline: none;
+}
+.languages-missing-label {
+  flex: 0 1 auto;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.languages-missing-words {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

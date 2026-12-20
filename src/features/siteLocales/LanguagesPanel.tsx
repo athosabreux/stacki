@@ -30,6 +30,7 @@ import {
   type LockReason,
 } from './languagesConfig';
 import { localeName, siteLocalesOf } from './siteLocales';
+import { TranslationStatusView, type TranslationStatusHost } from './TranslationStatusView';
 import './languagesPanel.css';
 
 export interface LanguagesPanelProps {
@@ -39,6 +40,8 @@ export interface LanguagesPanelProps {
   readonly notify: (message: string) => void;
   /** Opens Settings > Config, where a config the panel cannot change is explained. */
   readonly openConfig: () => void;
+  /** What the translation status reads and opens; absent where the host has no project files to read. */
+  readonly status?: TranslationStatusHost | undefined;
 }
 
 const CACHE = new ScreenCache<ConfigOptionsState>();
@@ -65,7 +68,7 @@ const LOCK_KEYS: Readonly<Record<LockReason, MessageKey>> = {
   paths: 'languages.locked.paths',
 };
 
-export default function LanguagesPanel({ config, notify, openConfig }: LanguagesPanelProps) {
+export default function LanguagesPanel({ config, notify, openConfig, status }: LanguagesPanelProps) {
   const translate = useTranslate();
   const screen = useHostScreen<ConfigOptionsState, ConfigError>(config, {
     cache: CACHE,
@@ -84,11 +87,13 @@ export default function LanguagesPanel({ config, notify, openConfig }: Languages
     return <div className="languages" data-languages-screen="" aria-busy={screen.load.kind === 'loading'} />;
   }
   const table = languagesTableOf(state);
+  const site = siteLocalesOf(state.options);
   const change = async (changes: readonly ConfigChange[]): Promise<boolean> => screen.run((current) => config.change({ revision: current.revision, changes }));
   return (
     <div className="languages" data-languages-screen="">
       <p className="languages-lead">{translate('languages.lead')}</p>
       <LanguagesTableView table={table} canChange={config.access.kind === 'change'} change={change} notify={notify} openConfig={openConfig} />
+      {status !== undefined && site !== undefined && <TranslationStatusView host={status} site={site} />}
     </div>
   );
 }

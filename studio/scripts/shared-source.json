@@ -496,6 +496,7 @@
     "src/ui/chipKind/chipKindDecorator.ts",
     "src/ui/chipKind/chipKindTypes.ts",
     "src/ui/chipKind/chipKindWords.ts",
+    "src/ui/cmsLanguageRequest.ts",
     "src/ui/chipKind/chipPictureNames.ts",
     "src/ui/chipKind/chipPictures.ts",
     "src/ui/chipKind/chipScope.ts",

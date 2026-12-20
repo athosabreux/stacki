@@ -13,6 +13,7 @@ import { DesktopRedirects } from './DesktopRedirects';
 import { DesktopPackages } from './DesktopPackages';
 import { DesktopConfigOptions } from './DesktopConfigOptions';
 import { DesktopLanguages } from './DesktopLanguages';
+import type { TranslationStatusHost } from '../../features/siteLocales/TranslationStatusView';
 import { selectInstruction } from '../../features/instructions/instructionSelection';
 import { shortcutOf } from '../railShortcuts';
 import { useCurrentRole } from '../../lib/useCurrentRole';
@@ -40,6 +41,7 @@ export default function DesktopSettings({
   previewKey,
   onOpenFile,
   pages,
+  languageStatus,
 }: {
   /** The project's pages as the Pages panel lists them, and how to show one there (the sitemap's rows). */
   readonly pages: SitemapPagesLink;
@@ -58,6 +60,8 @@ export default function DesktopSettings({
   /** Opens a rail panel a person moved into Settings, in the panel area. */
   readonly onOpenPanel: (panel: RailPanelId) => void;
   readonly componentOpen: boolean;
+  /** What Settings > Languages counts translations in and opens a text with (desktopLanguageStatus.ts). */
+  readonly languageStatus?: TranslationStatusHost | undefined;
 }) {
   const role = useCurrentRole();
   const views = settingsViewsOf(role);
@@ -148,6 +152,8 @@ export default function DesktopSettings({
             record={(step) => pushCommand({ label: step.label, undo: step.undo, redo: step.redo })}
             notify={(message) => showToast(message, 'success')}
             openFile={can(role, 'code:edit') ? openFile : undefined}
+            // A dictionary entry opens as code: only for a role that may open code.
+            status={languageStatus === undefined || can(role, 'code:edit') ? languageStatus : { ...languageStatus, openCode: undefined }}
           />
         )}
         renderInstructions={(context) => <InstructionsSections projectPath={projectPath} context={context} showToast={showToast} />}
