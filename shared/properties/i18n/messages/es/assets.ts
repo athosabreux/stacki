@@ -281,4 +281,23 @@ export const messages = {
   'assets.replace.stackHint':
     'Cada tamaño se vuelve a crear a partir de la nueva imagen, con su propio ancho, formato y nombre, para que todas las páginas sigan funcionando.',
   'assets.toast.stackReplaced': 'Pila de {name} reemplazada (archivos actualizados: {count}).',
+  'assets.upload.title': 'Subir imágenes ({count})',
+  'assets.upload.close': 'Cerrar el diálogo de subida',
+  'assets.upload.description':
+    'Cada ancho se guarda como un archivo propio, por ejemplo hero-800.avif, y los tamaños aparecen como una sola pila. Los anchos mayores que la imagen se omiten; una imagen nunca se amplía.',
+  'assets.upload.widths': 'Anchos en píxeles',
+  'assets.upload.customWidth': 'Ancho personalizado',
+  'assets.upload.addWidth': 'Añadir',
+  'assets.upload.noWidths': 'Elige al menos un ancho.',
+  'assets.upload.format': 'Formato',
+  'assets.upload.formatOriginal': 'Mantener el formato de cada archivo',
+  'assets.upload.quality': 'Calidad: {quality}',
+  'assets.upload.pngLossless': 'Los archivos PNG se guardan sin pérdida, así que la calidad no se aplica a ellos.',
+  'assets.upload.keepOriginal': 'Conservar también el archivo original',
+  'assets.upload.others': 'Los demás archivos se suben sin cambios (archivos: {count}).',
+  'assets.upload.action': 'Subir',
+  'assets.upload.progress': 'Creando tamaños de imagen…',
+  'assets.upload.done': 'Subida terminada (archivos creados: {count}).',
+  'assets.upload.existing': 'Archivos que ya existían y no se modificaron: {count}.',
+  'assets.upload.failed': 'No se pudo subir: {names}',
 } as const satisfies CatalogOf<MessageKey>;

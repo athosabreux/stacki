@@ -46,6 +46,8 @@ interface InvokeChannels {
   readonly importPastedImages: 'assets:importPasted';
   readonly moveAsset: 'assets:move';
   readonly convertAsset: 'assets:convert';
+  readonly pickAssetFiles: 'assets:pickFiles';
+  readonly importImageVariants: 'assets:importVariants';
   readonly replaceImageStack: 'assets:replaceStack';
   readonly renameAsset: 'assets:rename';
   readonly deleteAsset: 'assets:delete';

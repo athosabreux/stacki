@@ -283,4 +283,23 @@ export const messages = {
   'assets.replace.stackHint':
     'Chaque taille est recréée à partir de la nouvelle image, à sa propre largeur, dans son format et sous son nom, pour que toutes les pages continuent de fonctionner.',
   'assets.toast.stackReplaced': 'Pile de {name} remplacée (fichiers mis à jour : {count}).',
+  'assets.upload.title': 'Importer des images ({count})',
+  'assets.upload.close': 'Fermer la fenêtre d’import',
+  'assets.upload.description':
+    'Chaque largeur est enregistrée dans son propre fichier, par exemple hero-800.avif, et les tailles apparaissent comme une seule pile. Les largeurs supérieures à l’image sont ignorées ; une image n’est jamais agrandie.',
+  'assets.upload.widths': 'Largeurs en pixels',
+  'assets.upload.customWidth': 'Largeur personnalisée',
+  'assets.upload.addWidth': 'Ajouter',
+  'assets.upload.noWidths': 'Choisissez au moins une largeur.',
+  'assets.upload.format': 'Format de fichier',
+  'assets.upload.formatOriginal': 'Garder le format de chaque fichier',
+  'assets.upload.quality': 'Qualité : {quality}',
+  'assets.upload.pngLossless': 'Les fichiers PNG sont enregistrés sans perte, la qualité ne s’applique donc pas à eux.',
+  'assets.upload.keepOriginal': 'Garder aussi le fichier original',
+  'assets.upload.others': 'Les autres fichiers sont importés sans modification (fichiers : {count}).',
+  'assets.upload.action': 'Importer',
+  'assets.upload.progress': 'Création des tailles d’image…',
+  'assets.upload.done': 'Import terminé (fichiers créés : {count}).',
+  'assets.upload.existing': 'Fichiers déjà existants laissés inchangés : {count}.',
+  'assets.upload.failed': 'Import impossible : {names}',
 } as const satisfies CatalogOf<MessageKey>;

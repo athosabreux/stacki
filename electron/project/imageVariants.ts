@@ -1,16 +1,117 @@
-// Writing size variants: a stack replacement rewrites every file of a stack of size variants
-// (shared/properties/imageVariants.ts reads their names) from one new picture at each file's own width and format,
-// under the same names, so every reference keeps working. It encodes every file before it writes any, then swaps each
-// in through a temporary file.
+// Writing size variants: an upload that saves each image at the chosen widths as `<name>-<width>.<ext>`
+// (shared/properties/imageVariants.ts names them), and a stack replacement that rewrites every file of a stack from
+// one new picture at each file's own width and format, under the same names, so every reference keeps working.
+//
+// Neither ever writes over a file it was not asked to: an upload leaves a name that already exists alone (and says so),
+// and a stack replacement encodes every file before it writes any, then swaps each in through a temporary file.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Result } from '../../shared/core/result';
-import { VARIANT_QUALITY_DEFAULT, encodingOfExtension, type VariantEncoding } from '../../shared/properties/imageVariants';
+import type { VariantImportResult, VariantUploadOptions } from '../../shared/ipc/assetVariants';
+import { ENCODABLE_IMAGE, VARIANT_QUALITY_DEFAULT, encodingOfExtension, planVariantOutputs, type VariantEncoding } from '../../shared/properties/imageVariants';
 import { assert } from '../../shared/core/assert';
 import { translateMain, translateMainDescribed } from '../lib/mainLocale';
 import { toPosix } from '../lib/mainHelpers';
-import { assetAbs, assetWriteRefusal } from './assetFiles';
+import { assetAbs, assetWriteRefusal, uniqueTarget } from './assetFiles';
 import { encodeVariant, IMAGE_BYTES_MAX, readImageWidth } from './imageEncoder';
+
+/**
+ * Copies files into `targetRel`: raster images as the chosen sizes (and the original when it is kept), anything else
+ * unchanged under a free name, as a plain upload does. A source that cannot be read or encoded is named in `failed`
+ * and the rest still land.
+ */
+export async function importImageVariants(input: {
+  readonly projectPath: string;
+  readonly targetRel: string;
+  readonly filePaths: readonly string[];
+  readonly options: VariantUploadOptions;
+  readonly noteAppWrite: () => void;
+}): Promise<VariantImportResult> {
+  const directory = assetAbs(input.projectPath, input.targetRel);
+  fs.mkdirSync(directory, { recursive: true });
+  let added = 0;
+  let existing = 0;
+  const failed: string[] = [];
+  for (const source of input.filePaths) {
+    const name = path.basename(source);
+    if (!ENCODABLE_IMAGE.test(name)) {
+      if (copyUnchanged(source, directory, input.noteAppWrite)) {
+        added += 1;
+      } else {
+        failed.push(name);
+      }
+      continue;
+    }
+    const written = await writeVariantsOf(source, directory, input);
+    if (!written.ok) {
+      failed.push(name);
+      continue;
+    }
+    added += written.value.added;
+    existing += written.value.existing;
+  }
+  assert(failed.length <= input.filePaths.length, 'Each source fails at most once');
+  return { added, existing, failed };
+}
+
+function copyUnchanged(source: string, directory: string, noteAppWrite: () => void): boolean {
+  try {
+    const target = uniqueTarget(directory, path.basename(source));
+    noteAppWrite();
+    fs.cpSync(source, target, { recursive: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function writeVariantsOf(
+  source: string,
+  directory: string,
+  input: { readonly options: VariantUploadOptions; readonly noteAppWrite: () => void },
+): Promise<Result<{ readonly added: number; readonly existing: number }, string>> {
+  const bytes = readSource(source);
+  if (!bytes.ok) {
+    return bytes;
+  }
+  const width = await readImageWidth(bytes.value);
+  if (!width.ok) {
+    return width;
+  }
+  const plan = planVariantOutputs({
+    sourceName: path.basename(source),
+    sourceWidthPx: width.value,
+    widthsPx: input.options.widthsPx,
+    format: input.options.format,
+    keepOriginal: input.options.keepOriginal,
+  });
+  let added = 0;
+  let existing = 0;
+  for (const output of plan.outputs) {
+    const target = path.join(directory, output.name);
+    if (fs.existsSync(target)) {
+      existing += 1;
+      continue;
+    }
+    const encoded = await encodeVariant(bytes.value, { widthPx: output.widthPx, encoding: output.encoding, quality: input.options.quality, enlarge: false });
+    if (!encoded.ok) {
+      return encoded;
+    }
+    if (writeNew(target, encoded.value, input.noteAppWrite)) {
+      added += 1;
+    } else {
+      existing += 1;
+    }
+  }
+  if (plan.original !== undefined) {
+    if (writeNew(path.join(directory, plan.original), bytes.value, input.noteAppWrite)) {
+      added += 1;
+    } else {
+      existing += 1;
+    }
+  }
+  return { ok: true, value: { added, existing } };
+}
 
 function readSource(source: string): Result<Buffer, string> {
   try {
@@ -24,6 +125,20 @@ function readSource(source: string): Result<Buffer, string> {
     return { ok: true, value: fs.readFileSync(source) };
   } catch (error: unknown) {
     return { ok: false, error: String(error) };
+  }
+}
+
+// Exclusive creation: a name taken between the check and the write is left alone, never written over.
+function writeNew(target: string, bytes: Buffer, noteAppWrite: () => void): boolean {
+  try {
+    noteAppWrite();
+    fs.writeFileSync(target, bytes, { flag: 'wx' });
+    return true;
+  } catch (error: unknown) {
+    if (error instanceof Error && 'code' in error && error.code === 'EEXIST') {
+      return false;
+    }
+    throw error;
   }
 }
 

@@ -293,4 +293,23 @@ export const messages = {
   'assets.replace.stackHint':
     'Każdy rozmiar zostanie utworzony na nowo z nowego obrazu, z własną szerokością, formatem i nazwą, więc wszystkie strony dalej działają.',
   'assets.toast.stackReplaced': 'Zastąpiono stos {name} (zaktualizowane pliki: {count}).',
+  'assets.upload.title': 'Prześlij obrazy ({count})',
+  'assets.upload.close': 'Zamknij okno przesyłania',
+  'assets.upload.description':
+    'Każda szerokość jest zapisywana jako osobny plik, np. hero-800.avif, a rozmiary pojawiają się jako jeden stos. Szerokości większe niż obraz są pomijane; obraz nigdy nie jest powiększany.',
+  'assets.upload.widths': 'Szerokości w pikselach',
+  'assets.upload.customWidth': 'Własna szerokość',
+  'assets.upload.addWidth': 'Dodaj',
+  'assets.upload.noWidths': 'Wybierz co najmniej jedną szerokość.',
+  'assets.upload.format': 'Format pliku',
+  'assets.upload.formatOriginal': 'Zachowaj format każdego pliku',
+  'assets.upload.quality': 'Jakość: {quality}',
+  'assets.upload.pngLossless': 'Pliki PNG są zapisywane bezstratnie, więc jakość ich nie dotyczy.',
+  'assets.upload.keepOriginal': 'Zachowaj także oryginalny plik',
+  'assets.upload.others': 'Pozostałe pliki są przesyłane bez zmian (pliki: {count}).',
+  'assets.upload.action': 'Prześlij',
+  'assets.upload.progress': 'Tworzenie rozmiarów obrazu…',
+  'assets.upload.done': 'Przesyłanie zakończone (utworzone pliki: {count}).',
+  'assets.upload.existing': 'Istniejące już pliki pozostały bez zmian: {count}.',
+  'assets.upload.failed': 'Nie udało się przesłać: {names}',
 } as const satisfies CatalogOf<MessageKey>;

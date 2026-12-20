@@ -1,5 +1,5 @@
 import type { ImageFormat } from '../../../shared/ipc/assetConversion';
-import type { StackReplaceResult } from '../../../shared/ipc/assetVariants';
+import type { StackReplaceResult, VariantImportResult, VariantUploadOptions } from '../../../shared/ipc/assetVariants';
 import type { Parser } from '../../../shared/core/boundary';
 import type { Result } from '../../../shared/core/result';
 import type { MessageRef } from '../../../shared/properties/i18n/messageRef';
@@ -189,7 +189,24 @@ export function convertAsset(_projectPath: string, _rel: string, _format: ImageF
   return Promise.resolve({ ok: false, error: 'Image conversion requires the desktop app.' });
 }
 
-// Sizes are encoded by the desktop host, like conversion (canConvertAssets is false here).
+// Sizes are encoded by the desktop host, like conversion; Studio uploads files unchanged (canConvertAssets is false).
+export function localFilePaths(_files: readonly File[]): readonly string[] {
+  return [];
+}
+
+export function pickAssetFiles(_projectPath: string): Promise<Result<readonly string[], string>> {
+  return Promise.resolve({ ok: false, error: 'Uploading with sizes requires the desktop app.' });
+}
+
+export function importImageVariants(
+  _projectPath: string,
+  _destinationRel: string,
+  _filePaths: readonly string[],
+  _options: VariantUploadOptions,
+): Promise<Result<VariantImportResult, string>> {
+  return Promise.resolve({ ok: false, error: 'Uploading with sizes requires the desktop app.' });
+}
+
 export function replaceImageStack(_projectPath: string, _rels: readonly string[]): Promise<Result<StackReplaceResult, string>> {
   return Promise.resolve({ ok: false, error: 'Replacing a stack requires the desktop app.' });
 }

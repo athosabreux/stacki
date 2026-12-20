@@ -1,5 +1,5 @@
 import { parseConversionResult, type ImageFormat } from '../../../shared/ipc/assetConversion';
-import { parseStackReplaceResult } from '../../../shared/ipc/assetVariants';
+import { parseStackReplaceResult, parseVariantImportResult, type VariantUploadOptions } from '../../../shared/ipc/assetVariants';
 import type { Parser } from '../../../shared/core/boundary';
 import type { Result } from '../../../shared/core/result';
 import type { WireAssetEntry } from '../../../shared/ipc/ipcResults';
@@ -225,6 +225,31 @@ async function request<Value>(parse: Parser<Value>, invoke: () => Promise<unknow
 export function convertAsset(projectPath: string, rel: string, format: ImageFormat) {
   const payload = parseIpcPayload('assets:convert', { projectPath, rel, format });
   return request(parseConversionResult, () => window.avb.convertAsset(payload));
+}
+
+/** The local paths of files dropped from the computer; a file the host cannot place is left out. */
+export function localFilePaths(files: readonly File[]): readonly string[] {
+  return files.map((file) => window.avb.getFilePath(file)).filter((file): file is string => !!file);
+}
+
+/** Asks for files in the system dialog without copying them, so the size dialog can come first; empty when cancelled. */
+export function pickAssetFiles(projectPath: string) {
+  const payload = parseIpcPayload('assets:pickFiles', { projectPath: toProjectPath(projectPath) });
+  return request(
+    (input) => list(pathText)(record(input)['filePaths']),
+    () => window.avb.pickAssetFiles(payload),
+  );
+}
+
+/** Uploads files into a folder, writing each raster image at the chosen widths (shared/ipc/assetVariants.ts). */
+export function importImageVariants(projectPath: string, destinationRel: string, filePaths: readonly string[], options: VariantUploadOptions) {
+  const payload = parseIpcPayload('assets:importVariants', {
+    projectPath: toProjectPath(projectPath),
+    destRel: parseAssetDestination(destinationRel),
+    filePaths,
+    options,
+  });
+  return request(parseVariantImportResult, () => window.avb.importImageVariants(payload));
 }
 
 /** Asks for a new picture and rewrites every file of a stack from it, keeping names, widths and formats; 0 when cancelled. */

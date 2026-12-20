@@ -281,4 +281,23 @@ export const messages = {
   'assets.replace.stackHint':
     'Cada tamanho é criado de novo a partir da nova imagem, com sua própria largura, formato e nome, para que todas as páginas continuem funcionando.',
   'assets.toast.stackReplaced': 'Pilha de {name} substituída (arquivos atualizados: {count}).',
+  'assets.upload.title': 'Enviar imagens ({count})',
+  'assets.upload.close': 'Fechar a janela de envio',
+  'assets.upload.description':
+    'Cada largura é salva como um arquivo próprio, como hero-800.avif, e os tamanhos aparecem como uma só pilha. Larguras maiores que a imagem são ignoradas; uma imagem nunca é ampliada.',
+  'assets.upload.widths': 'Larguras em pixels',
+  'assets.upload.customWidth': 'Largura personalizada',
+  'assets.upload.addWidth': 'Adicionar',
+  'assets.upload.noWidths': 'Escolha pelo menos uma largura.',
+  'assets.upload.format': 'Formato do arquivo',
+  'assets.upload.formatOriginal': 'Manter o formato de cada arquivo',
+  'assets.upload.quality': 'Qualidade: {quality}',
+  'assets.upload.pngLossless': 'Arquivos PNG são salvos sem perda, então a qualidade não se aplica a eles.',
+  'assets.upload.keepOriginal': 'Manter também o arquivo original',
+  'assets.upload.others': 'Os outros arquivos são enviados sem alteração (arquivos: {count}).',
+  'assets.upload.action': 'Enviar',
+  'assets.upload.progress': 'Criando tamanhos de imagem…',
+  'assets.upload.done': 'Envio concluído (arquivos criados: {count}).',
+  'assets.upload.existing': 'Arquivos que já existiam ficaram inalterados: {count}.',
+  'assets.upload.failed': 'Não foi possível enviar: {names}',
 } as const satisfies CatalogOf<MessageKey>;

@@ -83,7 +83,7 @@ export const DESIGN_CHANNELS: ReadonlySet<string> = new Set([
   // Assets, source text and the Files panel, inside the copy.
   ...['assets:convert', 'assets:delete', 'assets:dimensions', 'assets:list', 'assets:mkdir', 'assets:move', 'assets:pickUpload'],
   ...['assets:importPasted', 'assets:readText', 'assets:rename', 'assets:replace', 'assets:upload', 'assets:writeText'],
-  'assets:replaceStack',
+  ...['assets:pickFiles', 'assets:importVariants', 'assets:replaceStack'],
   ...['src:readSymbol', 'src:readText', 'src:resolvePath', 'src:writeText'],
   ...['files:allowClose', 'files:create', 'files:find', 'files:guardClose', 'files:import', 'files:list', 'files:read'],
   ...['files:rename', 'files:transfer', 'files:trash', 'files:watch', 'files:write'],

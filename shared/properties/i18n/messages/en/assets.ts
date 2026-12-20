@@ -279,6 +279,25 @@ export const messages = {
   'assets.replace.stack': 'Replace whole stack',
   'assets.replace.stackHint': 'Every size is made again from the new picture, at its own width and format and under its own name, so every page keeps working.',
   'assets.toast.stackReplaced': 'Replaced the stack of {name} (files updated: {count}).',
+  'assets.upload.title': 'Upload images ({count})',
+  'assets.upload.close': 'Close upload dialog',
+  'assets.upload.description':
+    'Each width is saved as its own file, such as hero-800.avif, and the sizes show as one stack. Widths larger than the picture are skipped; a picture is never enlarged.',
+  'assets.upload.widths': 'Widths in pixels',
+  'assets.upload.customWidth': 'Custom width',
+  'assets.upload.addWidth': 'Add',
+  'assets.upload.noWidths': 'Choose at least one width.',
+  'assets.upload.format': 'Format',
+  'assets.upload.formatOriginal': 'Keep each file’s format',
+  'assets.upload.quality': 'Quality: {quality}',
+  'assets.upload.pngLossless': 'PNG files are saved without loss, so the quality does not apply to them.',
+  'assets.upload.keepOriginal': 'Also keep the original file',
+  'assets.upload.others': 'Other files are uploaded unchanged (files: {count}).',
+  'assets.upload.action': 'Upload',
+  'assets.upload.progress': 'Creating image sizes…',
+  'assets.upload.done': 'Upload finished (files created: {count}).',
+  'assets.upload.existing': 'Files that already existed were left unchanged: {count}.',
+  'assets.upload.failed': 'Could not upload: {names}',
 } as const satisfies CatalogOf<`assets.${string}`>;
 
 export type MessageKey = keyof typeof messages;

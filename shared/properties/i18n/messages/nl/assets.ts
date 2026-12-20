@@ -283,4 +283,23 @@ export const messages = {
   'assets.replace.stackHint':
     'Elk formaat wordt opnieuw gemaakt uit de nieuwe afbeelding, op zijn eigen breedte, in zijn eigen bestandstype en onder zijn eigen naam, zodat alle pagina’s blijven werken.',
   'assets.toast.stackReplaced': 'Stapel van {name} vervangen (bijgewerkte bestanden: {count}).',
+  'assets.upload.title': 'Afbeeldingen uploaden ({count})',
+  'assets.upload.close': 'Uploadvenster sluiten',
+  'assets.upload.description':
+    'Elke breedte wordt als eigen bestand opgeslagen, zoals hero-800.avif, en de formaten verschijnen als één stapel. Breedtes groter dan de afbeelding worden overgeslagen; een afbeelding wordt nooit vergroot.',
+  'assets.upload.widths': 'Breedtes in pixels',
+  'assets.upload.customWidth': 'Eigen breedte',
+  'assets.upload.addWidth': 'Toevoegen',
+  'assets.upload.noWidths': 'Kies minstens één breedte.',
+  'assets.upload.format': 'Bestandstype',
+  'assets.upload.formatOriginal': 'Bestandstype van elk bestand behouden',
+  'assets.upload.quality': 'Kwaliteit: {quality}',
+  'assets.upload.pngLossless': 'PNG-bestanden worden zonder verlies opgeslagen, dus de kwaliteit geldt niet voor hen.',
+  'assets.upload.keepOriginal': 'Ook het originele bestand behouden',
+  'assets.upload.others': 'Andere bestanden worden ongewijzigd geüpload (bestanden: {count}).',
+  'assets.upload.action': 'Uploaden',
+  'assets.upload.progress': 'Afbeeldingsformaten maken…',
+  'assets.upload.done': 'Upload klaar (gemaakte bestanden: {count}).',
+  'assets.upload.existing': 'Bestanden die al bestonden, bleven ongewijzigd: {count}.',
+  'assets.upload.failed': 'Kon niet uploaden: {names}',
 } as const satisfies CatalogOf<MessageKey>;

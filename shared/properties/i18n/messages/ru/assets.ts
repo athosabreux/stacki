@@ -293,4 +293,23 @@ export const messages = {
   'assets.replace.stackHint':
     'Каждый размер создаётся заново из нового изображения — с той же шириной, форматом и именем, поэтому все страницы продолжают работать.',
   'assets.toast.stackReplaced': 'Стопка {name} заменена (обновлено файлов: {count}).',
+  'assets.upload.title': 'Загрузить изображения ({count})',
+  'assets.upload.close': 'Закрыть окно загрузки',
+  'assets.upload.description':
+    'Каждая ширина сохраняется отдельным файлом, например hero-800.avif, а размеры показываются как одна стопка. Ширины больше изображения пропускаются; изображение никогда не увеличивается.',
+  'assets.upload.widths': 'Ширина в пикселях',
+  'assets.upload.customWidth': 'Своя ширина',
+  'assets.upload.addWidth': 'Добавить',
+  'assets.upload.noWidths': 'Выберите хотя бы одну ширину.',
+  'assets.upload.format': 'Формат',
+  'assets.upload.formatOriginal': 'Сохранить формат каждого файла',
+  'assets.upload.quality': 'Качество: {quality}',
+  'assets.upload.pngLossless': 'PNG сохраняются без потерь, поэтому качество к ним не применяется.',
+  'assets.upload.keepOriginal': 'Сохранить и исходный файл',
+  'assets.upload.others': 'Остальные файлы загружаются без изменений (файлов: {count}).',
+  'assets.upload.action': 'Загрузить',
+  'assets.upload.progress': 'Создание размеров изображения…',
+  'assets.upload.done': 'Загрузка завершена (создано файлов: {count}).',
+  'assets.upload.existing': 'Уже существующие файлы оставлены без изменений: {count}.',
+  'assets.upload.failed': 'Не удалось загрузить: {names}',
 } as const satisfies CatalogOf<MessageKey>;

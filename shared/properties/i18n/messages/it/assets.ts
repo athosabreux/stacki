@@ -283,4 +283,23 @@ export const messages = {
   'assets.replace.stackHint':
     'Ogni dimensione viene ricreata dalla nuova immagine, con la sua larghezza, il suo formato e il suo nome, così tutte le pagine continuano a funzionare.',
   'assets.toast.stackReplaced': 'Pila di {name} sostituita (file aggiornati: {count}).',
+  'assets.upload.title': 'Carica immagini ({count})',
+  'assets.upload.close': 'Chiudi la finestra di caricamento',
+  'assets.upload.description':
+    'Ogni larghezza viene salvata in un file a sé, ad esempio hero-800.avif, e le dimensioni appaiono come un’unica pila. Le larghezze maggiori dell’immagine vengono saltate; un’immagine non viene mai ingrandita.',
+  'assets.upload.widths': 'Larghezze in pixel',
+  'assets.upload.customWidth': 'Larghezza personalizzata',
+  'assets.upload.addWidth': 'Aggiungi',
+  'assets.upload.noWidths': 'Scegli almeno una larghezza.',
+  'assets.upload.format': 'Formato',
+  'assets.upload.formatOriginal': 'Mantieni il formato di ogni file',
+  'assets.upload.quality': 'Qualità: {quality}',
+  'assets.upload.pngLossless': 'I file PNG vengono salvati senza perdita, quindi la qualità non si applica.',
+  'assets.upload.keepOriginal': 'Conserva anche il file originale',
+  'assets.upload.others': 'Gli altri file vengono caricati senza modifiche (file: {count}).',
+  'assets.upload.action': 'Carica',
+  'assets.upload.progress': 'Creazione delle dimensioni dell’immagine…',
+  'assets.upload.done': 'Caricamento completato (file creati: {count}).',
+  'assets.upload.existing': 'File già esistenti lasciati invariati: {count}.',
+  'assets.upload.failed': 'Impossibile caricare: {names}',
 } as const satisfies CatalogOf<MessageKey>;

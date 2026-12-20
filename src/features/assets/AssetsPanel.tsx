@@ -16,13 +16,12 @@ import {
   makeAssetDirectory,
   moveAsset,
   onAssetListingChanged,
-  pickUploadAssets,
   readAssetListing,
   renameAsset,
   replaceAsset,
   replaceImageStack,
-  uploadAssets,
 } from './assetPanelBridge';
+import { useAssetUploadFlow } from './AssetUploadFlow';
 import { NO_STACKS, buildAssetStacks, stackRole, stackedFiles, type AssetStack, type StackRole } from './assetStacks';
 import { AssetStackMarks } from './AssetStackMarks';
 import { encodingOfExtension } from '../../../shared/properties/imageVariants';
@@ -236,6 +235,8 @@ interface AssetActions {
   readonly remove: (file: AssetFile) => void;
   /** Replaces a file; one in a stack of size variants may instead replace the whole stack (asked first). */
   readonly replace: (file: AssetFile, stack: AssetStack | undefined) => void;
+  /** The upload dialog and its progress line (AssetUploadFlow.tsx), drawn by the panel. */
+  readonly uploadUi: React.ReactNode;
   /** A drop's handler: files from the computer upload, and a dragged asset moves unless `moves` is false (the All assets grid). */
   readonly dropInto: (destinationRel: string, options?: { readonly moves: boolean }) => React.DragEventHandler<HTMLElement>;
   readonly dragOverInto: (destinationRel: string) => React.DragEventHandler<HTMLElement>;
@@ -248,12 +249,8 @@ function useAssetActions(props: AssetsPanelProps, state: AssetPanelState): Asset
   const { cwd, setDragTarget, setRenaming } = state;
   const translate = useTranslate();
   const translateDescribed = useTranslateDescribed();
-  const pickUpload = useCallback(
-    async (destinationRel: string): Promise<void> => {
-      reportResult(await pickUploadAssets(project.path, destinationRel), showToast);
-    },
-    [project.path, showToast],
-  );
+  const upload = useAssetUploadFlow(project.path, showToast);
+  const pickUpload = upload.pick;
   const makeDirectory = useCallback(
     async (name: string): Promise<void> => {
       reportResult(await makeAssetDirectory(project.path, cwd, name), showToast);
@@ -270,7 +267,7 @@ function useAssetActions(props: AssetsPanelProps, state: AssetPanelState): Asset
     },
     [rename, setRenaming],
   );
-  const dropInto = useDropInto(project.path, showToast, setDragTarget, move);
+  const dropInto = useDropInto({ showToast, setDragTarget, move, upload: upload.drop });
   const dragOverInto = useDragOverInto(setDragTarget, acceptsDrop);
   const dragOverFiles = useDragOverInto(setDragTarget, acceptsFiles);
   const replaceOne = useCallback(
@@ -291,7 +288,7 @@ function useAssetActions(props: AssetsPanelProps, state: AssetPanelState): Asset
     },
     [project.path, showToast, translate, replaceOne],
   );
-  return { pickUpload, makeDirectory, commitRename, remove, replace, dropInto, dragOverInto, dragOverFiles };
+  return { pickUpload, makeDirectory, commitRename, remove, replace, dropInto, dragOverInto, dragOverFiles, uploadUi: upload.ui };
 }
 
 function useAssetMove(props: AssetsPanelProps) {
@@ -406,12 +403,18 @@ async function removeAsset(file: AssetFile, projectPath: string, showToast: Toas
   }
 }
 
-function useDropInto(
-  projectPath: string,
-  showToast: Toast,
-  setDragTarget: AssetPanelState['setDragTarget'],
-  move: (fromRel: string, destinationRel: string) => Promise<void>,
-) {
+function useDropInto({
+  showToast,
+  setDragTarget,
+  move,
+  upload,
+}: {
+  readonly showToast: Toast;
+  readonly setDragTarget: AssetPanelState['setDragTarget'];
+  readonly move: (fromRel: string, destinationRel: string) => Promise<void>;
+  /** Files from the computer go through the upload flow, which asks for sizes when images are among them. */
+  readonly upload: (destinationRel: string, files: readonly File[]) => Promise<void>;
+}) {
   return useCallback(
     (destinationRel: string, options: { readonly moves: boolean } = { moves: true }): React.DragEventHandler<HTMLElement> =>
       (event): void => {
@@ -442,9 +445,9 @@ function useDropInto(
           void move(payload.value.rel, destinationRel);
           return;
         }
-        void uploadDropped(projectPath, showToast, destinationRel, payload.value.paths);
+        void upload(destinationRel, payload.value.paths);
       },
-    [move, projectPath, setDragTarget, showToast],
+    [move, setDragTarget, showToast, upload],
   );
 }
 
@@ -460,10 +463,6 @@ function useDragOverInto(setDragTarget: AssetPanelState['setDragTarget'], accept
       },
     [setDragTarget, accepts],
   );
-}
-
-async function uploadDropped(projectPath: string, showToast: Toast, destinationRel: string, paths: readonly File[]): Promise<void> {
-  reportResult(await uploadAssets(projectPath, destinationRel, paths), showToast);
 }
 
 type DropPayload = { readonly kind: 'asset'; readonly rel: string } | { readonly kind: 'os'; readonly paths: readonly File[] };
@@ -561,6 +560,7 @@ function AssetPanelBody({
       )}
       <PickBanner {...(props.pick === undefined ? {} : { pick: props.pick })} {...(props.onPickCancel === undefined ? {} : { onCancel: props.onPickCancel })} />
       {!props.pick && <AssetBatchTools batch={state.batch} files={visible.files} />}
+      {actions.uploadUi}
       <div className="asset-search-row">
         <PanelSearch value={query} placeholder={translate('assets.search.placeholder')} onChange={setQuery} />
         <AssetScopeToggle scope={scope.scope} onChange={(next) => setScope({ ...scope, scope: next })} />

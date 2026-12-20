@@ -283,4 +283,23 @@ export const messages = {
   'assets.replace.stackHint':
     'Jede Größe wird aus dem neuen Bild neu erzeugt, in ihrer eigenen Breite und ihrem Format und unter ihrem Namen, sodass alle Seiten weiter funktionieren.',
   'assets.toast.stackReplaced': 'Stapel von {name} ersetzt (aktualisierte Dateien: {count}).',
+  'assets.upload.title': 'Bilder hochladen ({count})',
+  'assets.upload.close': 'Upload-Dialog schließen',
+  'assets.upload.description':
+    'Jede Breite wird als eigene Datei gespeichert, etwa hero-800.avif, und die Größen erscheinen als ein Stapel. Breiten über der Bildbreite werden übersprungen; ein Bild wird nie vergrößert.',
+  'assets.upload.widths': 'Breiten in Pixeln',
+  'assets.upload.customWidth': 'Eigene Breite',
+  'assets.upload.addWidth': 'Hinzufügen',
+  'assets.upload.noWidths': 'Wähle mindestens eine Breite.',
+  'assets.upload.format': 'Format', // same
+  'assets.upload.formatOriginal': 'Format jeder Datei beibehalten',
+  'assets.upload.quality': 'Qualität: {quality}',
+  'assets.upload.pngLossless': 'PNG-Dateien werden verlustfrei gespeichert, die Qualität gilt für sie nicht.',
+  'assets.upload.keepOriginal': 'Originaldatei zusätzlich behalten',
+  'assets.upload.others': 'Andere Dateien werden unverändert hochgeladen (Dateien: {count}).',
+  'assets.upload.action': 'Hochladen',
+  'assets.upload.progress': 'Bildgrößen werden erstellt…',
+  'assets.upload.done': 'Hochladen abgeschlossen (erstellte Dateien: {count}).',
+  'assets.upload.existing': 'Bereits vorhandene Dateien blieben unverändert: {count}.',
+  'assets.upload.failed': 'Konnte nicht hochgeladen werden: {names}',
 } as const satisfies CatalogOf<MessageKey>;

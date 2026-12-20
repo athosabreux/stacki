@@ -115,6 +115,7 @@ import { parseSelectorFileChanges, parseSelectorFileDigests, parseSelectorIds } 
 import { parseCreatePackageManager } from '../properties/packageManager';
 import { parseCreateFormatter } from '../properties/formatting/formatterRegistry';
 import { parseImageFormat, parseImagePath } from './assetConversion';
+import { parseVariantUploadOptions } from './assetVariants';
 import { parseGitHubRepository } from './githubRepository';
 import { parseCommitDiffRequest } from './gitCommitDiff';
 import { parseCommitAvatarRequest } from './commitAvatars';
@@ -404,7 +405,10 @@ export const IPC_PAYLOADS = {
   'assets:importPasted': object({ ...project, use: parsePasteImageUse, images: parsePasteImportImages }),
   'assets:upload': object({ ...project, destRel: pathText, filePaths: optional(list(pathText)) }),
   'assets:writeText': object({ ...relative, text }),
-  // Rewrites every file of a stack of size variants from one new picture (shared/ipc/assetVariants.ts).
+  // An upload with sizes (shared/ipc/assetVariants.ts): pick files, write each image at the chosen widths, and
+  // rewrite every file of a stack of size variants from one new picture.
+  'assets:pickFiles': object({ ...project }),
+  'assets:importVariants': object({ ...project, destRel: pathText, filePaths: list(pathText), options: parseVariantUploadOptions }),
   'assets:replaceStack': object({ ...project, rels: list(parseImagePath) }),
   'cms:assetRef': object({ ...relative, assetRel: pathText }),
   // A data file's plain variables: read them, or add, remove or restore one (shared/properties/cmsConstants.ts).
