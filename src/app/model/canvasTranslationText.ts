@@ -14,18 +14,20 @@ import { canvasTextTarget } from '../../features/preview/canvasTextSource';
 import type { CanvasTextDocument } from '../../features/preview/useCanvasText';
 import { requestCanvasTextRefresh } from '../../features/preview/canvasTextRefresh';
 import { CANVAS_TEXT_LIMIT } from '../../../shared/properties/canvasText';
+import type { Attr } from '../../../shared/page/pageNode';
 import { assert } from '../../../shared/core/assert';
 import {
   createTranslationResolver,
   removeTranslationText,
   shownWords,
   writeTranslationText,
+  type TranslationInstance,
   type TranslationLocales,
   type TranslationResolver,
   type TranslationText,
 } from '../../editor/translationText';
 import { readTranslationSettings, TRANSLATION_SETTINGS_FILE, type TranslationSettings } from '../../editor/translationSettings';
-import { readTranslationMarkup, translationMarkupOfWords, translationMarkupRuns, translationMarkupWithRun } from '../../editor/translationMarkup';
+import { readTranslationMarkup, translationMarkupRuns, translationMarkupWithPlain, translationMarkupWithRun } from '../../editor/translationMarkup';
 import { canvasTypedText } from '../../ui/canvasTextDraft';
 import { reportActionToast } from '../../ui/errorNotices';
 import { toastTicket } from '../../ui/toastRelevance';
@@ -56,7 +58,27 @@ export interface TranslationWords {
 }
 
 /** The part of a document a translation write needs: the open file, and the way to change it as one history step. */
-export type TranslationDocument = Pick<CanvasTextDocument, 'file' | 'source' | 'apply' | 'report'>;
+export type TranslationDocument = Pick<CanvasTextDocument, 'file' | 'source' | 'apply' | 'report'> & {
+  /** For a component read for an instance on the canvas: what that instance hands it (translationText.ts TranslationInstance). */
+  readonly instance?: TranslationInstance | undefined;
+};
+
+/**
+ * What an instance hands its component, by prop, as the component's reading needs it: nothing, the request's own
+ * value (as `request` says of the code the page writes), or anything else. A spread may hand anything.
+ */
+export function instancePasses(props: Readonly<Record<string, Attr>> | undefined, request: (expression: string) => boolean): TranslationInstance {
+  const spread = Object.values(props ?? {}).some((attr) => attr.type === 'spread');
+  return {
+    passes: (prop) => {
+      const attr = props !== undefined && Object.hasOwn(props, prop) ? props[prop] : undefined;
+      if (attr === undefined) {
+        return spread ? 'other' : 'nothing';
+      }
+      return attr.type === 'expr' && request(attr.value) ? 'request' : 'other';
+    },
+  };
+}
 
 /**
  * A file beside the open one as the document its translation calls are read in: a component whose defaults an instance
@@ -70,10 +92,12 @@ export function besideTranslationDocument(
   host: BoundTextHost,
   words: Pick<TranslationWords, 'sourceChanged'>,
   report: TranslationDocument['report'],
+  instance?: TranslationInstance,
 ): TranslationDocument {
   return {
     file,
     source,
+    instance,
     apply: async (next) => {
       const write = host.writeModule;
       if (write === undefined) {
@@ -90,6 +114,10 @@ export function besideTranslationDocument(
 export interface TranslationSession {
   /** The translation an expression reads, or undefined: not one, or the site is in one language. */
   readonly resolve: (expression: string) => Promise<TranslationText | undefined>;
+  /** Whether `expression` is the language of the request in the file read (`locale`, `Astro.currentLocale`). */
+  readonly rendersIn: (expression: string) => Promise<boolean>;
+  /** `resolve` over the files as they are at that moment, not as this reading first found them: what a write made after another reads. */
+  readonly resolveAgain: (expression: string) => Promise<TranslationText | undefined>;
 }
 
 // A settings file that does not parse is said once per message, and the texts are read as if it were not there.
@@ -130,6 +158,7 @@ export function translationSession(
       readFile: host.readFile,
       locales,
       settings: await settingsOf(document, host, translations, words),
+      instance: document.instance,
     });
   };
   return {
@@ -137,6 +166,11 @@ export function translationSession(
       resolver ??= start();
       return (await resolver)?.resolve(expression);
     },
+    rendersIn: async (expression) => {
+      resolver ??= start();
+      return (await resolver)?.rendersIn(expression) ?? false;
+    },
+    resolveAgain: async (expression) => (await start())?.resolve(expression),
   };
 }
 
@@ -193,7 +227,8 @@ function htmlRuns(shown: string): readonly { readonly value: string; readonly ty
   const reading = readTranslationMarkup(shown);
   switch (reading.kind) {
     case 'plain':
-      return [{ value: shown, typed: (words) => translationMarkupOfWords(canvasTypedText(shown, words)) }];
+      // Only what was typed over is rewritten, escaped: the rest of the entry keeps its bytes.
+      return [{ value: shown, typed: (words) => translationMarkupWithPlain(reading.markup, canvasTypedText(shown, words)) }];
     case 'markup':
       return translationMarkupRuns(reading.markup).map((value, index) => ({
         value,
@@ -207,6 +242,21 @@ function htmlRuns(shown: string): readonly { readonly value: string; readonly ty
       return exhaustive;
     }
   }
+}
+
+// Types over one text of words printed as HTML. The entry is read again first: a text typed just before in the same
+// entry has changed it, and the words are laid over the entry as it is now, never over the one the canvas drew from.
+async function commitRun(
+  target: { readonly document: TranslationDocument; readonly host: BoundTextHost; readonly words: TranslationWords; readonly session: TranslationSession },
+  run: { readonly expression: string; readonly index: number; readonly typed: string },
+): Promise<void> {
+  const { document, host, words, session } = target;
+  const text = await session.resolveAgain(run.expression);
+  const now = text === undefined ? undefined : htmlRuns(shownWords(text))?.[run.index];
+  if (text === undefined || now === undefined) {
+    throw new Error(words.sourceChanged);
+  }
+  await commitTranslation({ document, host, words, text, value: now.typed(run.typed) });
 }
 
 // One canvas text per text of each element that prints a translation as its HTML, found by its place in the element.
@@ -245,7 +295,7 @@ async function htmlTranslationEdits(
           segment,
         },
         bound,
-        apply: (typed) => commitTranslation({ document, host, words, text, value: run.typed(typed) }),
+        apply: (typed) => commitRun({ document, host, words, session }, { expression, index: segment, typed }),
       });
     }
   }
@@ -334,7 +384,8 @@ export function translationPropReader(
 ): (expression: string) => Promise<BoundPropText | undefined> {
   const { document, host, words, session } = context;
   return async (expression) => {
-    const text = await session.resolve(expression.trim().replace(/^\{\s*([\s\S]*?)\s*\}$/, '$1'));
+    const code = expression.trim().replace(/^\{\s*([\s\S]*?)\s*\}$/, '$1');
+    const text = await session.resolve(code);
     if (text === undefined) {
       return otherwise(expression);
     }
@@ -353,9 +404,9 @@ export function translationPropReader(
       ...(marked === undefined
         ? {}
         : {
-            runs: marked.map((run) => ({
+            runs: marked.map((run, index) => ({
               value: run.value,
-              apply: (typed: string) => commitTranslation({ document, host, words, text, value: run.typed(typed) }),
+              apply: (typed: string) => commitRun({ document, host, words, session }, { expression: code, index, typed }),
             })),
           }),
     };

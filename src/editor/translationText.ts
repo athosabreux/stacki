@@ -95,6 +95,8 @@ export interface TranslationEnvironment {
   readonly readFile: (file: string) => Promise<string | undefined>;
   readonly locales: TranslationLocales;
   readonly settings: TranslationSettings | undefined;
+  /** The instance that renders `page`, when it is a component read for an instance on the canvas; undefined for the open page itself. */
+  readonly instance?: TranslationInstance | undefined;
 }
 
 /** `primary`: the canvas shows the primary language. `own`: this language has its own entry. `inherited`: it has none and shows the primary's words. */
@@ -146,6 +148,8 @@ export function shownWords(text: Pick<TranslationText, 'value' | 'inherited' | '
 export interface TranslationResolver {
   /** The translation `expression` reads (`t("key")`, or a frontmatter const set to such a call), or undefined when it is not one. */
   readonly resolve: (expression: string) => Promise<TranslationText | undefined>;
+  /** Whether `expression` (`locale`, `Astro.currentLocale`) is the language of the request in this file. */
+  readonly rendersIn: (expression: string) => boolean;
 }
 
 /** A call that may be a translation: `callee("key")`, or `callee("key", locale)` with what stands after the key as written. */
@@ -213,18 +217,47 @@ export function translationCallsIn(code: string): string[] {
   return [...found];
 }
 
-const REQUEST_ROOT = 'Astro';
+/** What an instance on the canvas hands a component for one prop: nothing, a value read from the request, or anything else. */
+export type TranslationPassed = 'nothing' | 'request' | 'other';
 
 /**
- * The names of a frontmatter that stand for something the request decides, the language among them: a `const` read
- * from `Astro` (`const { locale = getLocaleFromUrl(Astro.url) } = Astro.props`, `const lang = Astro.currentLocale ??
- * "de"`, `const { lang } = Astro.params`), from a call handed such a value (`getLocaleFromUrl(Astro.url)`), or from
- * another such name (`const LOCALE = locale`). A name the file calls anywhere in `source`, its whole text (`const txt =
- * uebersetzer(locale)` printed as `{txt("nav.home")}`), is a function and never a language. An import, a literal and a
- * loop's variable are none of these.
+ * The instance whose component file is being read: a component's language prop (`const { locale =
+ * getLocaleFromUrl(Astro.url) } = Astro.props`) is the canvas's language only for an instance that leaves it out or
+ * hands on the request's own. One that fixes it (`locale="en"`) shows another language than the canvas edits.
  */
-export function requestNames(page: TranslationUnit, source: string): ReadonlySet<string> {
-  const declared: { readonly names: readonly string[]; readonly value: SyntaxNode }[] = [];
+export interface TranslationInstance {
+  readonly passes: (prop: string) => TranslationPassed;
+}
+
+/** A name a frontmatter reads from `Astro.props`: the prop it reads, and whether its default is read from the request. */
+export interface RequestProp {
+  readonly key: string;
+  readonly defaulted: boolean;
+}
+
+/**
+ * The names of a frontmatter that can stand for the language of the request. `sure`: read from the request itself
+ * (`Astro.currentLocale`, `Astro.params`, a helper handed the request such as `getLocaleFromUrl(Astro.url)`), or an
+ * alias of such a name. `props`: read from `Astro.props`, which is the request's only as far as whoever renders the
+ * file says (`TranslationInstance`); a page's props are its route's.
+ */
+export interface RequestNames {
+  readonly sure: ReadonlySet<string>;
+  readonly props: ReadonlyMap<string, RequestProp>;
+}
+
+const REQUEST_VALUE = /^Astro\s*\??\.\s*(?:currentLocale|params)\b/;
+const REQUEST_ARGUMENT = /^Astro(?:\s*\??\.\s*(?:url|request|currentLocale|params)\b[\s\S]*)?$/;
+const PROPS_VALUE = /^Astro\s*\.\s*props$/;
+const PROPS_MEMBER = /^Astro\s*\.\s*props\s*\??\.\s*([A-Za-z_$][\w$]*)$/;
+
+/**
+ * The request's names in a frontmatter (see `RequestNames`). A name the file calls anywhere in `source`, its whole
+ * text (`const txt = uebersetzer(locale)` printed as `{txt("nav.home")}`), is a function and never a language. An
+ * import, a literal, a loop's variable and the result of any other call are none of these.
+ */
+export function requestNames(page: TranslationUnit, source: string): RequestNames {
+  const declared: { readonly target: SyntaxNode; readonly value: SyntaxNode }[] = [];
   for (const statement of partsOf(page.root)) {
     const declaration = statement.name === 'ExportDeclaration' ? statement.getChild('VariableDeclaration') : statement;
     if (declaration?.name !== 'VariableDeclaration') {
@@ -238,36 +271,93 @@ export function requestNames(page: TranslationUnit, source: string): ReadonlySet
       if (PATTERN_NODES.includes(part.name)) {
         target = part;
       } else if (part.name === 'Equals' && target !== undefined && value !== undefined) {
-        declared.push({ names: namesBoundBy(page, target), value });
+        declared.push({ target, value });
         target = undefined;
       }
     }
   }
-  const known = new Set<string>();
+  const sure = new Set<string>();
+  const props = new Map<string, RequestProp>();
   // Each pass adds the names read from the ones already known, so it settles within as many passes as there are declarations.
   for (let pass = 0; pass <= declared.length; pass++) {
-    const before = known.size;
-    for (const { names, value } of declared) {
-      if (readsRequest(page, value, known, 0)) {
-        names.forEach((name) => known.add(name));
+    const before = sure.size + props.size;
+    for (const { target, value } of declared) {
+      const node = unwrapped(value);
+      const written = sourceOf(page, node);
+      if (target.name === 'ObjectPattern' && PROPS_VALUE.test(written)) {
+        for (const entry of propEntries(page, target)) {
+          props.set(entry.local, { key: entry.key, defaulted: entry.fallback !== undefined && readsRequest(page, entry.fallback, sure) });
+        }
+      } else if (readsRequest(page, value, sure)) {
+        namesBoundBy(page, target).forEach((name) => sure.add(name));
+      } else if (target.name === 'VariableDefinition') {
+        // `const LOCALE = locale`, `const lang = Astro.props.lang ?? getLocaleFromUrl(Astro.url)`: the prop under another name.
+        const prop = propRead(page, value, { sure, props });
+        if (prop !== undefined) {
+          props.set(sourceOf(page, target), prop);
+        }
       }
     }
-    if (known.size === before) {
+    if (sure.size + props.size === before) {
       break;
     }
   }
   // A name the file calls, in its frontmatter or in its template (`{txt("nav.home")}`), is a function.
-  for (const name of [...known]) {
+  for (const name of [...sure, ...props.keys()]) {
     if (new RegExp(`(?<![\\w$.])${name.replaceAll('$', '\\$')}\\s*\\(`).test(source)) {
-      known.delete(name);
+      sure.delete(name);
+      props.delete(name);
     }
   }
-  return known;
+  return { sure, props };
 }
 
 const PATTERN_NODES: readonly string[] = ['VariableDefinition', 'ObjectPattern', 'ArrayPattern'];
-// A call handed a call handed the request (`normalize(getLocaleFromUrl(Astro.url))`) is as deep as a language is read.
-const REQUEST_CALL_DEPTH_MAX = 3;
+
+// `{ locale = fallback, lang: language, ...rest }` read from the props: each name with the prop it reads and its default.
+function propEntries(
+  unit: TranslationUnit,
+  pattern: SyntaxNode,
+): { readonly local: string; readonly key: string; readonly fallback: SyntaxNode | undefined }[] {
+  const entries: { readonly local: string; readonly key: string; readonly fallback: SyntaxNode | undefined }[] = [];
+  for (const entry of partsOf(pattern)) {
+    const bits = entry.name === 'PatternProperty' ? partsOf(entry) : [];
+    const [first, second] = bits;
+    if (first?.name !== 'PropertyName') {
+      continue;
+    }
+    const renamed = second?.name === ':' ? bits.find((bit) => bit.name === 'VariableDefinition') : undefined;
+    const equals = bits.findIndex((bit) => bit.name === 'Equals');
+    if (second?.name === ':' && renamed === undefined) {
+      continue;
+    }
+    entries.push({ local: sourceOf(unit, renamed ?? first), key: sourceOf(unit, first), fallback: equals === -1 ? undefined : bits[equals + 1] });
+  }
+  return entries;
+}
+
+// A value that is a prop under another name: a name already known as one, or `Astro.props.x`; with a fallback read
+// from the request behind it, the prop has a default.
+function propRead(unit: TranslationUnit, value: SyntaxNode, known: RequestNames): RequestProp | undefined {
+  let node = unwrapped(value);
+  let defaulted = false;
+  // `a ?? b ?? c` is read from its first value; each pass steps into a left side, so the walk ends with the expression.
+  for (let fallback = fallbackOf(unit, node); fallback !== undefined; fallback = fallbackOf(unit, node)) {
+    defaulted = defaulted || readsRequest(unit, fallback.right, known.sure);
+    node = unwrapped(fallback.left);
+  }
+  const written = sourceOf(unit, node);
+  const member = PROPS_MEMBER.exec(written)?.[1];
+  const prop = member === undefined ? (node.name === 'VariableName' ? known.props.get(written) : undefined) : { key: member, defaulted: false };
+  return prop === undefined ? undefined : { key: prop.key, defaulted: prop.defaulted || defaulted };
+}
+
+// `left || right`, `left ?? right`: a value with a fallback behind it.
+function fallbackOf(unit: TranslationUnit, node: SyntaxNode): { readonly left: SyntaxNode; readonly right: SyntaxNode } | undefined {
+  const [left, operator, right] = node.name === 'BinaryExpression' ? partsOf(node) : [];
+  const word = operator?.name === 'LogicOp' ? sourceOf(unit, operator) : undefined;
+  return left !== undefined && right !== undefined && (word === '||' || word === '??') ? { left, right } : undefined;
+}
 
 // The names a declaration's target binds: itself, or the ones its pattern gives (`{ locale, lang: language, ...rest }`,
 // `[first, second]`). A pattern inside a pattern is not read.
@@ -292,21 +382,24 @@ function namesBoundBy(unit: TranslationUnit, target: SyntaxNode): string[] {
   return names;
 }
 
-// Whether a value is read from the request: `Astro.…`, a known name, either with a fallback behind it, or a call handed one.
-function readsRequest(unit: TranslationUnit, value: SyntaxNode, known: ReadonlySet<string>, depth: number): boolean {
-  assert(depth <= LIMITS.treeDepthMax, 'A value is read from the request within a few calls');
-  const node = unwrapped(value);
-  if (node.name === 'VariableName' || node.name === 'MemberExpression') {
+// Whether a value is the request's own: `Astro.currentLocale`, `Astro.params.lang`, a name already known as such, any
+// of these with a fallback behind it, or a helper handed the request (`getLocaleFromUrl(Astro.url)`). A call handed
+// anything else, a known name included, may return anything, and is not followed.
+function readsRequest(unit: TranslationUnit, value: SyntaxNode, sure: ReadonlySet<string>): boolean {
+  let node = unwrapped(value);
+  // A fallback behind a value does not change where the value is read from.
+  for (let fallback = fallbackOf(unit, node); fallback !== undefined; fallback = fallbackOf(unit, node)) {
+    node = unwrapped(fallback.left);
+  }
+  if (node.name === 'VariableName') {
+    return sure.has(sourceOf(unit, node));
+  } else if (node.name === 'MemberExpression') {
     const root = memberChain(unit, node)?.root;
-    return root !== undefined && (root === REQUEST_ROOT || known.has(root));
-  } else if (node.name === 'BinaryExpression') {
-    const [left, operator] = partsOf(node);
-    const word = operator?.name === 'LogicOp' ? sourceOf(unit, operator) : undefined;
-    return left !== undefined && (word === '||' || word === '??') && readsRequest(unit, left, known, depth);
-  } else if (node.name === 'CallExpression' && depth < REQUEST_CALL_DEPTH_MAX) {
+    return REQUEST_VALUE.test(sourceOf(unit, node)) || (root !== undefined && sure.has(root));
+  } else if (node.name === 'CallExpression') {
     const list = partsOf(node)[1];
     const listed = list?.name === 'ArgList' ? partsOf(list).filter((part) => part.name !== '(' && part.name !== ')' && part.name !== ',') : [];
-    return listed.some((argument) => readsRequest(unit, argument, known, depth + 1));
+    return listed.some((argument) => REQUEST_ARGUMENT.test(sourceOf(unit, unwrapped(argument))));
   } else {
     return false;
   }
@@ -686,14 +779,29 @@ export function createTranslationResolver(environment: TranslationEnvironment): 
   };
 
   // The language a call is handed must be the one the file renders in: read from the request, never fixed in the file.
-  const requested = page === undefined ? new Set<string>() : requestNames(page, environment.page.text);
+  const requested: RequestNames = page === undefined ? { sure: new Set(), props: new Map() } : requestNames(page, environment.page.text);
+  const instance = environment.instance;
   const rendersIn = (language: string | undefined): boolean => {
     if (language === undefined) {
       return true;
     }
     const unit = translationExpressionUnit(language);
-    const root = memberChain(unit, unit.root.firstChild?.firstChild ?? unit.root)?.root;
-    return root !== undefined && (root === REQUEST_ROOT || requested.has(root));
+    const node = unit.root.firstChild?.firstChild ?? unit.root;
+    const root = memberChain(unit, node)?.root;
+    if (root === undefined) {
+      return false;
+    }
+    if (REQUEST_VALUE.test(language.trim()) || requested.sure.has(root)) {
+      return true;
+    }
+    const prop = unwrapped(node).name === 'VariableName' ? requested.props.get(root) : undefined;
+    if (prop === undefined) {
+      return false;
+    }
+    // A page's props are its route's. A component's are what the instance hands it: its own default when it hands
+    // nothing, the request's when it hands that on, and some other language otherwise.
+    const passed = instance === undefined ? 'request' : instance.passes(prop.key);
+    return passed === 'request' || (passed === 'nothing' && prop.defaulted);
   };
 
   const callFor = (expression: string): Call | undefined => {
@@ -708,6 +816,7 @@ export function createTranslationResolver(environment: TranslationEnvironment): 
   };
 
   return {
+    rendersIn: (expression) => rendersIn(expression.trim()),
     resolve: async (expression) => {
       const call = callFor(expression);
       if (call === undefined || !rendersIn(call.language)) {

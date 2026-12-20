@@ -33,7 +33,7 @@ const HEADLINE = 'Entdecken Sie Luzern – <span class="text-style-muted">so das
 
 test('an entry without a tag or an entity is plain words; one with either is markup, read as the words a visitor sees', () => {
   for (const entry of ['', 'Klare Linien', 'Preis < 100 & mehr', 'a <3 b', 'Tom & Jerry; AT&T', '5 > 3']) {
-    assert.deepEqual(readTranslationMarkup(entry), { kind: 'plain' }, entry);
+    assert.equal(readTranslationMarkup(entry).kind, 'plain', entry);
   }
   assert.equal(
     translationMarkupPlain(markupOf(HEADLINE)),
@@ -43,6 +43,21 @@ test('an entry without a tag or an entity is plain words; one with either is mar
   assert.equal(translationMarkupPlain(markupOf('Wein&nbsp;&amp;&nbsp;Kerze &ndash; ab 18&#8239;Uhr &#x263A;')), 'Wein\u00A0&\u00A0Kerze – ab 18\u202FUhr ☺');
   // An entity this module does not know stays the characters it is written with.
   assert.equal(translationMarkupPlain(markupOf('a &unknown; b &amp; c')), 'a &unknown; b & c');
+});
+
+test('an entity this module cannot name makes the entry markup all the same, and is never escaped a second time', () => {
+  for (const entry of ['Espa&ntilde;ol &zzz; hier', 'Pfeil &xrarr; weiter', 'x &#1114112; y']) {
+    assert.equal(readTranslationMarkup(entry).kind, 'markup', entry);
+  }
+  assert.equal(translationMarkupPlain(markupOf('Espa&ntilde;a')), 'España');
+  assert.equal(typedOver('Espa&ntilde;a ist sch&ouml;n', 'España ist sehr schön'), 'Espa&ntilde;a ist sehr sch&ouml;n');
+  // The characters of an unknown entity are shown as written and kept as written.
+  assert.equal(translationMarkupPlain(markupOf('Pfeil &xrarr; weiter')), 'Pfeil &xrarr; weiter');
+  assert.equal(typedOver('Pfeil &xrarr; weiter', 'Pfeil &xrarr; weiter & mehr'), 'Pfeil &xrarr; weiter &amp; mehr');
+  // Plain words printed as HTML: only what was typed over is rewritten.
+  const plain = readTranslationMarkup('a < b und c');
+  assert.ok(plain.kind === 'plain');
+  assert.equal(translationMarkupWithPlain(plain.markup, 'a < b und d & e'), 'a < b und d &amp; e');
 });
 
 test('typing inside one text rewrites only that text; tags and untouched bytes stay as written', () => {

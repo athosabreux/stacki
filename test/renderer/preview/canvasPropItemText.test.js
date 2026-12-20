@@ -286,11 +286,13 @@ test('a component\u2019s default calls are texts in the language shown, written 
     assert.equal(fresh.files.get(FEATURES), FEATURES_SOURCE, 'the component is not written');
     assert.deepEqual(fresh.propWrites, [], 'nor is the instance');
   }
-  // A second write against the first reading is refused: the file is no longer what was read.
+  // A text of an entry printed as HTML reads the entry again before it writes, so a second edit made from the same
+  // reading lands on the file as the first left it; a plain text typed from a stale reading is refused.
   await byKey(found, ':headingTop:').apply('One place');
-  await assert.rejects(byKey(found, ':tagline:').apply('well done'), /changed/);
-  assert.equal(files.get(DICTIONARY), UI.replace('en: "A place"', 'en: "One place"'));
-  assert.deepEqual(writes, [DICTIONARY]);
+  await byKey(found, ':tagline:').apply('well done');
+  assert.equal(files.get(DICTIONARY), UI.replace('en: "A place"', 'en: "One place"').replace('en: "well&nbsp;made"', 'en: "well done"'));
+  await assert.rejects(byKey(found, ':headingTop:').apply('Another place'), /changed/);
+  assert.deepEqual(writes, [DICTIONARY, DICTIONARY]);
   assert.deepEqual(propWrites, []);
   // The primary language edits the source the others inherit.
   const german = await edits('<SectionFeatures />', 'de');

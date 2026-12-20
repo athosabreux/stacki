@@ -36,6 +36,7 @@ const {
   translationPropReader,
   translationSession,
   besideTranslationDocument,
+  instancePasses,
   resetTranslation,
   commitTranslation,
   commitFreshTranslation,
@@ -547,6 +548,8 @@ test('the props an instance leaves to a default that is code are read in the com
   ]);
   assert.deepEqual(defaultExpressionProps(schema, { headingTop: { type: 'string', value: 'Mine' }, cardHeadings: { type: 'expr', value: '[]' } }), []);
   assert.deepEqual(defaultExpressionProps(undefined, undefined), []);
+  // A spread may pass any prop: which defaults the instance shows is not known.
+  assert.deepEqual(defaultExpressionProps(schema, { '...rest': { type: 'spread', value: 'rest' } }), []);
 });
 
 test('a component\u2019s default is read in its own file, written to the dictionary, and its field says the words are shared', async () => {
@@ -695,6 +698,13 @@ test('markup that is not inline is shown as its words, read-only, with the file 
   assert.equal(html.value, 'Klare Linien');
   await html.onCommit?.('Klare <Linien> & Formen');
   assert.deepEqual(committed, ['Klare &lt;Linien&gt; &amp; Formen']);
+  // What an instance hands its component: nothing, the request's own, or anything else; a spread may hand anything.
+  const passes = instancePasses(
+    { locale: { type: 'expr', value: 'locale' }, fixed: { type: 'string', value: 'en' }, other: { type: 'expr', value: 'pick()' } },
+    (code) => code === 'locale',
+  );
+  assert.deepEqual(['locale', 'fixed', 'other', 'absent'].map(passes.passes), ['request', 'other', 'other', 'nothing']);
+  assert.equal(instancePasses({ '...rest': { type: 'spread', value: 'rest' } }, () => true).passes('locale'), 'other');
 });
 
 // An element that prints one expression as its HTML, as the parser gives it: the attribute is on the node.

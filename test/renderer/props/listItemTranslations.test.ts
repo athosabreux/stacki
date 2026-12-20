@@ -12,6 +12,7 @@ import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import type * as ArrayValueModule from '../../../src/features/props/arrayValue.ts';
 import type * as ItemTranslationsModule from '../../../src/features/props/listItemTranslations.ts';
+import type * as ExtrasModule from '../../../src/features/props/propFieldExtras.ts';
 import type { PropFieldExtra, PropFieldTranslation, PropFieldTranslations } from '../../../src/features/props/propFieldExtras.ts';
 
 const loadRenderer: unknown = createRequire(import.meta.url)('../../helpers/rendererModule.js');
@@ -143,4 +144,15 @@ test('an item\u2019s field is the translation its own code reads, never the one 
   assert.equal(code('value')?.translation, undefined, 'a field of code is not drawn as the prop\u2019s text');
   assert.equal(itemFieldExtras(outer, 'value', { translation: undefined, inside: undefined })('other'), undefined);
   assert.equal(itemFieldExtras(undefined, 'value', { translation: undefined, inside: undefined })('value')?.translation, undefined);
+});
+
+test('only one call hands a text on: a list, a joined string and a comparison show no text beside their code', () => {
+  const isExtras = (value: unknown): value is typeof ExtrasModule => isRecord(value) && typeof value['handsTextOn'] === 'function';
+  const { handsTextOn } = load('src/features/props/propFieldExtras.ts', isExtras);
+  for (const code of ['bild("hero-2", txt("alt.essbereich"))', ' lib.image("a", t("b", locale)) ']) {
+    assert.equal(handsTextOn(code), true, code);
+  }
+  for (const code of ['[txt("a")]', '{ a: txt("a") }', 'txt("a") + "!"', 'kind(txt("a")) === "x"', 'size(x) > 2', 'a(b) ? c(d) : e(f)', 'name', 'f(x) !== y']) {
+    assert.equal(handsTextOn(code), false, code);
+  }
 });

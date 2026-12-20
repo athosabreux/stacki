@@ -2,7 +2,7 @@
 // window: which props of a node can be a translation call at all, and what the field says about one that is.
 import type { Attr } from '../../../shared/page/pageNode';
 import type { PropField } from '../../../shared/properties/propSchema';
-import { readTranslationMarkup, translationMarkupOfWords, translationMarkupPlain, translationMarkupWithPlain } from '../../editor/translationMarkup';
+import { readTranslationMarkup, translationMarkupPlain, translationMarkupWithPlain } from '../../editor/translationMarkup';
 import { shownWords, translationCallsIn, type TranslationText } from '../../editor/translationText';
 import type { PropFieldTranslation } from '../../features/props/propFieldExtras';
 import { localeName } from '../../features/siteLocales/siteLocales';
@@ -29,8 +29,10 @@ export function defaultExpressionProps(
   schema: readonly Pick<PropField, 'name' | 'default' | 'defaultExpr'>[] | undefined,
   props: Readonly<Record<string, Attr>> | undefined,
 ): readonly PropExpression[] {
+  // A spread may pass any prop: which defaults the instance shows is then not known, and none is read.
+  const spread = Object.values(props ?? {}).some((attr) => attr.type === 'spread');
   return (schema ?? []).flatMap((field) => {
-    const code = field.defaultExpr === true && typeof field.default === 'string' ? field.default : '';
+    const code = !spread && field.defaultExpr === true && typeof field.default === 'string' ? field.default : '';
     const set = props !== undefined && Object.hasOwn(props, field.name);
     return code.trim() === '' || set ? [] : [{ name: field.name, expression: code }];
   });
@@ -94,7 +96,13 @@ function wordsView(value: string, printed: { readonly html: boolean }): WordsVie
     case 'unsafe':
       return { shown: reading.words, encode: undefined, blocked: reading.tag, markup: true };
     case 'plain':
-      return { shown: value, encode: printed.html ? translationMarkupOfWords : 'asTyped', blocked: undefined, markup: false };
+      // Printed as HTML, only what was typed over is rewritten, escaped: the rest of the entry keeps its bytes.
+      return {
+        shown: value,
+        encode: printed.html ? (typed) => translationMarkupWithPlain(reading.markup, typed) : 'asTyped',
+        blocked: undefined,
+        markup: false,
+      };
     default: {
       const exhaustive: never = reading;
       return exhaustive;

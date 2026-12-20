@@ -312,8 +312,24 @@ export function ElementSchemaFields({ state }: { readonly state: ElementState })
 // and is left out of the Attributes section, which would show its code.
 function useTranslatedAttributes(names: readonly string[]): readonly string[] {
   const extras = useContext(PropFieldExtrasContext);
-  return extras === undefined ? [] : names.filter((name) => extras(name)?.translation !== undefined);
+  return extras === undefined ? [] : names.filter((name) => TEXT_ATTRIBUTES.has(name) && extras(name)?.translation !== undefined);
 }
+
+// The attributes whose value a visitor reads or hears. An address, a name or a state (`href`, `id`, `data-*`,
+// `aria-hidden`) is not text, whatever its code is, and stays in the Attributes section.
+const TEXT_ATTRIBUTES: ReadonlySet<string> = new Set([
+  'alt',
+  'title',
+  'placeholder',
+  'label',
+  'aria-label',
+  'aria-description',
+  'aria-placeholder',
+  'aria-roledescription',
+  'aria-valuetext',
+  'set:html',
+  'set:text',
+]);
 
 export function ElementExtraFields({ state }: { readonly state: ElementState }) {
   const { node, slotOptions, projectClasses, loopContext, bindContext, linkContext, onSetProp, dataContext, extraProps, styleField, assetContext } = state;

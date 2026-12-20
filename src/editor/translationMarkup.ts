@@ -34,8 +34,8 @@ export interface TranslationMarkup {
 }
 
 export type TranslationMarkupReading =
-  /** No tag and no entity: the entry is its words. */
-  | { readonly kind: 'plain' }
+  /** No tag and no entity: the entry is its words. `markup` reads them all the same, for a place that prints them as HTML. */
+  | { readonly kind: 'plain'; readonly markup: TranslationMarkup }
   | { readonly kind: 'markup'; readonly markup: TranslationMarkup }
   /** Markup that is not safely typed over; `words` is what a visitor reads, as far as it can be told, and `tag` what stood in the way. */
   | { readonly kind: 'unsafe'; readonly tag: string; readonly words: string };
@@ -112,6 +112,18 @@ const NAMED_ENTITIES: Readonly<Record<string, string>> = {
   Uuml: '\u00DC',
   szlig: '\u00DF',
   eacute: '\u00E9',
+  aacute: '\u00E1',
+  iacute: '\u00ED',
+  oacute: '\u00F3',
+  uacute: '\u00FA',
+  ntilde: '\u00F1',
+  Ntilde: '\u00D1',
+  acirc: '\u00E2',
+  ecirc: '\u00EA',
+  ocirc: '\u00F4',
+  ugrave: '\u00F9',
+  larr: '\u2190',
+  rarr: '\u2192',
   egrave: '\u00E8',
   agrave: '\u00E0',
   ccedil: '\u00E7',
@@ -177,11 +189,15 @@ export function readTranslationMarkup(html: string): TranslationMarkupReading {
       ENTITY.lastIndex = at;
       const entity = ENTITY.exec(html);
       const plain = entity === null ? undefined : entityCharacter(entity[1] ?? '');
-      if (entity !== null && plain !== undefined) {
-        characters.push({ plain, raw: entity[0] });
+      if (entity !== null) {
+        // Any entity makes the entry markup, so only what is typed over is ever rewritten. One this module cannot
+        // name the character of stays the characters it is written with, each kept as written.
         marked = true;
-        at += entity[0].length;
-        continue;
+        if (plain !== undefined) {
+          characters.push({ plain, raw: entity[0] });
+          at += entity[0].length;
+          continue;
+        }
       }
     }
     // A code point is one character of the words, whether it takes one unit or two.
@@ -194,7 +210,7 @@ export function readTranslationMarkup(html: string): TranslationMarkupReading {
   if (unsafe !== undefined) {
     return { kind: 'unsafe', tag: unsafe, words: translationMarkupPlain({ tokens }) };
   }
-  return marked ? { kind: 'markup', markup: { tokens } } : { kind: 'plain' };
+  return marked ? { kind: 'markup', markup: { tokens } } : { kind: 'plain', markup: { tokens } };
 }
 
 /** The words a visitor reads: every tag left out, a `<br>` as a line break. */

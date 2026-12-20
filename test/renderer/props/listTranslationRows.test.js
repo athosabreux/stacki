@@ -331,12 +331,14 @@ test('a component\u2019s defaults that are calls: the prop is a text field, the 
 test('an element\u2019s attributes that are calls are text fields of their own, and leave the Attributes section', async () => {
   const host = hostOf({ 'txt("alt.hero")': { value: 'Blick auf den See' }, 'txt("hero.title")': { value: 'Willkommen', label: 'Content' } });
   const extras = (name) =>
-    name === 'alt'
+    name === 'alt' || name === 'href'
       ? { translation: host.fields.get('txt("alt.hero")') }
       : name === 'set:html'
         ? { translation: host.fields.get('txt("hero.title")') }
         : undefined;
   const props = {
+    // An address is no text, whatever its code is: it stays an attribute even where the host could read it.
+    href: expr('pfad("start")'),
     alt: expr('txt("alt.hero")'),
     'set:html': expr('txt("hero.title")'),
     'data-kind': { type: 'string', value: 'hero' },
@@ -355,6 +357,7 @@ test('an element\u2019s attributes that are calls are text fields of their own, 
   );
   const text = document.getElementById('root').textContent;
   assert.equal(text.includes('txt('), false, 'neither call is shown anywhere, the Attributes section included');
+  assert.equal(fields.length, 2, 'the address is not offered as a text');
   await typeAndLeave(fields[1].querySelector('textarea'), 'Herzlich willkommen');
   assert.deepEqual(host.written, [['txt("hero.title")', 'Herzlich willkommen']]);
 });

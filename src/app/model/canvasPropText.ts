@@ -63,9 +63,9 @@ export interface PropTextContext extends PropSiteContext {
   readonly boundList?: ListCounter | undefined;
   /**
    * Follows code of the component's own (a default: `heading = t("card.title", locale)`, an item of `cards = [t("a",
-   * locale), …]`) to the words it reads, in that component's file. Absent: a default that is code shows no text.
+   * locale), …]`) to the words it reads, in that component's file, as the instance renders it. Absent: a default that is code shows no text.
    */
-  readonly boundDefault?: ((component: ScanComponent, expression: string) => Promise<BoundPropText | undefined>) | undefined;
+  readonly boundDefault?: ((component: ScanComponent, expression: string, instance: InstanceNode) => Promise<BoundPropText | undefined>) | undefined;
   /** The entries of the content collection a loop reads, for a prop set from an entry's field (`heading={post.data.title}`). */
   readonly boundCollection?: ((loops: readonly LoopHead[], expression: string) => Promise<BoundCollectionProps | undefined>) | undefined;
 }
@@ -142,7 +142,7 @@ async function followedDefault(
   context: PropTextContext,
 ): Promise<BoundPropText | undefined> {
   const code = defaultCode(instance, component, site.prop);
-  const followed = code === undefined ? undefined : await context.boundDefault?.(component, code);
+  const followed = code === undefined ? undefined : await context.boundDefault?.(component, code, instance);
   return followed === undefined || site.kind !== 'html' ? followed : htmlFollowed(followed);
 }
 
@@ -170,7 +170,7 @@ async function itemEdits(shown: {
   const attr = 'props' in instance ? instance.props?.[site.prop] : undefined;
   const fallback = defaultCode(instance, component, site.prop);
   const code = attr === undefined ? fallback : attr.type === 'expr' ? attr.value : undefined;
-  const read = attr === undefined ? (expression: string) => context.boundDefault?.(component, expression) : context.bound;
+  const read = attr === undefined ? (expression: string) => context.boundDefault?.(component, expression, instance) : context.bound;
   const items = code === undefined ? undefined : arrayItems(code, 0, 'bindable');
   if (items === undefined || read === undefined) {
     return [];

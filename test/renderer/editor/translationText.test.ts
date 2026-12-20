@@ -843,18 +843,22 @@ const SITE_PAGE_FILE = 'src/pages/[...lang]/about.astro';
 const SITE_COMPONENT_FILE = 'src/components/SectionFeatures.astro';
 const site: Files = { [SITE_PAGE_FILE]: SITE_PAGE, [SITE_COMPONENT_FILE]: SITE_COMPONENT, 'src/i18n/ui.ts': SITE_UI };
 
-function requestNamesOf(file: string, text: string | undefined): string[] {
+function requestNamesOf(file: string, text: string | undefined): { readonly sure: string[]; readonly props: string[] } {
   assert.ok(text !== undefined, 'the site has the file');
   const unit = translationPageUnit({ file, text });
   assert.ok(unit !== undefined, 'the file has a frontmatter');
-  return [...requestNames(unit, text)].sort();
+  const names = requestNames(unit, text);
+  return { sure: [...names.sure].sort(), props: [...names.props].map(([name, prop]) => `${name}<${prop.key}${prop.defaulted ? '=request' : ''}`).sort() };
 }
 
-test('the names a frontmatter reads from the request are the ones a call may be handed as its language', () => {
-  // The page takes its language as a prop and hands it on; the factory's result is a function, never a language.
-  assert.deepEqual(requestNamesOf(SITE_PAGE_FILE, site[SITE_PAGE_FILE]), ['LOCALE', 'locale']);
-  // The component reads it from the address where no prop gives it; its other defaults are bound by the same pattern.
-  assert.deepEqual(requestNamesOf(SITE_COMPONENT_FILE, site[SITE_COMPONENT_FILE]), ['cardHeadings', 'headingTop', 'locale']);
+test('the request\u2019s own names are sure; a name read from the props is the request\u2019s only as far as the instance says', () => {
+  // The page takes its language as a prop of its route and hands it on; the factory's result is a function.
+  assert.deepEqual(requestNamesOf(SITE_PAGE_FILE, site[SITE_PAGE_FILE]), { sure: [], props: ['LOCALE<locale', 'locale<locale'] });
+  // The component's language is a prop that defaults to the address; its texts are props too, defaulted by calls.
+  assert.deepEqual(requestNamesOf(SITE_COMPONENT_FILE, site[SITE_COMPONENT_FILE]), {
+    sure: [],
+    props: ['cardHeadings<cardHeadings', 'headingTop<headingTop', 'locale<locale=request'],
+  });
   const recipe = [
     '---',
     'import { defaultLang, getLangFromUrl, useTranslations } from "../i18n/utils";',
@@ -862,16 +866,50 @@ test('the names a frontmatter reads from the request are the ones a call may be 
     'const current = Astro.currentLocale ?? defaultLang;',
     'const { slug, lang: routeLang } = Astro.params;',
     'const shown = (routeLang || defaultLang) as string;',
+    'const fromProp = Astro.props.lang ?? getLangFromUrl(Astro.url);',
     'const count = 3;',
     'const label = String(count);',
+    'const made = normalize(lang);',
+    'const whole = Astro.props;',
     'const t = useTranslations(lang);',
     'const translate = useTranslations(Astro.currentLocale);',
     '---',
     '<h1>{t("nav.home")} {translate("nav.about")}</h1>',
     '',
   ].join('\n');
-  // The functions made from the language are called in the template, and so are no language themselves.
-  assert.deepEqual(requestNamesOf('src/pages/index.astro', recipe), ['current', 'lang', 'routeLang', 'shown', 'slug']);
+  // A call handed a name may return anything; the functions made from the language are called, and are no language.
+  assert.deepEqual(requestNamesOf('src/pages/index.astro', recipe), {
+    sure: ['current', 'lang', 'routeLang', 'shown', 'slug'],
+    props: ['fromProp<lang=request'],
+  });
+});
+
+test('a component\u2019s language prop is the canvas\u2019s only for an instance that leaves it out or hands on the request\u2019s', async () => {
+  const read = (passed: TranslationTextModule.TranslationPassed | undefined, file = SITE_COMPONENT_FILE, files: Files = site) => {
+    const text = files[file];
+    assert.ok(text !== undefined);
+    return createTranslationResolver({
+      page: { file, text },
+      readModule: (fromFile, spec) => {
+        const target = path.posix.join(path.posix.dirname(fromFile), spec) + '.ts';
+        const found = files[target];
+        return Promise.resolve(found === undefined ? undefined : { file: target, text: found });
+      },
+      readFile: (name) => Promise.resolve(files[name]),
+      locales: { all: LOCALES, primary: 'de', current: 'en' },
+      settings: undefined,
+      instance: passed === undefined ? undefined : { passes: (prop) => (prop === 'locale' ? passed : 'nothing') },
+    }).resolve('t("features.karte1", locale)');
+  };
+  assert.equal((await read('nothing'))?.value, 'Timeless interior', 'the default reads the address');
+  assert.equal((await read('request'))?.value, 'Timeless interior', '`locale={locale}` hands the page\u2019s own on');
+  assert.equal(await read('other'), undefined, '`locale="en"` fixes a language: the text is not the canvas\u2019s');
+  // A prop without a default from the request says nothing when the instance leaves it out.
+  const bare = { ...site, [SITE_COMPONENT_FILE]: SITE_COMPONENT.replace('locale = getLocaleFromUrl(Astro.url),', 'locale,') };
+  assert.equal(await read('nothing', SITE_COMPONENT_FILE, bare), undefined);
+  assert.equal((await read('request', SITE_COMPONENT_FILE, bare))?.value, 'Timeless interior');
+  // The open page's own props are its route's.
+  assert.equal((await read(undefined, SITE_COMPONENT_FILE, bare))?.value, 'Timeless interior');
 });
 
 test('`t(key, locale)`: the language handed on is the one the canvas shows, read through the real site\u2019s own `t`', async () => {

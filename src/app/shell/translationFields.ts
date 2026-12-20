@@ -11,7 +11,7 @@
 // The texts are read again whenever what they are read from changes: the open file, the selection, the language the
 // canvas shows, and any write beside the page (canvasTextRefresh.ts, which the host's writes, Undo and Redo signal).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { translationCallsIn, type TranslationLocales } from '../../editor/translationText';
+import { translationCallsIn, type TranslationInstance, type TranslationLocales } from '../../editor/translationText';
 import { onCanvasTextRefresh, requestCanvasTextRefresh } from '../../features/preview/canvasTextRefresh';
 import { handsTextOn } from '../../features/props/propFieldExtras';
 import type { PropFieldExtra, PropFieldExtras, PropFieldTranslation, PropFieldTranslationOutcome } from '../../features/props/propFieldExtras';
@@ -24,6 +24,7 @@ import type { ShellView } from '../App';
 import {
   besideTranslationDocument,
   commitFreshTranslation,
+  instancePasses,
   resetFreshTranslation,
   translationSession,
   type TranslationDocument,
@@ -90,6 +91,8 @@ export function useTranslationFields(
   const [refreshes, setRefreshes] = useState(0);
   useEffect(() => onCanvasTextRefresh(() => setRefreshes((count) => (count + 1) % 1_000_000)), []);
   const context = useTranslationContext(latest, translate, path, source, locales);
+  // What the selected instance hands its component, as the last reading found it: a write reads the component the same way.
+  const passed = useRef<TranslationInstance | undefined>(undefined);
   useEffect(() => {
     let current = true;
     if (context === undefined || expressions.length + defaults.length === 0) {
@@ -110,7 +113,22 @@ export function useTranslationFields(
       // A default is the component's code: its calls are bound by the component's own frontmatter.
       const componentSource = componentFile === undefined || defaults.length === 0 ? undefined : await host.readFile(componentFile);
       if (componentFile !== undefined && componentSource !== undefined) {
-        const beside = besideTranslationDocument(componentFile, componentSource, host, context.words, context.document.report);
+        // What the instance hands the component decides whether its language prop is the canvas's (translationText.ts).
+        const request = new Set<string>();
+        for (const { expression } of expressions) {
+          if (await page.rendersIn(expression)) {
+            request.add(expression);
+          }
+        }
+        const beside = besideTranslationDocument(
+          componentFile,
+          componentSource,
+          host,
+          context.words,
+          context.document.report,
+          instancePasses(props, (expression) => request.has(expression)),
+        );
+        passed.current = beside.instance;
         const session = translationSession(beside, host, translations, context.words);
         for (const { name, expression } of defaults) {
           const reading = await readPropTranslations(expression, session.resolve);
@@ -132,7 +150,7 @@ export function useTranslationFields(
     return () => {
       current = false;
     };
-  }, [context, expressions, defaults, componentFile, refreshes, settingsIssue]);
+  }, [context, expressions, defaults, componentFile, props, refreshes, settingsIssue]);
   // Writes go one after another, each reading the files as the one before it left them: a second edit made before
   // the panel has read the first one's result is still written against what is on disk, never against what was shown.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -163,14 +181,16 @@ export function useTranslationFields(
       if (componentFile === undefined || now === undefined) {
         throw new Error(context.words.sourceChanged);
       }
-      return { ...shared, document: besideTranslationDocument(componentFile, now, host, context.words, context.document.report) };
+      return { ...shared, document: besideTranslationDocument(componentFile, now, host, context.words, context.document.report, passed.current) };
     };
     const queued = (work: () => Promise<void>): Promise<PropFieldTranslationOutcome> => {
       const run = queue.current.then(work).then((): PropFieldTranslationOutcome => 'written', failed);
       queue.current = run;
       return run;
     };
-    const fieldOf = (reading: PropReading, expression: string, name: string | undefined): PropFieldTranslation | undefined => {
+    // `prop` is the prop whose code holds the call; `whole` says the call is that prop's whole value.
+    const fieldOf = (reading: PropReading, expression: string, prop: string, part: 'whole' | 'inside'): PropFieldTranslation | undefined => {
+      const name = part === 'whole' ? prop : undefined;
       const text = name === undefined ? reading.translations.inside.get(expression) : reading.translations.whole;
       if (text === undefined) {
         return undefined;
@@ -183,7 +203,7 @@ export function useTranslationFields(
           commit: (value) => queued(async () => commitFreshTranslation({ ...(await fresh(expression, reading.origin)), value })),
           reset: () => void queued(async () => resetFreshTranslation(await fresh(expression, reading.origin))),
         },
-        { shared: reading.origin === 'component', html: name !== undefined && (name === HTML_DIRECTIVE || htmlProps.includes(name)) },
+        { shared: reading.origin === 'component', html: prop === HTML_DIRECTIVE || htmlProps.includes(prop) },
       );
       // An element's `set:html` is its content, and is called that.
       return name === HTML_DIRECTIVE && node?.kind === 'element' ? { ...field, label: translate('props.element.content') } : field;
@@ -191,14 +211,14 @@ export function useTranslationFields(
     // Built once per reading: the same field objects for as long as the texts are the same.
     const built = new Map<string, Pick<PropFieldExtra, 'translation' | 'translations' | 'translationInside'>>();
     for (const [name, reading] of texts) {
-      const whole = fieldOf(reading, reading.expression, name);
+      const whole = fieldOf(reading, reading.expression, name, 'whole');
       if (whole !== undefined) {
         built.set(name, { translation: whole });
         continue;
       }
       const inside = new Map<string, PropFieldTranslation>();
       for (const call of reading.translations.inside.keys()) {
-        const field = fieldOf(reading, call, undefined);
+        const field = fieldOf(reading, call, name, 'inside');
         if (field !== undefined) {
           inside.set(call, field);
         }

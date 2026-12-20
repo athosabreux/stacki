@@ -388,10 +388,13 @@ einer Schleife) bleibt Code wie bisher.
 
 **Erweiterung 2026-12-20: Listen, `t(key, locale)`, Komponenten-Defaults, HTML.**
 
-- **Zwei Argumente.** `t("key", locale)` zählt, wenn das zweite Argument die Sprache der Anfrage ist: `Astro.currentLocale`
-  oder ein `const` aus `Astro` (`const { locale = getLocaleFromUrl(Astro.url) } = Astro.props`, `Astro.params`), aus einem
-  Aufruf mit so einem Wert oder aus einem solchen Namen (`const LOCALE = locale`). Ein Literal (`"en"`), ein Import, eine
-  Schleifenvariable und ein Name, den die Datei aufruft (`txt`), zählen nicht. Verkettungen (`t("a") + t("b")`) bleiben Code.
+- **Zwei Argumente.** `t("key", locale)` zählt, wenn das zweite Argument die Sprache der Anfrage ist: `Astro.currentLocale`,
+  `Astro.params.*`, ein Helfer mit der Anfrage (`getLocaleFromUrl(Astro.url)`) oder ein Alias davon. Ein Name aus
+  `Astro.props` zählt auf der offenen Seite (Props der Route); in einer Komponente nur, wenn die Instanz das Prop weglässt
+  und der Default aus der Anfrage kommt, oder wenn sie einen Wert der Anfrage weiterreicht (`locale={locale}`). Setzt die
+  Instanz die Sprache fest (`locale="en"`), reicht sie etwas anderes weiter oder hat sie einen Spread, bleibt der Aufruf
+  Code. Ein Literal, ein Import, eine Schleifenvariable, ein Aufruf mit einem Namen (`normalize(lang)`) und ein Name, den
+  die Datei aufruft (`txt`), zählen nicht. Verkettungen (`t("a") + t("b")`) bleiben Code.
 - **Listen und Objekte.** In `segments={[{ type: "text", value: txt("a") }, …]}` ist jedes Feld, das ein Aufruf ist, ein
   Übersetzungsfeld; die Zeile heisst wie ihr Text, eine Bildzeile wie ihr Alt-Text (auch aus `bild("x", txt("alt.x"))`),
   sonst wie die Datei im Code. Ein Aufruf in einem anderen Aufruf (`image={bild("x", txt("alt.x"))}`) bekommt unter dem

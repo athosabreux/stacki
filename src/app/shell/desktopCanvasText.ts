@@ -25,11 +25,13 @@ import { canvasLocales } from '../../features/siteLocales/canvasLocales';
 import {
   besideTranslationDocument,
   canvasTranslationEdits,
+  instancePasses,
   translationPropReader,
   translationSession,
   type TranslationHost,
 } from '../model/canvasTranslationText';
 import type { ScanComponent } from '../../../shared/properties/projectScan';
+import type { Attr } from '../../../shared/page/pageNode';
 import { translationWords } from './translationWords';
 
 /** `settingsIssue` is the canvas's own memory of its last complaint about `.stacki/i18n.json` (canvasTranslationText.ts TranslationHost). */
@@ -67,22 +69,39 @@ export function desktopCanvasText(app: ShellView, translate: Translator, setting
       const claimed = new Set(translated.map((edit) => edit.target.path));
       // A component's own code (a default the instance shows) is read in that component's file, once per component.
       const defaults = new Map<string, Promise<((expression: string) => Promise<BoundPropText | undefined>) | undefined>>();
-      const defaultReader = (component: ScanComponent) => {
+      const pageRequest = new Map<string, Promise<boolean>>();
+      const defaultReader = async (component: ScanComponent, instance: { readonly props?: Readonly<Record<string, Attr>> | undefined }) => {
         const relative = component.file ?? projectRelativePath(app.project.path, component.path, window.avb.platform);
+        // What the instance hands the component decides whether its language prop is the canvas's (translationText.ts).
+        const request = new Set<string>();
+        for (const attr of Object.values(instance.props ?? {})) {
+          if (attr.type === 'expr') {
+            const known = pageRequest.get(attr.value) ?? session.rendersIn(attr.value);
+            pageRequest.set(attr.value, known);
+            if (await known) {
+              request.add(attr.value);
+            }
+          }
+        }
+        const passes = instancePasses(instance.props, (expression) => request.has(expression));
+        const handed = Object.entries(instance.props ?? {})
+          .map(([name]) => `${name}=${passes.passes(name)}`)
+          .join(',');
+        const key = `${relative}\u0000${handed}`;
         const reading = async () => {
           const source = await host.readFile(relative);
           if (source === undefined) {
             return undefined;
           }
-          const beside = besideTranslationDocument(relative, source, host, translationWords(translate), document.report);
+          const beside = besideTranslationDocument(relative, source, host, translationWords(translate), document.report, passes);
           const besideSession = translationSession(beside, host, { locales: canvasLocales.get, settingsIssue }, translationWords(translate));
           // Only a translation is followed: any other code of the component stays the component's.
           return translationPropReader({ document: beside, host, words: translationWords(translate), session: besideSession }, () =>
             Promise.resolve(undefined),
           );
         };
-        const known = defaults.get(relative) ?? reading();
-        defaults.set(relative, known);
+        const known = defaults.get(key) ?? reading();
+        defaults.set(key, known);
         return known;
       };
       const traced = (await canvasBoundEdits(document, host, words)).filter((edit) => !claimed.has(edit.target.path));
@@ -104,7 +123,7 @@ export function desktopCanvasText(app: ShellView, translate: Translator, setting
             app.setProp(nodeId, prop, value, true, undefined, placement === undefined ? undefined : { [prop]: placement }),
           // A prop fed by a translation call is read as one first; any other binding is followed as before.
           bound: translationPropReader({ document, host, words: translationWords(translate), session }, boundPropReader(document, host, words)),
-          boundDefault: async (component, expression) => (await defaultReader(component))?.(expression),
+          boundDefault: async (component, expression, instance) => (await defaultReader(component, instance))?.(expression),
           boundList: boundListCounter(document, host),
           boundCollection: boundCollectionReader(document, host, words),
         })),

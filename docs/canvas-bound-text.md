@@ -97,10 +97,13 @@ words until it has its own, typing there adds its entry, and the Settings panel'
 
 A call counts when its first argument is a string literal (a template without holes too), any second argument is the
 language the file renders in, and its name is bound in the frontmatter to an import or to a call's result
-(`const t = useTranslations(lang)`). The language is a name or member read from the request: `Astro.currentLocale`, a
-`const` read from `Astro` (`const { locale = getLocaleFromUrl(Astro.url) } = Astro.props`, `const { lang } =
-Astro.params`), from a call handed such a value, or from another such name (`requestNames`, translationText.ts). A
-literal (`t("a", "en")`), an import, a loop's variable and a name the file calls are not, and the call stays code; so
+(`const t = useTranslations(lang)`). The language is the request's own: `Astro.currentLocale`, `Astro.params.*`, a
+helper handed the request (`getLocaleFromUrl(Astro.url)`), or an alias of one of these (`requestNames`,
+translationText.ts). A name read from `Astro.props` counts on the open page (its props are its route's); in a
+component read for an instance it counts only when the instance leaves the prop out and its default is the request's
+(`locale = getLocaleFromUrl(Astro.url)`), or hands on a value that is the request's in the page (`locale={locale}`).
+An instance that fixes it (`locale="en"`), hands anything else or has a spread keeps the call as code. A call handed
+a name (`normalize(lang)`), a literal (`t("a", "en")`), an import, a loop's variable and a name the file calls are not, and the call stays code; so
 do joined strings (`t("a") + " " + t("b")`) and templates with holes. The function that binding names is read, never run, with the
 functions it calls: only the objects and data files it reads can be the dictionary, the ones it reads into
 (`ui[lang][key]`) before the ones it only names, and each is recognised by the site's language codes alone. An object
@@ -137,7 +140,7 @@ An entry that holds inline markup (`<br>`, `&nbsp;`, `<span class="…">`, the t
 typed as plain words: a `<br>` is a line break, an entity its character. What was typed is laid back over the entry by
 the words both versions share; tags and untouched bytes never change, typed `<` `&` become entities, a typed line break a
 `<br>`. Words typed exactly where two texts meet join the text whose word they stand against, else the one no space
-parts them from, else the one before. On the canvas each text node of such an entry is its own target (`runs`). Markup
+parts them from, else the one before. On the canvas each text node of such an entry is its own target (`runs`). Any entity, known or not, makes the entry markup, so it is never escaped a second time. Markup
 that is not inline (a block, a script, a comment, an image) is shown as its words, read-only, with the file to edit.
 Plain words printed as HTML (`set:html`, a prop in the component's `htmlProps`) are written escaped.
 

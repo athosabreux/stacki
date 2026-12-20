@@ -118,11 +118,11 @@ export type PropFieldExtras = (name: string) => PropFieldExtra | undefined;
 
 /**
  * Whether code is one call that may hand a text on (`bild("hero", txt("alt.hero"))`). A list or an object draws its
- * own rows, and joined strings (`txt("a") + "!"`) are no one text: neither shows a text beside its code.
+ * own rows, and joined strings (`txt("a") + "!"`) and comparisons (`kind(x) === "a"`) are no one text: neither shows a text beside its code.
  */
 export function handsTextOn(code: string): boolean {
   const text = code.trim();
-  return /^[A-Za-z_$][\w$.]*\s*\(/.test(text) && text.endsWith(')') && !/\)\s*[-+*/%?|&]/.test(text);
+  return /^[A-Za-z_$][\w$.]*\s*\(/.test(text) && text.endsWith(')') && !/\)\s*[-+*/%?|&=<>!]/.test(text);
 }
 
 /** The translation calls of the prop whose list or object is being drawn: what its items' fields and rows read. */
