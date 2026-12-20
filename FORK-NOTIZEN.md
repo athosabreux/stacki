@@ -280,8 +280,14 @@ Seiten-Panel meldet jede Änderung sofort) und von `setCanvasSite` (Sprachen aus
 - Der Sprachordner (`[...lang]`, `[lang]`, `[locale]`, `en` …) zählt nicht als Parameter. Vorher war **jede** Seite
   unter `[...lang]/` lila (`isCollectionRoute` sah nur die Klammer); `isCollectionRoute` bleibt für Studio unverändert.
 - Ein Ordner, der nur Vorlagen/Hilfsseiten enthält (`apartment/`, `legal/`, `[bereich]/`), erscheint nicht unter
-  „Seiten“; ein ganz leerer Ordner bleibt (damit ein neuer Ordner sichtbar ist). Vorlagen und Hilfsseiten stehen flach,
-  nach Namen sortiert, ohne Ziehen zum Umsortieren.
+  „Seiten“. Vorlagen und Hilfsseiten stehen flach, nach Namen sortiert, ohne Ziehen zum Umsortieren.
+- Ein Ordner erscheint nur, wenn er selbst oder ein Ordner darin eine Seite enthält, die das Panel unter „Seiten“
+  zeigt (2026-12-20). Leere Ordner und Ordner nur mit Endpunkten (ODA: `api/anmeldung.ts`, `images/[datei].avif.ts`;
+  der Scan listet sie als Ordner, nie als Seiten) sind ausgeblendet, in jeder Tiefe und auch unter dem Sprachordner.
+  Ausnahme: ein Ordner, den man **in dieser Sitzung im Panel** angelegt hat, bleibt sichtbar, solange er leer ist
+  (auch nach dem Umbenennen), damit man ihn benennen und füllen kann (`pagesSectionTree(tree, naming, made)`,
+  `made` in `usePagesPanel`). Nur die Anzeige ändert sich: Verschieben, Umbenennen, Haken und Reihenfolge arbeiten
+  weiter mit dem ganzen Baum. Tests: `pageSections.test.js`, `newPageLanguages.test.js` (Panel in jsdom).
 - Keine Adresszeile unter Seiten- und Ordnernamen; die Adresse ist der Tooltip der Zeile und steht in den
   Seiteneinstellungen. In den Suchergebnissen des Panels bleibt der Pfad (er zeigt, wo die Suche getroffen hat).
 - Auswahlmodus: Vorlagen und Hilfsseiten lassen sich in ihren Abschnitten ankreuzen; „Alles auswählen“ und
@@ -563,6 +569,7 @@ einem Rebase auf `upstream/main` sind das die Stellen, an denen Konflikte oder g
 | Eine Datei aus `src/` für ein Bild in einer Liste oder einem Objekt-Prop geht an den Host statt abgelehnt zu werden; Listen aus Objekten mit Bildfeld zeigen ein Vorschaubild in jeder Zeile | `ItemFieldControl.pickAsset` und `ListRow` in `src/features/props/ListField.tsx`; neue optionale Props `onPickItemAsset` (ListField), `onPickAsset` (GroupFields), `AssetContext.onPickItemAsset`, `ElementPropsPanelProps.onSetItemAssetProp`, `useAssetProp` liefert zusätzlich `setItemAssetProp`; `PAGE_WRITERS` in `AppPanes.tsx` nennt es | Bilder in Listen. |
 | Ein `ImageMetadata`-Feld einer Form trägt `format: "image"` | `shapeFieldOf` in `shared/properties/propModelSchema.ts` | Bildfeld nach Typ statt nach Namen. |
 | Neue Datei in `studio/scripts/shared-source.json` | `src/features/props/itemAssetTarget.ts` | Sonst baut Stacki Studio nicht. |
+| Leere Ordner und Ordner nur mit Endpunkten sind im Seiten-Panel ausgeblendet (vorher blieb ein leerer Ordner sichtbar); `pagesSectionTree(tree, naming, made = ∅)` hat einen dritten Parameter; Test „an empty folder stays in Pages“ ersetzt | `src/features/pages/pageSections.ts`, `PagesPanel.tsx` (`made`, `rename`, `PageEditingDialog.save`), `test/renderer/pages/pageSections.test.js` | Ordner ohne Seiten ausblenden. |
 
 ## Entwurf: Übersetzungstexte bearbeiten (Astro-Seiten-i18n)
 

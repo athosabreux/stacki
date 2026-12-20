@@ -156,7 +156,7 @@ export default function PagesPanel(props: PagesPanelProps) {
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
       </div>
-      <PageEditingDialog editing={editing} props={props} nameHost={nameHost} close={() => actions.setEditing({ kind: 'none' })} />
+      <PageEditingDialog editing={editing} props={props} save={model.rename} nameHost={nameHost} close={() => actions.setEditing({ kind: 'none' })} />
       <PageOrderNotice state={ordering.state} reload={ordering.reload} />
       <PageBody
         order={ordering.state.order}
@@ -226,11 +226,14 @@ export default function PagesPanel(props: PagesPanelProps) {
 function PageEditingDialog({
   editing,
   props,
+  save,
   nameHost,
   close,
 }: {
   readonly editing: PageEditing;
   readonly props: PagesPanelProps;
+  /** The panel's rename, which keeps a folder just made in view under its new name. */
+  readonly save: (change: PageRename) => Promise<void>;
   readonly nameHost: (key: string) => PageNameHost;
   readonly close: () => void;
 }) {
@@ -239,7 +242,7 @@ function PageEditingDialog({
     const page = props.scan.pages.find((entry) => entry.path === editing.key);
     return page === undefined ? undefined : <React.Fragment key={page.path}>{render(page, close, nameHost(page.name))}</React.Fragment>;
   }
-  return <PageTreeRenameDialog editing={editing} scan={props.scan} save={props.onRename} nameHost={nameHost} close={close} />;
+  return <PageTreeRenameDialog editing={editing} scan={props.scan} save={save} nameHost={nameHost} close={close} />;
 }
 
 // The Name field of a page or folder, by its key in the order file (`about.astro`, `blog/`): the name given, the one
@@ -279,8 +282,11 @@ function usePagesPanel(props: PagesPanelProps, naming: PageNaming) {
   const hidden = useMemo(() => hiddenPageFolders(tree, naming), [tree, naming]);
   const homes = useMemo(() => new Set(homePagesOf(props.scan.pages.map((page) => page.name))), [props.scan.pages]);
   const searchResults = useMemo(() => pagesForQuery(props.scan.pages, query, translate, naming), [props.scan.pages, query, translate, naming]);
-  // Webflow's sections: the "Pages" tree holds what someone wrote one of; templates and utility pages are listed flat below it.
-  const shownTree = useMemo(() => pagesSectionTree(tree, naming), [tree, naming]);
+  // Folders made here this session: drawn while still empty, so a new folder can be named and filled (pagesSectionTree).
+  const [made, setMade] = useState<ReadonlySet<string>>(() => new Set());
+  // Webflow's sections: the "Pages" tree holds what someone wrote one of; templates and utility pages are listed flat below
+  // it, and a folder with no page in it (empty, or endpoints only) is not drawn.
+  const shownTree = useMemo(() => pagesSectionTree(tree, naming, made), [tree, naming, made]);
   const sections = useMemo(
     () =>
       (['collection', 'utility'] as const)
@@ -310,6 +316,7 @@ function usePagesPanel(props: PagesPanelProps, naming: PageNaming) {
 
   useEffect(() => {
     setCollapsed((previous) => new Set([...previous].filter((rel) => directories.has(rel))));
+    setMade((previous) => keptFolders(previous, (rel) => (directories.has(rel) ? rel : undefined)));
     setEditing((previous) => validEditing(previous, props.scan.pages, directories));
     setDropDirectory((previous) => (previous !== undefined && directories.has(previous) ? previous : undefined));
   }, [directories, props.scan.pages]);
@@ -319,9 +326,21 @@ function usePagesPanel(props: PagesPanelProps, naming: PageNaming) {
   const openFolder = useCallback(async () => {
     const rel = await onCreateFolder(newPageFolder(hidden));
     if (rel) {
+      setMade((previous) => new Set([...previous, rel]));
       setEditing({ kind: 'folder', key: rel });
     }
   }, [hidden, onCreateFolder]);
+  const { onRename } = props;
+  // A folder just made and renamed before it holds a page stays in view under its new name.
+  const rename = useCallback(
+    async (change: PageRename): Promise<void> => {
+      await onRename(change);
+      if (change.kind === 'folder') {
+        setMade((previous) => keptFolders(previous, (rel) => movedFolder(rel, change.from, change.to)));
+      }
+    },
+    [onRename],
+  );
 
   return {
     showNew,
@@ -347,7 +366,30 @@ function usePagesPanel(props: PagesPanelProps, naming: PageNaming) {
     setDropDirectory,
     actions,
     openFolder,
+    rename,
   };
+}
+
+// The folders made in the panel, each mapped by `where` (its new path, or undefined once it is gone); the same set when
+// nothing changed, so the tree is not drawn again for nothing.
+function keptFolders(made: ReadonlySet<string>, where: (rel: string) => string | undefined): ReadonlySet<string> {
+  const next = new Set<string>();
+  for (const rel of made) {
+    const moved = where(rel);
+    if (moved !== undefined) {
+      next.add(moved);
+    }
+  }
+  const same = next.size === made.size && [...next].every((rel) => made.has(rel));
+  return same ? made : next;
+}
+
+// A folder's path after the folder `from` (it or one around it) was renamed to `to`.
+function movedFolder(rel: string, from: string, to: string): string {
+  if (rel === from) {
+    return to;
+  }
+  return rel.startsWith(`${from}/`) ? `${to}${rel.slice(from.length)}` : rel;
 }
 
 function usePageTreeActions(

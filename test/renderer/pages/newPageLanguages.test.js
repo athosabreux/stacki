@@ -144,3 +144,40 @@ test('a new folder goes into the language folder too, and to the root on any oth
   await setup.click(document.querySelector('[aria-label="New folder"]'));
   assert.deepEqual(asked, ['[...lang]', '', '']);
 });
+
+// Goal (fork): the panel draws no folder without a page in it (an empty one, or endpoints only: a real site's `api/`
+// and `images/`), but a folder the person makes there is drawn at once, while it is still empty, so it can be named
+// and filled. Method: the real panel with a scan whose folder list holds those folders, then the New folder button
+// with a host that makes the folder and scans again.
+test('folders without pages are not drawn; a folder just made is', async (context) => {
+  const setup = fixture(context);
+  const page = (name) => ({ path: '/site/src/pages/' + name, name, route: '/' + name.replace(/\.astro$/, '') });
+  const pages = ['[...lang]/index.astro', '[...lang]/about.astro', '[...lang]/guest/guide.astro'].map(page);
+  let folders = ['api', 'images', 'drafts', '[...lang]', '[...lang]/guest'];
+  const panel = () =>
+    act(async () =>
+      setup.root.render(
+        React.createElement(setup.components.PagesPanel, {
+          scan: { pages, pageFolders: folders, layouts: [] },
+          currentPage: undefined,
+          onSelect() {},
+          onCreate() {},
+          onMovePage() {},
+          onRenameFolder() {},
+          // The host makes the folder; its next scan (the render after the click) lists it.
+          onCreateFolder: async (parent) => {
+            folders = [...folders, `${parent}/new-folder`];
+            return `${parent}/new-folder`;
+          },
+          onRename: async () => undefined,
+        }),
+      ),
+    );
+  const folderRows = () =>
+    [...document.querySelectorAll('[data-order-key]')].map((element) => element.getAttribute('data-order-key')).filter((key) => key.endsWith('/'));
+  await panel();
+  assert.deepEqual(folderRows(), ['[...lang]/guest/'], 'the folder with a page; not api/, images/ or the empty drafts/');
+  await setup.click(document.querySelector('[aria-label="New folder"]'));
+  await panel();
+  assert.deepEqual(folderRows().sort(), ['[...lang]/guest/', '[...lang]/new-folder/'], 'the new, empty folder is drawn');
+});

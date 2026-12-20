@@ -72,9 +72,37 @@ test('the real site: Pages keeps its folders with pages, templates and 404 are l
   );
 });
 
-test('an empty folder stays in Pages so it can be filled', () => {
-  const full = tree.buildPageTree([page('index.astro', '/')], ['drafts']);
-  assert.equal(sections.pagesSectionTree(full, NAMING).directories.has('drafts'), true);
+// Goal (fork): a folder with no page the panel lists is not drawn: an empty one, and one of endpoints only (a real
+// site's `api/anmeldung.ts` and `images/[datei].avif.ts`, which the scan lists as folders but never as pages), at any
+// depth and under the language folder. A folder with a page somewhere inside stays, with only the branches that lead
+// to one. A folder the person just made in the panel stays while it is empty, also after a rename moves it.
+test('a folder without a page the panel lists is not drawn; a folder just made is', () => {
+  const pages = [page('index.astro', '/'), page('[...lang]/about.astro', '/[...lang]/about'), page('docs/guides/start.md', '/docs/guides/start')];
+  // The scan's folders: every directory under src/pages, endpoints' and empty ones included.
+  const folders = ['api', 'images', 'drafts', '[...lang]', '[...lang]/empty', 'docs', 'docs/guides', 'docs/assets', 'docs/assets/api'];
+  const full = tree.buildPageTree(pages, folders);
+  const shown = sections.pagesSectionTree(full, NAMING);
+  assert.deepEqual([...shown.directories.keys()].sort(), ['[...lang]', 'docs']);
+  assert.deepEqual([...shown.directories.get('[...lang]').directories.keys()], [], 'an empty folder inside the language folder');
+  assert.deepEqual([...shown.directories.get('docs').directories.keys()], ['guides'], 'only the branch that leads to a page');
+  // The whole tree is untouched: moves, renames and ticks still see every folder.
+  assert.equal(full.directories.has('api'), true);
+  // Just made (at the top, or inside the language folder where new folders go): drawn while empty.
+  const made = sections.pagesSectionTree(full, NAMING, new Set(['drafts', '[...lang]/empty', 'docs/assets/api']));
+  assert.deepEqual([...made.directories.keys()].sort(), ['[...lang]', 'docs', 'drafts']);
+  assert.deepEqual([...made.directories.get('[...lang]').directories.keys()], ['empty']);
+  assert.deepEqual([...made.directories.get('docs').directories.keys()].sort(), ['assets', 'guides'], 'a made folder keeps the folders around it');
+  assert.equal(made.directories.has('api'), false);
+});
+
+test('a folder that holds only a template stays out of Pages, and one that holds a page under a template folder stays in', () => {
+  const pages = [
+    page('blog/[slug].astro', '/blog/[slug]'),
+    page('shop/[id]/reviews.astro', '/shop/[id]/reviews'),
+    page('team/people/a.astro', '/team/people/a'),
+  ];
+  const shown = sections.pagesSectionTree(tree.buildPageTree(pages, ['blog', 'shop', 'shop/[id]', 'team', 'team/people']), NAMING);
+  assert.deepEqual([...shown.directories.keys()], ['team']);
 });
 
 test('the section titles have their catalog keys', () => {

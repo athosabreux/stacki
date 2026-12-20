@@ -10,7 +10,7 @@ import { LIMITS } from '../../../shared/core/limits';
 import type { ScanPage } from '../../../shared/properties/projectScan';
 import type { Translator } from '../../../shared/properties/i18n/messageRef';
 import { localeFolderOf, pageDisplayLabel, pageSegments, stripPageExtension, type PageNaming } from '../../lib/pageName';
-import { countTreePages, type PageTreeNode } from './pageTree';
+import type { PageTreeNode } from './pageTree';
 import { comparePageNames } from './pageOrder';
 
 export type PageSectionKind = 'pages' | 'collection' | 'utility';
@@ -41,20 +41,29 @@ export function isTemplatePageName(name: string | undefined, naming: Pick<PageNa
 }
 
 /**
- * The tree the "Pages" section draws: only its own pages, and the folders that hold one. A folder that holds only
- * templates or utility pages (`apartment/` around `apartment/[slug].astro`) is left out, as its pages are listed in
- * their own sections; a folder with nothing in it at all stays, so a folder just made can be seen and filled.
+ * The tree the "Pages" section draws: only its own pages, and the folders that hold one, directly or in a folder
+ * inside. A folder that holds only templates or utility pages (`apartment/` around `apartment/[slug].astro`) is left
+ * out, as its pages are listed in their own sections. So is a folder with no page at all: an empty one, or one of
+ * endpoints only (`api/anmeldung.ts`, `images/[datei].avif.ts`), which are no pages the panel lists. `made` names the
+ * folders the person just made in the panel (paths under the pages folder, `blog/drafts`): those stay while empty, so
+ * a new folder can be seen, named and filled.
  */
-export function pagesSectionTree(tree: PageTreeNode, naming: Pick<PageNaming, 'locales'>): PageTreeNode {
-  return prune(tree, naming, 0);
+export function pagesSectionTree(tree: PageTreeNode, naming: Pick<PageNaming, 'locales'>, made: ReadonlySet<string> = NO_FOLDERS): PageTreeNode {
+  return prune(tree, naming, made, '', 0);
 }
 
-function prune(node: PageTreeNode, naming: Pick<PageNaming, 'locales'>, depth: number): PageTreeNode {
+const NO_FOLDERS: ReadonlySet<string> = new Set();
+
+// Each call goes one folder deeper, so the recursion is bounded by the tree's own depth, which is asserted.
+function prune(node: PageTreeNode, naming: Pick<PageNaming, 'locales'>, made: ReadonlySet<string>, rel: string, depth: number): PageTreeNode {
   assert(depth <= LIMITS.treeDepthMax, 'Page sections: folder depth exceeds limit');
   const directories = new Map<string, PageTreeNode>();
   for (const [name, child] of node.directories) {
-    const kept = prune(child, naming, depth + 1);
-    if (kept.pages.length > 0 || kept.directories.size > 0 || countTreePages(child) === 0) {
+    const childRel = rel === '' ? name : `${rel}/${name}`;
+    const kept = prune(child, naming, made, childRel, depth + 1);
+    if (kept.pages.length > 0 || kept.directories.size > 0) {
+      directories.set(name, kept);
+    } else if (made.has(childRel)) {
       directories.set(name, kept);
     }
   }
