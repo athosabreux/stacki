@@ -48,7 +48,7 @@ export function siteLocalesOf(options: readonly OptionView[]): SiteLocales | und
     return {
       locales,
       defaultCode: primary.code,
-      prefixDefault: prefixesDefault(options),
+      prefixDefault: prefixesDefaultLocale(options),
       base: baseOf(value('base')),
       trailingSlash: trailingSlashOf(value('trailingSlash')),
     };
@@ -165,9 +165,11 @@ function localeOf(item: ConfigLiteral): SiteLocale | undefined {
   }
 }
 
-// `routing: { prefixDefaultLocale: true }`, whether read as a value or only as code. 'manual' routing leaves the
-// folders to the site, which Astro's own default (no prefix) describes best.
-function prefixesDefault(options: readonly OptionView[]): boolean {
+/**
+ * `routing: { prefixDefaultLocale: true }`, whether read as a value or only as code. 'manual' routing leaves the
+ * folders to the site, which Astro's own default (no prefix) describes best.
+ */
+export function prefixesDefaultLocale(options: readonly OptionView[]): boolean {
   const view = options.find((option) => option.id === 'i18n.routing');
   if (view === undefined) {
     return false;

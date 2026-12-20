@@ -8,6 +8,7 @@ import ts from 'typescript';
 import { assert } from '../../../shared/core/assert';
 import { ASTRO_CONFIG_LIMITS, effectiveProperty, literalOf, readConfigTree, writtenProperty, type ConfigTree, type Literal } from './configAst';
 import { addProperties, applied, lineIndent, quoted, removeProperty, styleOf, type TextEdit, type TextStyle } from './configEdit';
+import { listItemsEdit } from './configListEdit';
 
 export const CONFIG_PATH_LIMITS = {
   /** `['i18n', 'routing', 'prefixDefaultLocale']` is the deepest path any screen asks for. */
@@ -252,6 +253,11 @@ function editAt(text: string, tree: ConfigTree, path: ConfigPath, value: Literal
         return 'none';
       }
       const target = innermost(step.property.initializer);
+      // A list of strings that grows at its end or loses one item keeps its layout and its comments (configListEdit.ts).
+      const items = listItemsEdit(text, tree.source, target, current.value, value, style);
+      if (items !== undefined) {
+        return items;
+      }
       const indent = lineIndent(text, step.property.getStart(tree.source));
       return { start: target.getStart(tree.source), end: target.end, text: literalCode(value, style, indent) };
     }
