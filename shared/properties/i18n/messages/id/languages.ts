@@ -14,6 +14,22 @@ export const messages = {
   'languages.column.code': 'Kode',
   'languages.column.folder': 'Subfolder', // same
   'languages.column.language': 'Bahasa',
+  'languages.hreflang.check': 'Periksa halaman ini',
+  'languages.hreflang.checking': 'Membaca halaman…',
+  'languages.hreflang.complete': 'Halaman ini menyebut setiap bahasa dan x-default.',
+  'languages.hreflang.copied': 'Tersalin',
+  'languages.hreflang.copy': 'Salin baris',
+  'languages.hreflang.copyFailed': 'Tidak dapat menyalin',
+  'languages.hreflang.failed': 'Tidak dapat membaca halaman: {message}',
+  'languages.hreflang.found': 'Ada',
+  'languages.hreflang.hint':
+    'Tambahkan baris ini ke head layout Anda; Stacki tidak mengubah file situs untuk ini. getAbsoluteLocaleUrl memerlukan site di astro.config, dan halaman dengan slug terjemahan memerlukan jalurnya sendiri.',
+  'languages.hreflang.lead':
+    'Mesin pencari memakai tautan hreflang di head halaman untuk menemukan halaman yang sama dalam bahasa lain. Yang diperiksa adalah halaman yang ditampilkan kanvas.',
+  'languages.hreflang.missing': 'Tidak ada',
+  'languages.hreflang.noPage': 'Jalankan pratinjau dan buka halaman untuk memeriksanya.',
+  'languages.hreflang.snippet': 'Baris untuk head layout',
+  'languages.hreflang.title': 'Tautan hreflang',
   'languages.lead': 'Bahasa situs Anda, dari astro.config. Bahasa baru menampilkan teks bahasa utama sampai diterjemahkan.',
   'languages.locked.blocked': 'Stacki belum bisa mengubah astro.config ini dengan aman. Konfigurasi menjelaskan alasannya.',
   'languages.locked.code': 'astro.config mengatur bahasanya dengan kode, jadi Stacki menampilkannya di sini tetapi tidak mengubahnya.',

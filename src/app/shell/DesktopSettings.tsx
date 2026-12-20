@@ -14,6 +14,7 @@ import { DesktopPackages } from './DesktopPackages';
 import { DesktopConfigOptions } from './DesktopConfigOptions';
 import { DesktopLanguages } from './DesktopLanguages';
 import type { TranslationStatusHost } from '../../features/siteLocales/TranslationStatusView';
+import type { HreflangHost } from '../../features/siteLocales/HreflangCheck';
 import { selectInstruction } from '../../features/instructions/instructionSelection';
 import { shortcutOf } from '../railShortcuts';
 import { useCurrentRole } from '../../lib/useCurrentRole';
@@ -42,6 +43,7 @@ export default function DesktopSettings({
   onOpenFile,
   pages,
   languageStatus,
+  languageHreflang,
 }: {
   /** The project's pages as the Pages panel lists them, and how to show one there (the sitemap's rows). */
   readonly pages: SitemapPagesLink;
@@ -62,6 +64,8 @@ export default function DesktopSettings({
   readonly componentOpen: boolean;
   /** What Settings > Languages counts translations in and opens a text with (desktopLanguageStatus.ts). */
   readonly languageStatus?: TranslationStatusHost | undefined;
+  /** How Settings > Languages reads the page the canvas shows for its hreflang check (desktopHreflang.ts). */
+  readonly languageHreflang?: HreflangHost | undefined;
 }) {
   const role = useCurrentRole();
   const views = settingsViewsOf(role);
@@ -154,6 +158,7 @@ export default function DesktopSettings({
             openFile={can(role, 'code:edit') ? openFile : undefined}
             // A dictionary entry opens as code: only for a role that may open code.
             status={languageStatus === undefined || can(role, 'code:edit') ? languageStatus : { ...languageStatus, openCode: undefined }}
+            hreflang={languageHreflang}
           />
         )}
         renderInstructions={(context) => <InstructionsSections projectPath={projectPath} context={context} showToast={showToast} />}

@@ -14,6 +14,22 @@ export const messages = {
   'languages.column.code': 'Code', // same
   'languages.column.folder': 'Submap',
   'languages.column.language': 'Taal',
+  'languages.hreflang.check': 'Deze pagina controleren',
+  'languages.hreflang.checking': 'Pagina lezen…',
+  'languages.hreflang.complete': 'Deze pagina noemt elke taal en x-default.',
+  'languages.hreflang.copied': 'Gekopieerd',
+  'languages.hreflang.copy': 'Regels kopiëren',
+  'languages.hreflang.copyFailed': 'Kopiëren mislukt',
+  'languages.hreflang.failed': 'De pagina kon niet worden gelezen: {message}',
+  'languages.hreflang.found': 'Aanwezig',
+  'languages.hreflang.hint':
+    'Voeg deze regels toe aan de kop van je layout; Stacki wijzigt hiervoor geen bestanden van de site. getAbsoluteLocaleUrl heeft site nodig in astro.config, en pagina’s met vertaalde slugs hebben eigen paden nodig.',
+  'languages.hreflang.lead':
+    'Zoekmachines vinden via hreflang-links in de kop van een pagina dezelfde pagina in je andere talen. Gecontroleerd wordt de pagina die het canvas toont.',
+  'languages.hreflang.missing': 'Ontbreekt',
+  'languages.hreflang.noPage': 'Start de preview en open een pagina om die te controleren.',
+  'languages.hreflang.snippet': 'Regels voor de kop van de layout',
+  'languages.hreflang.title': 'hreflang-links',
   'languages.lead': 'De talen van je site, uit astro.config. Een nieuwe taal toont de tekst van de hoofdtaal tot die vertaald is.',
   'languages.locked.blocked': 'Stacki kan deze astro.config nu niet veilig wijzigen. Config legt uit waarom.',
   'languages.locked.code': 'astro.config stelt de talen in met code, dus Stacki toont ze hier maar wijzigt ze niet.',

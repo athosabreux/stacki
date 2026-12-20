@@ -14,6 +14,22 @@ export const messages = {
   'languages.column.code': 'Code', // same
   'languages.column.folder': 'Sous-dossier',
   'languages.column.language': 'Langue',
+  'languages.hreflang.check': 'Vérifier cette page',
+  'languages.hreflang.checking': 'Lecture de la page…',
+  'languages.hreflang.complete': 'Cette page cite chaque langue et x-default.',
+  'languages.hreflang.copied': 'Copié',
+  'languages.hreflang.copy': 'Copier les lignes',
+  'languages.hreflang.copyFailed': 'Copie impossible',
+  'languages.hreflang.failed': 'Impossible de lire la page : {message}',
+  'languages.hreflang.found': 'Présent',
+  'languages.hreflang.hint':
+    'Ajoutez ces lignes à l’en-tête de votre layout ; Stacki ne modifie pas les fichiers du site pour cela. getAbsoluteLocaleUrl a besoin de site dans astro.config, et les pages aux slugs traduits ont besoin de leurs propres chemins.',
+  'languages.hreflang.lead':
+    'Les moteurs de recherche utilisent les liens hreflang dans l’en-tête d’une page pour trouver la même page dans vos autres langues. La vérification porte sur la page affichée sur le canevas.',
+  'languages.hreflang.missing': 'Manquant',
+  'languages.hreflang.noPage': 'Lancez l’aperçu et ouvrez une page pour la vérifier.',
+  'languages.hreflang.snippet': 'Lignes pour l’en-tête du layout',
+  'languages.hreflang.title': 'Liens hreflang',
   'languages.lead': 'Les langues de votre site, depuis astro.config. Une nouvelle langue affiche le texte de la langue principale jusqu’à sa traduction.',
   'languages.locked.blocked': 'Stacki ne peut pas modifier cet astro.config sans risque pour le moment. Configuration indique pourquoi.',
   'languages.locked.code': 'astro.config définit ses langues par du code : Stacki les affiche ici mais ne les modifie pas.',

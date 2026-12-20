@@ -14,6 +14,22 @@ export const messages = {
   'languages.column.code': 'Code', // same
   'languages.column.folder': 'Unterordner',
   'languages.column.language': 'Sprache',
+  'languages.hreflang.check': 'Diese Seite prüfen',
+  'languages.hreflang.checking': 'Seite wird gelesen …',
+  'languages.hreflang.complete': 'Diese Seite nennt jede Sprache und x-default.',
+  'languages.hreflang.copied': 'Kopiert',
+  'languages.hreflang.copy': 'Zeilen kopieren',
+  'languages.hreflang.copyFailed': 'Kopieren nicht möglich',
+  'languages.hreflang.failed': 'Die Seite konnte nicht gelesen werden: {message}',
+  'languages.hreflang.found': 'Vorhanden',
+  'languages.hreflang.hint':
+    'Füge diese Zeilen in den Kopf deines Layouts ein; Stacki ändert dafür keine Dateien der Website. getAbsoluteLocaleUrl braucht site in der astro.config, und Seiten mit übersetzten Slugs brauchen eigene Pfade.',
+  'languages.hreflang.lead':
+    'Suchmaschinen finden über hreflang-Links im Kopf einer Seite dieselbe Seite in deinen anderen Sprachen. Geprüft wird die Seite, die die Leinwand zeigt.',
+  'languages.hreflang.missing': 'Fehlt',
+  'languages.hreflang.noPage': 'Starte die Vorschau und öffne eine Seite, um sie zu prüfen.',
+  'languages.hreflang.snippet': 'Zeilen für den Kopf des Layouts',
+  'languages.hreflang.title': 'hreflang-Links',
   'languages.lead': 'Die Sprachen deiner Website aus der astro.config. Eine neue Sprache zeigt den Text der Primärsprache, bis er übersetzt ist.',
   'languages.locked.blocked': 'Stacki kann diese astro.config gerade nicht sicher ändern. Unter Config steht, warum.',
   'languages.locked.code': 'Die astro.config legt ihre Sprachen per Code fest. Stacki zeigt sie hier, ändert sie aber nicht.',

@@ -31,6 +31,7 @@ import {
 } from './languagesConfig';
 import { localeName, siteLocalesOf } from './siteLocales';
 import { TranslationStatusView, type TranslationStatusHost } from './TranslationStatusView';
+import { HreflangCheck, type HreflangHost } from './HreflangCheck';
 import './languagesPanel.css';
 
 export interface LanguagesPanelProps {
@@ -42,6 +43,8 @@ export interface LanguagesPanelProps {
   readonly openConfig: () => void;
   /** What the translation status reads and opens; absent where the host has no project files to read. */
   readonly status?: TranslationStatusHost | undefined;
+  /** How the hreflang check reads the page the canvas shows; absent where the host has no preview to read. */
+  readonly hreflang?: HreflangHost | undefined;
 }
 
 const CACHE = new ScreenCache<ConfigOptionsState>();
@@ -68,7 +71,7 @@ const LOCK_KEYS: Readonly<Record<LockReason, MessageKey>> = {
   paths: 'languages.locked.paths',
 };
 
-export default function LanguagesPanel({ config, notify, openConfig, status }: LanguagesPanelProps) {
+export default function LanguagesPanel({ config, notify, openConfig, status, hreflang }: LanguagesPanelProps) {
   const translate = useTranslate();
   const screen = useHostScreen<ConfigOptionsState, ConfigError>(config, {
     cache: CACHE,
@@ -94,6 +97,7 @@ export default function LanguagesPanel({ config, notify, openConfig, status }: L
       <p className="languages-lead">{translate('languages.lead')}</p>
       <LanguagesTableView table={table} canChange={config.access.kind === 'change'} change={change} notify={notify} openConfig={openConfig} />
       {status !== undefined && site !== undefined && <TranslationStatusView host={status} site={site} />}
+      {hreflang !== undefined && site !== undefined && <HreflangCheck host={hreflang} site={site} />}
     </div>
   );
 }
