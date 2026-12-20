@@ -536,27 +536,68 @@ const COMMENTED = [
   '',
 ].join('\n');
 
-test('Reset cuts the entry’s own line, its comma and the comments beside and directly above it, and no neighbour’s', async () => {
+test('Reset cuts the entry’s own line, its comma, the comment beside it and a note directly above it, and no neighbour’s', async () => {
   const files = withUi(COMMENTED);
   const middle = await resolved(files, 'en', "t('nav.home')");
   assert.equal(removed(files, middle), COMMENTED.replace("    'nav.home': 'Home', // and me\n", ''));
+  // The comment above the first entry of the object is a heading, whatever it says: it stays.
   const first = await resolved(files, 'en', "t('nav.about')");
-  // A comment on its own line directly above an entry is about that entry and goes with it.
-  assert.equal(removed(files, first), COMMENTED.replace("    // Navigation\n    'nav.about': 'About', // keep me\n", ''));
-  // The last entry had no comma, so the comma before it goes with it.
+  assert.equal(removed(files, first), COMMENTED.replace("    'nav.about': 'About', // keep me\n", ''));
+  // A note directly above an entry in the middle of its group is about that entry and goes with it. The last entry
+  // had no comma, so the comma before it goes too.
   const last = await resolved(files, 'en', "t('nav.rooms')");
   assert.equal(
     removed(files, last),
     COMMENTED.replace("'Home', // and me", "'Home' // and me").replace("    /* the last one */\n    'nav.rooms': 'Rooms' // no comma\n", ''),
   );
-  // A comment set off by a blank line, or one that shares its line with code, is not the entry's.
-  const apart = COMMENTED.replace('    // Navigation\n', '    // Navigation\n\n').replace('    /* the last one */\n', "    'nav.x': 'X', /* beside */\n");
-  const spaced = withUi(apart);
-  assert.equal(removed(spaced, await resolved(spaced, 'en', "t('nav.about')")), apart.replace("    'nav.about': 'About', // keep me\n", ''));
+  // A comment that shares its line with code is not the entry's.
+  const beside = COMMENTED.replace('    /* the last one */\n', "    'nav.x': 'X', /* beside */\n");
   assert.equal(
-    removed(spaced, await resolved(spaced, 'en', "t('nav.rooms')")),
-    apart.replace("'nav.x': 'X', /* beside */", "'nav.x': 'X' /* beside */").replace("    'nav.rooms': 'Rooms' // no comma\n", ''),
+    removed(withUi(beside), await resolved(withUi(beside), 'en', "t('nav.rooms')")),
+    beside.replace("'nav.x': 'X', /* beside */", "'nav.x': 'X' /* beside */").replace("    'nav.rooms': 'Rooms' // no comma\n", ''),
   );
+});
+
+test('a group heading above its first key is never removed with that key', async () => {
+  const grouped = [
+    "export const defaultLang = 'de';",
+    'export const ui = {',
+    "  de: { 'nav.home': 'Start', 'nav.about': 'Über uns', 'footer.legal': 'Impressum', 'footer.mail': 'E-Mail', 'cta.book': 'Buchen' },",
+    '  en: {',
+    '    // ── Navigation ───────────────',
+    "    'nav.home': 'Home',",
+    '    // shown in the header only',
+    "    'nav.about': 'About',",
+    '',
+    '    // Footer',
+    "    'footer.legal': 'Legal notice',",
+    '    // ===',
+    "    'footer.mail': 'Email',",
+    '    // a note in two lines,',
+    '    // both about the button',
+    "    'cta.book': 'Book',",
+    '  },',
+    '} as const;',
+    '',
+  ].join('\n');
+  const files = withUi(grouped);
+  const without = async (key: string, cut: string): Promise<void> => {
+    assert.ok(grouped.includes(cut), cut);
+    assert.equal(removed(files, await resolved(files, 'en', `t('${key}')`)), grouped.replace(cut, ''), key);
+  };
+  // The heading with a drawn rule, directly under the opening brace: kept.
+  await without('nav.home', "    'nav.home': 'Home',\n");
+  // A plain note above a key in the middle of its group: removed with it.
+  await without('nav.about', "    // shown in the header only\n    'nav.about': 'About',\n");
+  // A plain comment after a blank line starts a group: kept, though it draws no rule.
+  await without('footer.legal', "    'footer.legal': 'Legal notice',\n");
+  // A rule above a key in the middle of a group is still a heading: kept.
+  await without('footer.mail', "    'footer.mail': 'Email',\n");
+  // A note of several lines goes whole.
+  await without('cta.book', "    // a note in two lines,\n    // both about the button\n    'cta.book': 'Book',\n");
+  // A note whose own lines include a rule is kept whole, not cut in half.
+  const ruled = grouped.replace('    // a note in two lines,', '    // ---- booking ----');
+  assert.equal(removed(withUi(ruled), await resolved(withUi(ruled), 'en', "t('cta.book')")), ruled.replace("    'cta.book': 'Book',\n", ''));
 });
 
 test('an entry is added after the last one without moving the comment that stands beside it', async () => {

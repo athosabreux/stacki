@@ -117,7 +117,10 @@ Eintrag sonst `astro check` brechen oder „undefined“ anzeigen. Reset wird de
 (`ui[lang][key] || ui[defaultLang][key]`, `eintrag[locale] || eintrag.de`), oder `"fallback": true` gesetzt ist, und nie
 für die Primärsprache. Ein `||`/`??` zwischen irgendetwas anderem (`lang ?? defaultLang`, der Schlüssel selbst, ein
 Funktionsaufruf) zählt nicht. Einen Eintrag **anlegen** ist immer erlaubt. Reset entfernt die eigene Zeile samt eigenem
-Komma, dem Kommentar daneben und Kommentarzeilen direkt darüber (ohne Leerzeile dazwischen).
+Komma, dem Kommentar daneben und einer Notiz direkt darüber. Eine Kommentarzeile darüber gilt als
+**Gruppenüberschrift und bleibt stehen**, wenn über ihr eine Leerzeile oder die öffnende Klammer steht (der Eintrag ist
+dann der erste seiner Gruppe) oder wenn sie eine Linie zeichnet (drei oder mehr von `─ - = * #`, z. B.
+`// ── Navigation ───`). Im Zweifel bleibt der Kommentar.
 
 **Leerer Eintrag.** `en: ""` gilt als eigener (leerer) Eintrag: Feld leer, Label blau, Reset verfügbar. Nur bei einem
 `||`-Fallback (oder `"fallback": true`) zeigt die Seite an seiner Stelle den Primärtext; dann steht er als Platzhalter

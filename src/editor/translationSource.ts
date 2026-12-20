@@ -507,7 +507,8 @@ const OWN_LINE_TAIL = /^[ \t]*(?:\/\/[^\n]*|\/\*(?:[^*\n]|\*(?!\/))*\*\/[ \t]*)?
 
 /**
  * The cuts that take `property` out of its object and nothing else. An entry on a line of its own goes with that line:
- * its comma, the comment beside it and the comment lines directly above it, never a neighbour's. An entry written beside others goes with the one comma that
+ * its comma, the comment beside it and a note directly above it (comment lines that are no group heading), never a
+ * neighbour's. An entry written beside others goes with the one comma that
  * separated it. Where the removed entry was the last and had no comma after it, the comma before it goes too, so the
  * file keeps its style and JSON stays JSON. Undefined when the object does not parse cleanly.
  */
@@ -554,23 +555,35 @@ export function removalOf(object: TranslationObject, property: TranslationProper
   return { file: unit.file, cuts: [...orphan, cut(entry.from, entry.to)] };
 }
 
-// A comment on a line of its own directly above an entry is about that entry.
+// A comment on a line of its own directly above an entry may be a note about that entry, or the heading of a group.
 const COMMENT_LINE = /^[ \t]*(?:\/\/[^\n]*|\/\*(?:[^*\n]|\*(?!\/))*\*\/[ \t]*)\r?$/;
+// A rule drawn in a comment (`// ── Navigation ───`, `/* ===== */`) marks a heading.
+const HEADING_RULE = /[─\-=*#]{3,}/;
 
 // Where the lines to remove with an entry start: at the entry's own line, or at the first of the comment lines that
-// stand directly above it with no blank line between. Lines at or before `floor` (the object's opening brace) are not
-// the entry's, and neither is a comment that shares its line with code.
+// stand directly above it when those are a note about this entry alone. They are taken for a heading, and kept, when
+// they start a group (a blank line or the object's opening brace stands above them, so the entry is the first of its
+// group) or when one of them draws a rule. In doubt the comment stays: a heading lost is worse than a note left.
 function commentStartAbove(code: string, lineStart: number, floor: number): number {
   let start = lineStart;
   // Each pass moves one line up, so the walk ends at the object's own first line at the latest.
   while (start > 0) {
     const above = code.lastIndexOf('\n', start - 2) + 1;
-    if (above <= floor || !COMMENT_LINE.test(code.slice(above, start - 1))) {
-      return start;
+    const line = code.slice(above, start - 1);
+    if (above <= floor) {
+      // The opening brace's own line: whatever was collected starts the object.
+      return lineStart;
+    } else if (COMMENT_LINE.test(line)) {
+      if (HEADING_RULE.test(line.replace(/^[ \t]*(?:\/\/|\/\*)/, '').replace(/\*\/[ \t]*\r?$/, ''))) {
+        return lineStart;
+      }
+      start = above;
+    } else {
+      // A blank line above the comments makes them a group's heading; a line of code makes them this entry's note.
+      return line.trim() === '' ? lineStart : start;
     }
-    start = above;
   }
-  return start;
+  return lineStart;
 }
 
 /** The number of places the parser could not read, to tell an edit that broke a file from one that did not. */
