@@ -15,7 +15,6 @@ import { countTreePages } from './pageTree';
 import { pageDisplayLabel, pageDisplayPath, pageDisplayRoute, pageFolderLabel, type PageNaming } from '../../lib/pageName';
 import { useTranslate } from '../../lib/i18n/useTranslate';
 import { CmsIcon, FileIcon, FolderIcon, FolderOpenIcon, HomeIcon } from '../../ui/Icons';
-import { isHomePage } from '../../../shared/properties/pageSettings';
 import { allowDragEffect } from '../../editor/dragState';
 import { can } from '../../../shared/properties/projectRoles';
 import { useCurrentRole } from '../../lib/useCurrentRole';
@@ -48,6 +47,8 @@ interface PageTreeViewProps {
   readonly naming: PageNaming;
   /** The top-level folders that are not drawn; their pages and folders are rows of the top level. */
   readonly hidden: HiddenFolders;
+  /** The project's homepage, by page name (homePagesOf): its row carries the house. */
+  readonly homes: ReadonlySet<string>;
   readonly reorder: PageOrderDrag;
   readonly node: PageTreeNode;
   readonly rel: string;
@@ -132,7 +133,7 @@ function PageRow({ page, props }: { readonly page: PageTreePage; readonly props:
           label={translate('pages.select.row', { name: pageDisplayLabel(page, translate, props.naming) })}
         />
       )}
-      <span className="icon">{pageRowIcon(page.name, { collection })}</span>
+      <span className="icon">{pageRowIcon({ home: props.homes.has(page.name), collection })}</span>
       <span className="page-list-copy">
         <PageNameLine page={page}>{pageDisplayLabel(page, translate, props.naming)}</PageNameLine>
         <span className="sub">{pageDisplayRoute(page, props.naming)}</span>
@@ -247,12 +248,13 @@ function selectionClasses(selection: PageSelectionView | undefined, key: string)
   return `page-selecting ${selection.selected.has(key) ? 'page-selected' : ''} ${refused}`;
 }
 
-// The homepage's row carries the house, the icon Page settings shows on its Homepage badge.
-function pageRowIcon(name: string, { collection }: { readonly collection: boolean }) {
-  if (collection) {
-    return <CmsIcon size={13} />;
+// The homepage's row carries the house, the icon Page settings shows on its Homepage badge. It comes first: the
+// homepage of a site that builds every language from one file (`[...lang]/index.astro`) has a pattern for a route too.
+function pageRowIcon({ home, collection }: { readonly home: boolean; readonly collection: boolean }) {
+  if (home) {
+    return <HomeIcon size={13} />;
   }
-  return isHomePage(name) ? <HomeIcon size={13} /> : <FileIcon size={13} />;
+  return collection ? <CmsIcon size={13} /> : <FileIcon size={13} />;
 }
 
 function startPageDrag(event: React.DragEvent<HTMLDivElement>, page: PageTreePage): void {

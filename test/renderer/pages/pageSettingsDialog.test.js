@@ -119,6 +119,23 @@ test('the homepage hides its URL name and shows the Homepage badge, and cannot b
   assert.equal(byLabel('Duplicate this page').disabled, false);
 });
 
+test('the index of the language folder is the homepage of a site that builds every language from one file', async (context) => {
+  const setup = fixture(context);
+  const page = (name, route) => ({ path: '/site/src/pages/' + name, name, route });
+  const home = page('[...lang]/index.astro', '/[...lang]');
+  const about = page('[...lang]/about.astro', '/[...lang]/about');
+  const pages = [home, about, page('kit.astro', '/kit')];
+  await setup.show('index.astro', { page: home, pages });
+  assert.equal(document.querySelector('.page-settings-badge').textContent, 'Homepage');
+  assert.equal(document.querySelector('.page-settings-general input') ?? undefined, undefined, 'the homepage has no URL name to change');
+  assert.equal(byLabel('Delete this page').disabled, true);
+  assert.match(byLabel('Delete this page').getAttribute('aria-label'), /The homepage can’t be deleted/);
+  // Another page of that site is an ordinary page, and deleting it is offered.
+  await setup.show('index.astro', { page: about, pages });
+  assert.equal(document.querySelector('.page-settings-badge') ?? undefined, undefined);
+  assert.equal(byLabel('Delete this page').disabled, false);
+});
+
 test('the Name is the page’s own: it saves on Enter or on leaving the field, and emptying it gives the default back', async (context) => {
   const setup = fixture(context);
   const saves = [];

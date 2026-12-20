@@ -10,7 +10,7 @@
 import { assert } from '../../../shared/core/assert';
 import { BOUNDARY_LIMITS } from '../../../shared/core/boundary';
 import type { PageOrder } from '../../../shared/properties/pageOrder';
-import { isHomePage } from '../../../shared/properties/pageSettings';
+import { homePagesOf } from '../../../shared/properties/pageSettings';
 import type { PageBulkRemoveRequest } from '../../../shared/properties/pageBulkRemove';
 import { orderedPageTree } from './pageTreeOrder';
 import { NO_HIDDEN_FOLDERS, type HiddenFolders, type PageTreeNode } from './pageTree';
@@ -56,9 +56,6 @@ export function buildSelectionIndex(root: PageTreeNode, hidden: HiddenFolders = 
     for (const page of current.node.pages) {
       keys.push(page.name);
       pages.add(page.name);
-      if (isHomePage(page.name)) {
-        refused.set(page.name, 'homepage');
-      }
     }
     for (const [name, child] of current.node.directories) {
       const rel = current.rel ? `${current.rel}/${name}` : name;
@@ -73,6 +70,10 @@ export function buildSelectionIndex(root: PageTreeNode, hidden: HiddenFolders = 
     if (current.row) {
       children.set(current.rel + '/', keys);
     }
+  }
+  // Which index is the homepage depends on every page (the root index, else the language folder's), so it is asked once the walk has them all.
+  for (const home of homePagesOf([...pages])) {
+    refused.set(home, 'homepage');
   }
   // Array sort is stable, so folders of one depth keep their discovery order.
   const deepestFirst = folders.sort((left, right) => right.depth - left.depth).map((folder) => folder.key);

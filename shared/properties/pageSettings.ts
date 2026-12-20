@@ -7,6 +7,7 @@ import { count, list, object, pathText, record, text } from '../core/boundary';
 import { err, ok, type Result } from '../core/result';
 import { problemOf } from './describedError';
 import { described, type Described } from './i18n/messageRef';
+import { localeParameterFolderOf } from './localeParameter';
 import { pageURLPath, parsePageRename, renamePath, type PageRename } from './pageRename';
 import { pageRenameConflicts, type RenameInventory } from './pageRenameConflicts';
 
@@ -23,20 +24,35 @@ const PAGE_EXTENSION = /\.(astro|mdx?)$/i;
 const HOME_PAGE = /^index\.(astro|mdx?)$/i;
 const ERROR_PAGE = /^(404|500)\.(astro|mdx?)$/i;
 
-/** The root `index.astro`, `index.md` or `index.mdx`: the page at `/`. A folder's own `blog/index.astro` is not the homepage. */
-export function isHomePage(name: string): boolean {
+/** The root `index.astro`, `index.md` or `index.mdx`: the file at `/` of a site that keeps its pages at the root. */
+export function isRootIndex(name: string): boolean {
   return HOME_PAGE.test(name);
 }
 
-/** The homepages a project has: one normally, none in a project without `/`, two when both index.astro and index.md exist. */
+// `[...lang]/index.astro`: the index directly inside the folder a site routes its languages through.
+function isLanguageIndex(name: string): boolean {
+  const folder = localeParameterFolderOf(name);
+  return folder !== undefined && HOME_PAGE.test(name.slice(folder.length + 1));
+}
+
+/**
+ * The homepages a project has: one normally, none in a project without one, two when both index.astro and index.md
+ * exist. The homepage is the index that serves the site's root: the root `index`, and where there is none, the
+ * index directly inside the language parameter folder of a site that builds every language from one file
+ * (`[...lang]/index.astro`). A folder's own `blog/index.astro` is not the homepage.
+ */
 export function homePagesOf(pages: readonly string[]): readonly string[] {
-  const homes = pages.filter(isHomePage);
-  assert(homes.length <= 3, 'At most one homepage per page extension');
-  return homes;
+  const root = pages.filter(isRootIndex);
+  return root.length > 0 ? root : pages.filter(isLanguageIndex);
+}
+
+/** Whether `name` is the project's homepage. `pages` is every page of the project: which index is the homepage depends on the others. */
+export function isHomePage(name: string, pages: readonly string[]): boolean {
+  return homePagesOf(pages).includes(name);
 }
 
 /** Why a page cannot be made the homepage, each a sentence the dialog shows on the disabled button. */
-export type HomeSwapRefusal = 'already-home' | 'dynamic' | 'error-page' | 'locale' | 'no-home' | 'two-homes' | 'collision' | 'not-a-page';
+export type HomeSwapRefusal = 'already-home' | 'language-home' | 'dynamic' | 'error-page' | 'locale' | 'no-home' | 'two-homes' | 'collision' | 'not-a-page';
 
 export interface HomeSwapInventory {
   readonly pages: readonly string[];
@@ -58,8 +74,15 @@ export function homeSwapPlan(page: string, inventory: HomeSwapInventory): Result
   if (!PAGE_EXTENSION.test(page)) {
     return err('not-a-page');
   }
-  if (isHomePage(page)) {
+  const homes = homePagesOf(inventory.pages);
+  if (homes.includes(page)) {
     return err('already-home');
+  }
+  // A homepage built for every language from one file answers `/`, `/en` and so on. A swap rewrites the links to
+  // the two pages, and here each page has one address per language that only the site's own code writes: the swap
+  // cannot rewrite them, so it is not offered rather than done by half.
+  if (homes.some((home) => !isRootIndex(home))) {
+    return err('language-home');
   }
   if (page.includes('[')) {
     return err('dynamic');
@@ -76,7 +99,6 @@ export function homeSwapPlan(page: string, inventory: HomeSwapInventory): Result
       return err('locale');
     }
   }
-  const homes = homePagesOf(inventory.pages);
   const home = homes[0];
   if (home === undefined) {
     return err('no-home');
@@ -99,7 +121,7 @@ export function homeSwapPlan(page: string, inventory: HomeSwapInventory): Result
   if (taken !== undefined) {
     return err('collision');
   }
-  assert(isHomePage(pageTarget), 'The page lands at the root index');
+  assert(isRootIndex(pageTarget), 'The page lands at the root index');
   assert(pageURLPath(homeTarget) === pageURLPath(page), 'The homepage takes the route the page leaves');
   return ok({ home: { from: home, to: homeTarget }, page: { from: page, to: pageTarget } });
 }
@@ -109,6 +131,8 @@ export function homeSwapRefusalText(refusal: HomeSwapRefusal): Described {
   switch (refusal) {
     case 'already-home':
       return described('pages.settings.home.refusal.alreadyHome');
+    case 'language-home':
+      return described('pages.settings.home.refusal.languageHome');
     case 'dynamic':
       return described('pages.settings.home.refusal.dynamic');
     case 'error-page':

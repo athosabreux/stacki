@@ -15,6 +15,9 @@ export const messages = {
   'pages.name.label': 'שם',
   'pages.new.button': 'דף חדש',
   'pages.new.create': 'יצירת דף',
+  'pages.new.languages.all': 'בכל השפות',
+  'pages.new.languages.label': 'שפות',
+  'pages.new.languages.root': 'רק בשורש, בשפה אחת',
   'pages.new.nameLabel': 'שם הדף (למשל "about" או "blog/post-1")',
   'pages.new.namePlaceholder': 'about', // same
   'pages.new.noLayout': '(ללא פריסה)',
@@ -171,6 +174,7 @@ export const messages = {
   'pages.settings.home.refusal.collision': 'דף אחר כבר עונה בכתובת של הדף הזה. יש לפתור זאת קודם.',
   'pages.settings.home.refusal.dynamic': 'דפים דינמיים אינם יכולים להיות דף הבית.',
   'pages.settings.home.refusal.errorPage': 'דפי שגיאה (404, 500) אינם יכולים להיות דף הבית.',
+  'pages.settings.home.refusal.languageHome': 'האתר הזה בונה את דף הבית לכל השפות מקובץ אחד, ולכן אי אפשר להחליף אותו בעמוד אחר. העבירו את התוכן במקום זאת.',
   'pages.settings.home.refusal.locale': 'דפים בתיקיית שפה אינם יכולים להיות דף הבית.',
   'pages.settings.home.refusal.noHome': 'באתר הזה אין קובץ דף בית (src/pages/index.astro) להחלפה.',
   'pages.settings.home.refusal.notAPage': 'רק דפי Astro ו-Markdown יכולים להיות דף הבית.',

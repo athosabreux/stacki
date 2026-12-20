@@ -15,6 +15,9 @@ export const messages = {
   'pages.name.label': '名前',
   'pages.new.button': '新規ページ',
   'pages.new.create': 'ページを作成',
+  'pages.new.languages.all': 'すべての言語',
+  'pages.new.languages.label': '言語',
+  'pages.new.languages.root': 'ルートのみ（1 つの言語）',
   'pages.new.nameLabel': 'ページ名（例：「about」や「blog/post-1」）',
   'pages.new.namePlaceholder': 'about', // same
   'pages.new.noLayout': '（レイアウトなし）',
@@ -159,6 +162,8 @@ export const messages = {
   'pages.settings.home.refusal.collision': 'このページのアドレスには別のページがすでに応答しています。先にそれを解決してください。',
   'pages.settings.home.refusal.dynamic': '動的ページはホームページにできません。',
   'pages.settings.home.refusal.errorPage': 'エラーページ（404、500）はホームページにできません。',
+  'pages.settings.home.refusal.languageHome':
+    'このサイトはホームページを 1 つのファイルからすべての言語向けに生成しているため、別のページと入れ替えることはできません。代わりにコンテンツを移動してください。',
   'pages.settings.home.refusal.locale': '言語フォルダー内のページはホームページにできません。',
   'pages.settings.home.refusal.noHome': 'このサイトには入れ替え先のホームページファイル（src/pages/index.astro）がありません。',
   'pages.settings.home.refusal.notAPage': 'ホームページにできるのはAstroとMarkdownのページのみです。',

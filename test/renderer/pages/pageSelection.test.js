@@ -165,3 +165,17 @@ test('a folder the panel does not draw is no row to tick: its pages are ticked a
   // Without the hint the folder is a row like any other.
   assert.equal(model.buildSelectionIndex(root).children.has('[...lang]/'), true);
 });
+
+test('the homepage of a site that builds every language from one file refuses the tick as any homepage does', () => {
+  const names = ['[...lang]/index.astro', '[...lang]/about.astro', '[...lang]/apartment/index.astro', 'kit.astro'];
+  const root = tree.buildPageTree(names.map(page), []);
+  const hidden = new Set(['[...lang]']);
+  const index = model.buildSelectionIndex(root, hidden);
+  assert.deepEqual([...index.refused], [['[...lang]/index.astro', 'homepage']]);
+  const all = model.selectAllRows(index, model.NO_SELECTION, model.visibleTreeRows(root, EMPTY_ORDER, new Set(), hidden));
+  assert.equal(all.has('[...lang]/index.astro'), false);
+  assert.equal(all.has('[...lang]/apartment/index.astro'), true, 'a folder’s own page is an ordinary page');
+  // With a root index, that one is the homepage and the language folder's index is not.
+  const both = model.buildSelectionIndex(tree.buildPageTree([...names, 'index.astro'].map(page), []), hidden);
+  assert.deepEqual([...both.refused.keys()], ['index.astro']);
+});

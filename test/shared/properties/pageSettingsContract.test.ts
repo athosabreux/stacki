@@ -22,7 +22,34 @@ import {
 } from '#dist/shared/properties/pageSettings.js';
 import { parseTemplateReading } from '#dist/shared/properties/pageTemplateReading.js';
 
-test('only a root index page is the homepage', () => {
+test('the homepage is the index that serves the root: the root index, else the language folder’s', () => {
+  const all = ['[...lang]/index.astro', '[...lang]/about.astro', '[...lang]/apartment/index.astro', 'kit.astro', '404.astro'];
+  assert.deepEqual(homePagesOf(all), ['[...lang]/index.astro']);
+  assert.equal(isHomePage('[...lang]/index.astro', all), true);
+  assert.equal(isHomePage('[...lang]/apartment/index.astro', all), false, 'a folder’s own page inside it is not');
+  assert.equal(isHomePage('[...lang]/about.astro', all), false);
+  for (const folder of ['[lang]', '[locale]', '[...locale]', '[...LANG]']) {
+    assert.deepEqual(homePagesOf([`${folder}/index.mdx`, 'kit.astro']), [`${folder}/index.mdx`], folder);
+  }
+  // A root index is the file at `/`: with one, the language folder's index is the homepage of the other languages only.
+  assert.deepEqual(homePagesOf(['index.astro', '[...lang]/index.astro']), ['index.astro']);
+  assert.equal(isHomePage('[...lang]/index.astro', ['index.astro', '[...lang]/index.astro']), false);
+  // A folder named after a language, or a parameter by another name, serves no root.
+  assert.deepEqual(homePagesOf(['en/index.astro', '[slug]/index.astro', '[...rest]/index.astro', 'docs/[...lang]/index.astro']), []);
+  assert.deepEqual(homePagesOf([]), []);
+  // The swap rewrites links by route, and such a homepage has one address per language: it is not offered.
+  for (const page of ['[...lang]/about.astro', 'kit.astro', '[...lang]/[slug].astro']) {
+    const plan = homeSwapPlan(page, { pages: [...all, '[...lang]/[slug].astro'], locales: ['en'] });
+    assert.ok(!plan.ok, page);
+    assert.equal(plan.error, 'language-home', page);
+  }
+  assert.match(homeSwapRefusalText('language-home').message, /for every language from one file/);
+  const own = homeSwapPlan('[...lang]/index.astro', { pages: all, locales: [] });
+  assert.ok(!own.ok);
+  assert.equal(own.error, 'already-home');
+});
+
+test('only a root index page is the homepage of a site that keeps its pages at the root', () => {
   const table: readonly (readonly [string, boolean])[] = [
     ['index.astro', true],
     ['index.md', true],
@@ -33,7 +60,7 @@ test('only a root index page is the homepage', () => {
     ['about.astro', false],
   ];
   for (const [name, expected] of table) {
-    assert.equal(isHomePage(name), expected, name);
+    assert.equal(isHomePage(name, [name, 'contact.astro']), expected, name);
   }
   assert.deepEqual(homePagesOf(['index.astro', 'about.astro', 'blog/index.astro']), ['index.astro']);
 });

@@ -15,6 +15,9 @@ export const messages = {
   'pages.name.label': 'Naam',
   'pages.new.button': 'Nieuwe pagina',
   'pages.new.create': 'Pagina maken',
+  'pages.new.languages.all': 'In alle talen',
+  'pages.new.languages.label': 'Talen',
+  'pages.new.languages.root': 'Alleen in de hoofdmap, in één taal',
   'pages.new.nameLabel': 'Paginanaam (bijv. "about" of "blog/post-1")',
   'pages.new.namePlaceholder': 'about', // same
   'pages.new.noLayout': '(geen layout)',
@@ -168,6 +171,8 @@ export const messages = {
   'pages.settings.home.refusal.collision': 'Een andere pagina antwoordt al op het adres van deze pagina. Los dat eerst op.',
   'pages.settings.home.refusal.dynamic': 'Dynamische pagina’s kunnen niet de homepage zijn.',
   'pages.settings.home.refusal.errorPage': 'Foutpagina’s (404, 500) kunnen niet de homepage zijn.',
+  'pages.settings.home.refusal.languageHome':
+    'Deze site bouwt de homepage voor alle talen uit één bestand, dus een andere pagina kan die plek niet innemen. Verplaats in plaats daarvan de inhoud.',
   'pages.settings.home.refusal.locale': 'Pagina’s in een taalmap kunnen niet de homepage zijn.',
   'pages.settings.home.refusal.noHome': 'Deze site heeft geen homepagebestand (src/pages/index.astro) om mee te wisselen.',
   'pages.settings.home.refusal.notAPage': 'Alleen Astro- en Markdown-pagina’s kunnen de homepage zijn.',

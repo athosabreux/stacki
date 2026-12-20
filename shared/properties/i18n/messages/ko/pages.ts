@@ -15,6 +15,9 @@ export const messages = {
   'pages.name.label': '이름',
   'pages.new.button': '새 페이지',
   'pages.new.create': '페이지 만들기',
+  'pages.new.languages.all': '모든 언어',
+  'pages.new.languages.label': '언어',
+  'pages.new.languages.root': '루트에만(한 언어)',
   'pages.new.nameLabel': '페이지 이름(예: "about" 또는 "blog/post-1")',
   'pages.new.namePlaceholder': 'about', // same
   'pages.new.noLayout': '(레이아웃 없음)',
@@ -157,6 +160,8 @@ export const messages = {
   'pages.settings.home.refusal.collision': '다른 페이지가 이미 이 페이지의 주소를 사용하고 있습니다. 먼저 해결하세요.',
   'pages.settings.home.refusal.dynamic': '동적 페이지는 홈페이지가 될 수 없습니다.',
   'pages.settings.home.refusal.errorPage': '오류 페이지(404, 500)는 홈페이지가 될 수 없습니다.',
+  'pages.settings.home.refusal.languageHome':
+    '이 사이트는 홈페이지를 하나의 파일로 모든 언어용으로 만들기 때문에 다른 페이지와 바꿀 수 없습니다. 대신 콘텐츠를 옮기세요.',
   'pages.settings.home.refusal.locale': '언어 폴더에 있는 페이지는 홈페이지가 될 수 없습니다.',
   'pages.settings.home.refusal.noHome': '이 사이트에는 교체할 홈페이지 파일(src/pages/index.astro)이 없습니다.',
   'pages.settings.home.refusal.notAPage': 'Astro 및 Markdown 페이지만 홈페이지가 될 수 있습니다.',

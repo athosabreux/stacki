@@ -20,6 +20,9 @@ export const messages = {
   'pages.name.label': 'Название',
   'pages.new.button': 'Новая страница',
   'pages.new.create': 'Создать страницу',
+  'pages.new.languages.all': 'На всех языках',
+  'pages.new.languages.label': 'Языки',
+  'pages.new.languages.root': 'Только в корне, на одном языке',
   'pages.new.nameLabel': 'Название страницы (например, "about" или "blog/post-1")',
   'pages.new.namePlaceholder': 'about', // same
   'pages.new.noLayout': '(без макета)',
@@ -207,6 +210,8 @@ export const messages = {
   'pages.settings.home.refusal.collision': 'По адресу этой страницы уже отвечает другая страница. Сначала устраните это.',
   'pages.settings.home.refusal.dynamic': 'Динамические страницы не могут быть главной.',
   'pages.settings.home.refusal.errorPage': 'Страницы ошибок (404, 500) не могут быть главной.',
+  'pages.settings.home.refusal.languageHome':
+    'Этот сайт собирает главную страницу для всех языков из одного файла, поэтому другая страница не может занять её место. Перенесите вместо этого содержимое.',
   'pages.settings.home.refusal.locale': 'Страницы в папке языка не могут быть главной.',
   'pages.settings.home.refusal.noHome': 'У этого сайта нет файла главной страницы (src/pages/index.astro), с которым можно поменяться.',
   'pages.settings.home.refusal.notAPage': 'Главной могут быть только страницы Astro и Markdown.',

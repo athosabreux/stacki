@@ -26,6 +26,7 @@ async function mountTree(pageNames, folders) {
         export { buildPageTree, hiddenPageFolders, pageLevelOf } from './features/pages/pageTree';
         export { usePageOrderDrag } from './features/pages/usePageOrderDrag';
         export { NO_PAGE_NAMING } from './lib/pageName';
+        export { homePagesOf } from '../shared/properties/pageSettings';
       `,
     },
     outfile,
@@ -43,7 +44,7 @@ async function mountTree(pageNames, folders) {
   const React = require('react');
   const { act } = React;
   const { createRoot } = require('react-dom/client');
-  const { PageTreeView, buildPageTree, hiddenPageFolders, pageLevelOf, usePageOrderDrag, NO_PAGE_NAMING } = require(outfile);
+  const { PageTreeView, buildPageTree, hiddenPageFolders, pageLevelOf, usePageOrderDrag, NO_PAGE_NAMING, homePagesOf } = require(outfile);
   const pages = pageNames.map((name) => ({
     name,
     path: '/site/src/pages/' + name,
@@ -52,6 +53,7 @@ async function mountTree(pageNames, folders) {
   }));
   const tree = buildPageTree(pages, folders);
   const hidden = hiddenPageFolders(tree, NO_PAGE_NAMING);
+  const homes = homePagesOf(pageNames);
   const saved = [];
   const moves = [];
   function App() {
@@ -70,6 +72,7 @@ async function mountTree(pageNames, folders) {
       order,
       naming: NO_PAGE_NAMING,
       hidden,
+      homes: new Set(homes),
       reorder,
       node: tree,
       rel: '',
@@ -209,6 +212,10 @@ test('a folder that only stands for the language is not drawn: its pages are ord
     assert.equal(row('[...lang]/apartment/index.astro').style.paddingInlineStart, '22px');
     assert.equal(row('[...lang]/index.astro').querySelector('.sub').textContent, '/', 'the row shows the address without the parameter');
     assert.equal(row('[...lang]/apartment/').querySelector('.sub').textContent, '/apartment');
+    // The page that serves the site's root is the homepage, and its row carries the house, not a template's icon.
+    assert.ok(row('[...lang]/index.astro').querySelector('[data-central-icon="home"]'), 'the homepage row carries the house');
+    assert.equal(row('[...lang]/apartment/index.astro').querySelector('[data-central-icon="home"]') ?? undefined, undefined);
+    assert.equal(row('[...lang]/about.astro').querySelector('[data-central-icon="home"]') ?? undefined, undefined);
     // A page beside the folder moves between the pages inside it: one level, real paths, one run in the order file.
     begin('kit.astro');
     assert.equal(gap('', 1).style.pointerEvents, '', 'the top level takes the drop');

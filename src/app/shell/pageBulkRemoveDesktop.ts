@@ -4,7 +4,7 @@
 import { useMemo } from 'react';
 import { ok, type Result } from '../../../shared/core/result';
 import { messageRef } from '../../../shared/properties/i18n/messageRef';
-import { isHomePage } from '../../../shared/properties/pageSettings';
+import { homePagesOf } from '../../../shared/properties/pageSettings';
 import type { PageBulkRemoveApplied } from '../../../shared/properties/pageBulkRemove';
 import { describeRemoval, type PageBulkRemoveHost } from '../../features/pages/PageBulkRemoveFlow';
 import { planRemovePages, removePages } from '../../ipc/pageBulkRemoveBridge';
@@ -70,7 +70,7 @@ async function afterStep(app: ShellView, openName: string | undefined, direction
   const result = await app.rescan(app.project.path);
   const current = app.currentScanPage?.name;
   const gone = current !== undefined && !result.pages.some((candidate) => candidate.name === current);
-  const wanted = direction === 'back' ? openName : gone ? result.pages.find((candidate) => isHomePage(candidate.name))?.name : undefined;
+  const wanted = direction === 'back' ? openName : gone ? homePagesOf(result.pages.map((candidate) => candidate.name))[0] : undefined;
   const next = wanted === undefined ? undefined : result.pages.find((candidate) => candidate.name === wanted);
   if (next !== undefined) {
     app.onSelectPage(next);

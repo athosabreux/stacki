@@ -15,6 +15,9 @@ export const messages = {
   'pages.name.label': 'Nom',
   'pages.new.button': 'Nouvelle page',
   'pages.new.create': 'Créer la page',
+  'pages.new.languages.all': 'Dans toutes les langues',
+  'pages.new.languages.label': 'Langues',
+  'pages.new.languages.root': 'Uniquement à la racine, dans une seule langue',
   'pages.new.nameLabel': 'Nom de la page (p. ex. « about » ou « blog/post-1 »)',
   'pages.new.namePlaceholder': 'about', // same
   'pages.new.noLayout': '(sans mise en page)',
@@ -166,6 +169,8 @@ export const messages = {
   'pages.settings.home.refusal.collision': 'Une autre page répond déjà à l’adresse de celle-ci. Réglez cela d’abord.',
   'pages.settings.home.refusal.dynamic': 'Une page dynamique ne peut pas être la page d’accueil.',
   'pages.settings.home.refusal.errorPage': 'Les pages d’erreur (404, 500) ne peuvent pas être la page d’accueil.',
+  'pages.settings.home.refusal.languageHome':
+    'Ce site génère sa page d’accueil pour toutes les langues à partir d’un seul fichier ; une autre page ne peut donc pas prendre sa place. Déplacez plutôt le contenu.',
   'pages.settings.home.refusal.locale': 'Les pages d’un dossier de langue ne peuvent pas être la page d’accueil.',
   'pages.settings.home.refusal.noHome': 'Ce site n’a pas de fichier d’accueil (src/pages/index.astro) avec lequel échanger.',
   'pages.settings.home.refusal.notAPage': 'Seules les pages Astro et Markdown peuvent être la page d’accueil.',

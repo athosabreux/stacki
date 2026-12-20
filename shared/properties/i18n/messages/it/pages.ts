@@ -15,6 +15,9 @@ export const messages = {
   'pages.name.label': 'Nome',
   'pages.new.button': 'Nuova pagina',
   'pages.new.create': 'Crea pagina',
+  'pages.new.languages.all': 'In tutte le lingue',
+  'pages.new.languages.label': 'Lingue',
+  'pages.new.languages.root': 'Solo nella radice, in una lingua',
   'pages.new.nameLabel': 'Nome della pagina (ad es. "about" o "blog/post-1")',
   'pages.new.namePlaceholder': 'about', // same
   'pages.new.noLayout': '(nessun layout)',
@@ -168,6 +171,8 @@ export const messages = {
   'pages.settings.home.refusal.collision': 'Un’altra pagina risponde già all’indirizzo di questa. Risolvi prima il conflitto.',
   'pages.settings.home.refusal.dynamic': 'Le pagine dinamiche non possono essere la homepage.',
   'pages.settings.home.refusal.errorPage': 'Le pagine di errore (404, 500) non possono essere la homepage.',
+  'pages.settings.home.refusal.languageHome':
+    'Questo sito genera la home page per tutte le lingue da un unico file, quindi un’altra pagina non può prenderne il posto. Sposta invece il contenuto.',
   'pages.settings.home.refusal.locale': 'Le pagine in una cartella di lingua non possono essere la homepage.',
   'pages.settings.home.refusal.noHome': 'Questo sito non ha un file di homepage (src/pages/index.astro) con cui scambiarla.',
   'pages.settings.home.refusal.notAPage': 'Solo le pagine Astro e Markdown possono essere la homepage.',

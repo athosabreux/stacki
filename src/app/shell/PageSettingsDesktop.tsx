@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { err, ok, type Result } from '../../../shared/core/result';
 import { messageRef } from '../../../shared/properties/i18n/messageRef';
 import type { PageSettingsApplied, PageSettingsRequest } from '../../../shared/properties/pageSettings';
-import { isHomePage } from '../../../shared/properties/pageSettings';
+import { homePagesOf } from '../../../shared/properties/pageSettings';
 import type { ContentSlug } from '../../../shared/properties/pageTemplate';
 import type { TemplateReading } from '../../../shared/properties/pageTemplateReading';
 import type { ScanPage } from '../../../shared/properties/projectScan';
@@ -144,7 +144,7 @@ async function afterStep(app: ShellView, request: PageSettingsRequest, applied: 
   }
   if (request.kind === 'remove') {
     if (direction === 'forward' && current === request.page) {
-      target = result.pages.find((candidate) => isHomePage(candidate.name))?.name;
+      target = homePagesOf(result.pages.map((candidate) => candidate.name))[0];
     } else if (direction === 'back') {
       target = request.page;
     }

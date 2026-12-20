@@ -10,8 +10,10 @@
 // it whenever the address starts with one: `/en` is the home page in English, not the page `en` in the default
 // language. Without that, `/en` fits `/[...lang]/[page]` as well as `/[...lang]`, and nothing says which is meant.
 import { assert } from '../../shared/core/assert';
+import { isLocaleParameter } from '../../shared/properties/localeParameter';
 
-const LOCALE_PARAMETER = /^\[(?:\.\.\.)?(?:lang|locale)\]$/i;
+export { isLocaleParameter };
+
 const REST_PARAMETER = /^\[\.\.\.[^\]]+\]$/;
 const NAMED_PARAMETER = /^\[[^\]]+\]$/;
 
@@ -22,11 +24,6 @@ export interface RouteLocales {
 
 /** No language is known: a `[lang]` parameter is read as any other parameter. */
 export const NO_ROUTE_LOCALES: RouteLocales = { folders: [] };
-
-/** Whether a route segment or a pages folder is the parameter a site routes its languages through. */
-export function isLocaleParameter(segment: string): boolean {
-  return LOCALE_PARAMETER.test(segment);
-}
 
 /** Whether a segment is one of the site's language folders, as its config names them (case is not told apart). */
 export function isLocaleFolderName(segment: string, locales: RouteLocales): boolean {

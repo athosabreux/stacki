@@ -22,6 +22,9 @@ export const messages = {
   'pages.name.label': 'الاسم',
   'pages.new.button': 'صفحة جديدة',
   'pages.new.create': 'إنشاء صفحة',
+  'pages.new.languages.all': 'بكل اللغات',
+  'pages.new.languages.label': 'اللغات',
+  'pages.new.languages.root': 'في الجذر فقط، بلغة واحدة',
   'pages.new.nameLabel': 'اسم الصفحة (مثل "about" أو "blog/post-1")',
   'pages.new.namePlaceholder': 'about', // same
   'pages.new.noLayout': '(بلا تخطيط)',
@@ -232,6 +235,8 @@ export const messages = {
   'pages.settings.home.refusal.collision': 'توجد صفحة أخرى تستجيب بالفعل لعنوان هذه الصفحة. عالج ذلك أولًا.',
   'pages.settings.home.refusal.dynamic': 'لا يمكن أن تكون الصفحات الديناميكية هي الصفحة الرئيسية.',
   'pages.settings.home.refusal.errorPage': 'لا يمكن أن تكون صفحات الخطأ (404 و500) هي الصفحة الرئيسية.',
+  'pages.settings.home.refusal.languageHome':
+    'ينشئ هذا الموقع صفحته الرئيسية لكل اللغات من ملف واحد، لذلك لا يمكن وضع صفحة أخرى مكانها. انقل المحتوى بدلاً من ذلك.',
   'pages.settings.home.refusal.locale': 'لا يمكن أن تكون الصفحات الموجودة في مجلد لغة هي الصفحة الرئيسية.',
   'pages.settings.home.refusal.noHome': 'لا يحتوي هذا الموقع على ملف صفحة رئيسية (src/pages/index.astro) للتبديل معه.',
   'pages.settings.home.refusal.notAPage': 'يمكن لصفحات Astro وMarkdown فقط أن تكون الصفحة الرئيسية.',

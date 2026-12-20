@@ -20,6 +20,9 @@ export const messages = {
   'pages.name.label': 'Nazwa',
   'pages.new.button': 'Nowa strona',
   'pages.new.create': 'Utwórz stronę',
+  'pages.new.languages.all': 'We wszystkich językach',
+  'pages.new.languages.label': 'Języki',
+  'pages.new.languages.root': 'Tylko w katalogu głównym, w jednym języku',
   'pages.new.nameLabel': 'Nazwa strony (np. „about” lub „blog/post-1”)',
   'pages.new.namePlaceholder': 'about', // same
   'pages.new.noLayout': '(bez układu)',
@@ -207,6 +210,8 @@ export const messages = {
   'pages.settings.home.refusal.collision': 'Inna strona już odpowiada pod adresem tej strony. Najpierw to rozwiąż.',
   'pages.settings.home.refusal.dynamic': 'Strony dynamiczne nie mogą być stroną główną.',
   'pages.settings.home.refusal.errorPage': 'Strony błędów (404, 500) nie mogą być stroną główną.',
+  'pages.settings.home.refusal.languageHome':
+    'Ta witryna tworzy stronę główną dla wszystkich języków z jednego pliku, więc inna strona nie może zająć jej miejsca. Zamiast tego przenieś treść.',
   'pages.settings.home.refusal.locale': 'Strony w folderze języka nie mogą być stroną główną.',
   'pages.settings.home.refusal.noHome': 'Ta witryna nie ma pliku strony głównej (src/pages/index.astro), z którym można by się zamienić.',
   'pages.settings.home.refusal.notAPage': 'Stroną główną mogą być tylko strony Astro i Markdown.',

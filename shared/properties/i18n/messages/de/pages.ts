@@ -15,6 +15,9 @@ export const messages = {
   'pages.name.label': 'Name', // same
   'pages.new.button': 'Neue Seite',
   'pages.new.create': 'Seite erstellen',
+  'pages.new.languages.all': 'In allen Sprachen',
+  'pages.new.languages.label': 'Sprachen',
+  'pages.new.languages.root': 'Nur an der Wurzel, in einer Sprache',
   'pages.new.nameLabel': 'Seitenname (z. B. „about“ oder „blog/post-1“)',
   'pages.new.namePlaceholder': 'about', // same
   'pages.new.noLayout': '(kein Layout)',
@@ -167,6 +170,8 @@ export const messages = {
   'pages.settings.home.refusal.collision': 'Unter der Adresse dieser Seite antwortet schon eine andere Seite. Kläre das zuerst.',
   'pages.settings.home.refusal.dynamic': 'Dynamische Seiten können nicht die Startseite sein.',
   'pages.settings.home.refusal.errorPage': 'Fehlerseiten (404, 500) können nicht die Startseite sein.',
+  'pages.settings.home.refusal.languageHome':
+    'Diese Website baut ihre Startseite für alle Sprachen aus einer Datei, deshalb lässt sich keine andere Seite an ihre Stelle tauschen. Verschiebe stattdessen den Inhalt.',
   'pages.settings.home.refusal.locale': 'Seiten in einem Sprachordner können nicht die Startseite sein.',
   'pages.settings.home.refusal.noHome': 'Diese Website hat keine Startseiten-Datei (src/pages/index.astro) zum Tauschen.',
   'pages.settings.home.refusal.notAPage': 'Nur Astro- und Markdown-Seiten können die Startseite sein.',

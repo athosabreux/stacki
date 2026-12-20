@@ -15,6 +15,9 @@ export const messages = {
   'pages.name.label': '名称',
   'pages.new.button': '新建页面',
   'pages.new.create': '创建页面',
+  'pages.new.languages.all': '所有语言',
+  'pages.new.languages.label': '语言',
+  'pages.new.languages.root': '仅在根目录（一种语言）',
   'pages.new.nameLabel': '页面名称（例如“about”或“blog/post-1”）',
   'pages.new.namePlaceholder': 'about', // same
   'pages.new.noLayout': '（无布局）',
@@ -156,6 +159,7 @@ export const messages = {
   'pages.settings.home.refusal.collision': '已有其他页面使用此页面的地址。请先解决此冲突。',
   'pages.settings.home.refusal.dynamic': '动态页面不能设为首页。',
   'pages.settings.home.refusal.errorPage': '错误页面（404、500）不能设为首页。',
+  'pages.settings.home.refusal.languageHome': '此网站用一个文件为所有语言生成首页，因此无法用其他页面替换它。请改为移动内容。',
   'pages.settings.home.refusal.locale': '语言文件夹中的页面不能设为首页。',
   'pages.settings.home.refusal.noHome': '此站点没有可交换的首页文件（src/pages/index.astro）。',
   'pages.settings.home.refusal.notAPage': '只有 Astro 和 Markdown 页面可以设为首页。',

@@ -15,6 +15,9 @@ export const messages = {
   'pages.name.label': 'Ad',
   'pages.new.button': 'Yeni sayfa',
   'pages.new.create': 'Sayfa oluştur',
+  'pages.new.languages.all': 'Tüm dillerde',
+  'pages.new.languages.label': 'Diller',
+  'pages.new.languages.root': 'Yalnızca kökte, tek dilde',
   'pages.new.nameLabel': 'Sayfa adı (örn. "about" veya "blog/post-1")',
   'pages.new.namePlaceholder': 'about', // same
   'pages.new.noLayout': '(düzen yok)',
@@ -166,6 +169,8 @@ export const messages = {
   'pages.settings.home.refusal.collision': 'Başka bir sayfa bu sayfanın adresinde zaten yanıt veriyor. Önce onu çözün.',
   'pages.settings.home.refusal.dynamic': 'Dinamik sayfalar ana sayfa olamaz.',
   'pages.settings.home.refusal.errorPage': 'Hata sayfaları (404, 500) ana sayfa olamaz.',
+  'pages.settings.home.refusal.languageHome':
+    'Bu site ana sayfasını tüm diller için tek bir dosyadan oluşturuyor, bu yüzden başka bir sayfa onun yerine geçemez. Bunun yerine içeriği taşıyın.',
   'pages.settings.home.refusal.locale': 'Dil klasöründeki sayfalar ana sayfa olamaz.',
   'pages.settings.home.refusal.noHome': 'Bu sitede yer değiştirilecek bir ana sayfa dosyası (src/pages/index.astro) yok.',
   'pages.settings.home.refusal.notAPage': 'Yalnızca Astro ve Markdown sayfaları ana sayfa olabilir.',

@@ -96,6 +96,7 @@ test('the picker and the Pages panel draw the same rows, and a pick writes the r
         order: { version: 1, entries: [] },
         naming: { names: {}, locales: { folders: [] } },
         hidden: new Set(),
+        homes: new Set(['index.astro']),
         reorder: { enabled: false, target: undefined, start: noop, finish: noop, clearTarget: noop },
         node: buildPageTree(PAGES, []),
         rel: '',

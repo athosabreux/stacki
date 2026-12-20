@@ -15,6 +15,9 @@ export const messages = {
   'pages.name.label': 'Nama',
   'pages.new.button': 'Halaman baru',
   'pages.new.create': 'Buat halaman',
+  'pages.new.languages.all': 'Dalam semua bahasa',
+  'pages.new.languages.label': 'Bahasa',
+  'pages.new.languages.root': 'Hanya di root, dalam satu bahasa',
   'pages.new.nameLabel': 'Nama halaman (mis. "about" atau "blog/post-1")',
   'pages.new.namePlaceholder': 'about', // same
   'pages.new.noLayout': '(tanpa layout)',
@@ -158,6 +161,8 @@ export const messages = {
   'pages.settings.home.refusal.collision': 'Halaman lain sudah menjawab di alamat halaman ini. Selesaikan itu terlebih dahulu.',
   'pages.settings.home.refusal.dynamic': 'Halaman dinamis tidak dapat menjadi beranda.',
   'pages.settings.home.refusal.errorPage': 'Halaman error (404, 500) tidak dapat menjadi beranda.',
+  'pages.settings.home.refusal.languageHome':
+    'Situs ini membuat beranda untuk semua bahasa dari satu file, jadi halaman lain tidak dapat menggantikannya. Pindahkan kontennya saja.',
   'pages.settings.home.refusal.locale': 'Halaman di folder bahasa tidak dapat menjadi beranda.',
   'pages.settings.home.refusal.noHome': 'Situs ini tidak memiliki file beranda (src/pages/index.astro) untuk ditukar.',
   'pages.settings.home.refusal.notAPage': 'Hanya halaman Astro dan Markdown yang dapat menjadi beranda.',

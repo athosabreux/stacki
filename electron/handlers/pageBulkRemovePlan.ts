@@ -11,7 +11,7 @@ import { err, ok, type Result } from '../../shared/core/result';
 import { described } from '../../shared/properties/i18n/messageRef';
 import { pageURLPath } from '../../shared/properties/pageRename';
 import { type PageBulkRemoveRequest, type PageBulkRemoveSummary } from '../../shared/properties/pageBulkRemove';
-import { isHomePage, type PageSettingsReview } from '../../shared/properties/pageSettings';
+import { homePagesOf, type PageSettingsReview } from '../../shared/properties/pageSettings';
 import { runSliced, type SlicedWork } from '../lib/slicedWork';
 import { isRenameTextCandidate, pageRenameInventoryWork, readRenameText } from '../project/pageRenameInventory';
 import { renameOrigins } from '../project/pageRenamePlan';
@@ -89,9 +89,6 @@ function resolveTargets(
     if (!inventory.pages.includes(page)) {
       return err({ code: 'missing', ...described('pages.rename.error.missing') });
     }
-    if (isHomePage(page)) {
-      return err({ code: 'refused', ...described('pages.settings.delete.homeRefused') });
-    }
     pages.add(page);
   }
   const folders = new Set<string>();
@@ -115,6 +112,11 @@ function resolveTargets(
     if (stray !== undefined) {
       return err({ code: 'refused', ...described('pages.select.error.otherFiles', { folder, file: stray }) });
     }
+  }
+  // The homepage never goes, named itself or inside a folder that goes (the language folder of a site that builds
+  // every language from one file holds it).
+  if (homePagesOf(inventory.pages).some((home) => pages.has(home))) {
+    return err({ code: 'refused', ...described('pages.settings.delete.homeRefused') });
   }
   assert(folders.size <= inventory.folders.length, 'Only folders of the project are removed');
   // Deepest first: a folder is only empty once its subfolders are gone.

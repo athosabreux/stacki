@@ -15,6 +15,9 @@ export const messages = {
   'pages.name.label': '名稱',
   'pages.new.button': '新增頁面',
   'pages.new.create': '建立頁面',
+  'pages.new.languages.all': '所有語言',
+  'pages.new.languages.label': '語言',
+  'pages.new.languages.root': '僅在根目錄（一種語言）',
   'pages.new.nameLabel': '頁面名稱（例如「about」或「blog/post-1」）',
   'pages.new.namePlaceholder': 'about', // same
   'pages.new.noLayout': '（無版面配置）',
@@ -156,6 +159,7 @@ export const messages = {
   'pages.settings.home.refusal.collision': '已有其他頁面使用此頁面的網址。請先解決該問題。',
   'pages.settings.home.refusal.dynamic': '動態頁面無法設為首頁。',
   'pages.settings.home.refusal.errorPage': '錯誤頁面（404、500）無法設為首頁。',
+  'pages.settings.home.refusal.languageHome': '此網站用一個檔案為所有語言產生首頁，因此無法用其他頁面取代它。請改為移動內容。',
   'pages.settings.home.refusal.locale': '語言資料夾中的頁面無法設為首頁。',
   'pages.settings.home.refusal.noHome': '此網站沒有可交換的首頁檔案（src/pages/index.astro）。',
   'pages.settings.home.refusal.notAPage': '只有 Astro 與 Markdown 頁面可以設為首頁。',

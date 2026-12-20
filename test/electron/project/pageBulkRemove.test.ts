@@ -258,3 +258,32 @@ test('a deletion that names nothing, or meets an order file it cannot read, leav
     }
   }
 });
+
+test('the homepage of a site that builds every language from one file is never deleted, alone or with its folder', async () => {
+  const site = project({
+    'package.json': '{"name":"site"}',
+    'src/pages/[...lang]/index.astro': '<h1>Home</h1>\n',
+    'src/pages/[...lang]/about.astro': '<h1>About</h1>\n',
+    'src/pages/kit.astro': '<h1>Kit</h1>\n',
+  });
+  try {
+    const before = site.snapshot();
+    for (const request of [
+      { pages: ['[...lang]/index.astro'], folders: [] },
+      { pages: ['kit.astro', '[...lang]/index.astro'], folders: [] },
+      { pages: [], folders: ['[...lang]'] },
+    ]) {
+      const plan = await planBulkRemoveSliced(site.root, request);
+      assert.ok(!plan.ok, JSON.stringify(request));
+      assert.match(plan.error.message, /homepage can’t be deleted/);
+    }
+    assert.deepEqual(site.snapshot(), before);
+    // Its neighbours go as any page does.
+    const plan = await planned(site.root, { pages: ['[...lang]/about.astro'], folders: [] });
+    assert.ok(applyRelocationStep(plan.step, desktopRenameWriter()).ok);
+    assert.equal(site.exists('src/pages/[...lang]/about.astro'), false);
+    assert.equal(site.exists('src/pages/[...lang]/index.astro'), true);
+  } finally {
+    site.close();
+  }
+});

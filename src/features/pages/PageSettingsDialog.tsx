@@ -19,6 +19,7 @@ import {
   checkUrlName,
   folderOf,
   homeSwapPlan,
+  homePagesOf,
   homeSwapRefusalText,
   isHomePage,
   urlNameOf,
@@ -116,6 +117,11 @@ export function PageSettingsDialog(props: PageSettingsDialogProps) {
 
 type Model = ReturnType<typeof usePageSettings>;
 
+// Which page is the homepage depends on the others: the root index, else the index of the language folder.
+function pageNamesOf(props: Pick<PageSettingsDialogProps, 'pages'>): readonly string[] {
+  return props.pages.map((page) => page.name);
+}
+
 // A move and a homepage swap are confirmed in a popover beside their control; a deletion takes the dialog's body.
 function inSections(step: Step): boolean {
   return step.kind === 'settings' || step.action.kind === 'rename' || step.action.kind === 'home';
@@ -203,7 +209,7 @@ function usePageSettings(props: PageSettingsDialogProps) {
 function HeaderActions({ model, props }: { readonly model: Model; readonly props: PageSettingsDialogProps }) {
   const translate = useTranslate();
   const translateDescribed = useTranslateDescribed();
-  const home = isHomePage(props.page.name);
+  const home = isHomePage(props.page.name, pageNamesOf(props));
   const unavailable = props.host.unavailable === undefined ? undefined : translateDescribed(props.host.unavailable);
   const deleteReason = home ? translate('pages.settings.delete.homeRefused') : unavailable;
   return (
@@ -263,7 +269,7 @@ function TipButton(props: {
 
 function SettingsSections({ model, props }: { readonly model: Model; readonly props: PageSettingsDialogProps }) {
   const translate = useTranslate();
-  const home = isHomePage(props.page.name);
+  const home = isHomePage(props.page.name, pageNamesOf(props));
   return (
     <>
       <section className="page-settings-section">
@@ -520,7 +526,8 @@ function HomeButton({ model, props }: { readonly model: Model; readonly props: P
   const tooltip = useDelayedTooltip();
   const host = useRef<HTMLSpanElement>(null);
   const swap = homeSwapPlan(props.page.name, { pages: props.pages.map((page) => page.name), locales: props.locales ?? [] });
-  const current = props.pages.find((page) => isHomePage(page.name));
+  const homeName = homePagesOf(pageNamesOf(props))[0];
+  const current = props.pages.find((page) => page.name === homeName);
   const unavailable = props.host.unavailable;
   const reason = !swap.ok ? translateDescribed(homeSwapRefusalText(swap.error)) : unavailable === undefined ? undefined : translateDescribed(unavailable);
   const replaces = current === undefined ? undefined : translate('pages.settings.home.replaces', { name: pageDisplayLabel(current, translate, naming) });

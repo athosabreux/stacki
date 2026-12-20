@@ -15,6 +15,9 @@ export const messages = {
   'pages.name.label': 'नाम',
   'pages.new.button': 'नया पेज',
   'pages.new.create': 'पेज बनाएँ',
+  'pages.new.languages.all': 'सभी भाषाओं में',
+  'pages.new.languages.label': 'भाषाएँ',
+  'pages.new.languages.root': 'केवल रूट पर, एक भाषा में',
   'pages.new.nameLabel': 'पेज का नाम (जैसे "about" या "blog/post-1")',
   'pages.new.namePlaceholder': 'about', // same
   'pages.new.noLayout': '(कोई लेआउट नहीं)',
@@ -165,6 +168,8 @@ export const messages = {
   'pages.settings.home.refusal.collision': 'कोई दूसरा पेज पहले से इस पेज के पते पर उत्तर देता है। पहले उसे सुलझाएँ।',
   'pages.settings.home.refusal.dynamic': 'डायनेमिक पेज होमपेज नहीं हो सकते।',
   'pages.settings.home.refusal.errorPage': 'एरर पेज (404, 500) होमपेज नहीं हो सकते।',
+  'pages.settings.home.refusal.languageHome':
+    'यह साइट अपना होमपेज सभी भाषाओं के लिए एक ही फ़ाइल से बनाती है, इसलिए कोई दूसरा पेज उसकी जगह नहीं ले सकता। इसके बजाय सामग्री ले जाएँ।',
   'pages.settings.home.refusal.locale': 'भाषा फ़ोल्डर के पेज होमपेज नहीं हो सकते।',
   'pages.settings.home.refusal.noHome': 'इस साइट में अदला-बदली के लिए होमपेज फ़ाइल (src/pages/index.astro) नहीं है।',
   'pages.settings.home.refusal.notAPage': 'केवल Astro और Markdown पेज होमपेज हो सकते हैं।',

@@ -22,6 +22,7 @@ import {
 import { pageDefaultLabel, pageDisplayLabel, pageDisplayRoute, pageFolderLabel, type PageNaming } from '../../lib/pageName';
 import { usePageNaming } from '../../lib/pageNamingStore';
 import { pageNameOf, withPageName } from '../../../shared/properties/pageOrder';
+import { homePagesOf } from '../../../shared/properties/pageSettings';
 import type { PageNameHost } from './PageNameField';
 import { useTranslate } from '../../lib/i18n/useTranslate';
 import { ENGLISH_TRANSLATE } from '../../../shared/properties/i18n/englishTranslator';
@@ -76,7 +77,7 @@ export default function PagesPanel(props: PagesPanelProps) {
   const ordering = useProjectPageOrder(props.projectPath);
   const naming = usePageNaming();
   const model = usePagesPanel(props, naming);
-  const { hidden } = model;
+  const { hidden, homes } = model;
   const reorder = usePageOrderDrag({
     order: ordering.state.order,
     enabled: ordering.state.kind === 'ready',
@@ -136,6 +137,7 @@ export default function PagesPanel(props: PagesPanelProps) {
         order={ordering.state.order}
         naming={naming}
         hidden={hidden}
+        homes={homes}
         reorder={reorder}
         {...props}
         tree={tree}
@@ -245,6 +247,7 @@ function usePagesPanel(props: PagesPanelProps, naming: PageNaming) {
   const directories = useMemo(() => collectPageTreeDirectories(tree), [tree]);
   // A folder that only stands for the site's language is not drawn: its pages are rows of the top level.
   const hidden = useMemo(() => hiddenPageFolders(tree, naming), [tree, naming]);
+  const homes = useMemo(() => new Set(homePagesOf(props.scan.pages.map((page) => page.name))), [props.scan.pages]);
   const searchResults = useMemo(() => pagesForQuery(props.scan.pages, query, translate, naming), [props.scan.pages, query, translate, naming]);
   const { onCreateFolder } = props;
 
@@ -274,6 +277,7 @@ function usePagesPanel(props: PagesPanelProps, naming: PageNaming) {
     setQuery,
     tree,
     hidden,
+    homes,
     searchResults,
     collapsed,
     editing,
@@ -362,6 +366,7 @@ interface PageBodyProps extends PagesPanelProps {
   readonly order: import('../../../shared/properties/pageOrder').PageOrder;
   readonly naming: PageNaming;
   readonly hidden: HiddenFolders;
+  readonly homes: ReadonlySet<string>;
   readonly reorder: import('./usePageOrderDrag').PageOrderDrag;
   readonly tree: ReturnType<typeof buildPageTree>;
   readonly query: string;
@@ -402,6 +407,7 @@ function PageBody(props: PageBodyProps) {
             order={props.order}
             naming={props.naming}
             hidden={props.hidden}
+            homes={props.homes}
             reorder={props.reorder}
             node={props.tree}
             rel=""

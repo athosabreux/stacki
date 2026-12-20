@@ -92,6 +92,31 @@ function applied(root: string, request: Parameters<typeof planRelocation>[1]) {
   return planned.value;
 }
 
+test('the index of the language folder is the homepage where the root has none: not deleted, not swapped', () => {
+  const site = project({
+    'package.json': '{"name":"site"}',
+    'astro.config.mjs': "export default {\n  i18n: {\n    locales: ['de', 'en'],\n    defaultLocale: 'de',\n  },\n};\n",
+    'src/pages/[...lang]/index.astro': '<h1>Home</h1>\n',
+    'src/pages/[...lang]/about.astro': '<h1>About</h1>\n',
+    'src/pages/kit.astro': '<h1>Kit</h1>\n',
+  });
+  try {
+    const before = site.snapshot();
+    const removal = planRelocation(site.root, { kind: 'remove', page: '[...lang]/index.astro' });
+    assert.ok(!removal.ok);
+    assert.match(removal.error.message, /homepage can’t be deleted/);
+    for (const page of ['[...lang]/about.astro', 'kit.astro']) {
+      const swap = planRelocation(site.root, { kind: 'home', page });
+      assert.ok(!swap.ok, page);
+      assert.match(swap.error.message, /for every language from one file/, page);
+    }
+    assert.deepEqual(site.snapshot(), before);
+    assert.ok(planRelocation(site.root, { kind: 'remove', page: '[...lang]/about.astro' }).ok, 'another page of that folder is deleted as any page');
+  } finally {
+    site.close();
+  }
+});
+
 test('deleting a page forgets the name it was given, in the same step', () => {
   const files = siteFiles('\n');
   const named = { version: 1, entries: ['index.astro', 'about.astro'], names: { 'about.astro': 'Über uns', 'index.astro': 'Start' } };

@@ -289,7 +289,7 @@ function* planRemove(root: string, page: string): SlicedWork<Result<RelocationPl
   if (missing !== undefined) {
     return missing;
   }
-  if (isHomePage(page)) {
+  if (isHomePage(page, inventory.pages)) {
     return err({ code: 'refused', ...described('pages.settings.delete.homeRefused') });
   }
   const from = 'src/pages/' + page;
@@ -377,11 +377,15 @@ function requirePage(page: string, inventory: PageRenameInventory): Result<never
   return inventory.pages.includes(page) ? undefined : err({ code: 'missing', ...described('pages.rename.error.missing') });
 }
 
-/** astro.config's base, trailingSlash and i18n locales, read from its text; defaults when it has none. */
-export function readSiteSettings(root: string): SiteSettings {
-  const config = ['astro.config.mjs', 'astro.config.ts', 'astro.config.js', 'astro.config.mts', 'astro.config.cjs']
+function astroConfigFile(root: string): string | undefined {
+  return ['astro.config.mjs', 'astro.config.ts', 'astro.config.js', 'astro.config.mts', 'astro.config.cjs']
     .map((name) => path.join(root, name))
     .find((file) => fs.existsSync(file));
+}
+
+/** astro.config's base, trailingSlash and i18n locales, read from its text; defaults when it has none. */
+export function readSiteSettings(root: string): SiteSettings {
+  const config = astroConfigFile(root);
   if (config === undefined) {
     return { base: '', trailing: 'as-written', locales: [] };
   }
@@ -395,6 +399,24 @@ export function siteSettingsOf(source: string): SiteSettings {
   const trimmedBase = rawBase.replace(/\/+$/, '');
   const base = trimmedBase === '' ? '' : trimmedBase.replace(/^(?!\/)/, '/');
   const trailing = /\btrailingSlash\s*:\s*['"]always['"]/.test(source) ? 'always' : 'as-written';
+  const { folders, defaultFolder } = siteLanguagesOf(source);
+  // The default locale's pages sit at the root unless the project prefixes it, so its folder is a locale too.
+  return {
+    base,
+    trailing,
+    locales: defaultFolder === undefined ? folders : folders.filter((locale) => locale !== defaultFolder || source.includes('prefixDefaultLocale')),
+  };
+}
+
+/** The site's languages as astro.config `i18n` lists them: each language's folder, the default one, and whether that one has a folder too. */
+export interface SiteLanguages {
+  readonly folders: readonly string[];
+  readonly defaultFolder: string | undefined;
+  /** `routing.prefixDefaultLocale: true`: the default language's pages sit under its folder like the others'. */
+  readonly prefixDefault: boolean;
+}
+
+export function siteLanguagesOf(source: string): SiteLanguages {
   const locales = new Set<string>();
   const localization = /\bi18n\s*:\s*\{([\s\S]*?)\n\s*\}/.exec(source);
   const list = localization?.[1] === undefined ? undefined : bracketed(localization[1], /\blocales\s*:\s*\[/);
@@ -408,13 +430,14 @@ export function siteSettingsOf(source: string): SiteSettings {
       }
     }
   }
-  const defaultLocale = /\bdefaultLocale\s*:\s*['"]([\w-]+)['"]/.exec(source)?.[1];
-  // The default locale's pages sit at the root unless the project prefixes it, so its folder is a locale too.
-  return {
-    base,
-    trailing,
-    locales: defaultLocale === undefined ? [...locales] : [...locales].filter((locale) => locale !== defaultLocale || source.includes('prefixDefaultLocale')),
-  };
+  const defaultFolder = /\bdefaultLocale\s*:\s*['"]([\w-]+)['"]/.exec(source)?.[1];
+  return { folders: [...locales], defaultFolder, prefixDefault: /\bprefixDefaultLocale\s*:\s*true\b/.test(source) };
+}
+
+/** The languages of the project at `root`, from its astro.config; none when it has no config or no `i18n`. */
+export function readSiteLanguages(root: string): SiteLanguages {
+  const config = astroConfigFile(root);
+  return config === undefined ? { folders: [], defaultFolder: undefined, prefixDefault: false } : siteLanguagesOf(fs.readFileSync(config, 'utf8'));
 }
 
 // The text between `[` (where `opening` ends) and its matching `]`, nested brackets included; bounded by the text.
