@@ -321,6 +321,15 @@ test('one JSON file per language: nested and flat keys are read, each language i
   assert.equal(written(jsonFiles, english, 'Start "here"'), JSON_EN.replace('"Home"', '"Start \\"here\\""'));
 });
 
+test('a language just added to the config inherits the primary words everywhere, never empty (Settings > Languages)', async () => {
+  // `fr` is one of the site's languages but has no file, no part and no entry anywhere yet.
+  const perFile = await resolved(jsonFiles, 'fr', 't("nav.home")');
+  assert.deepEqual([perFile.value, perFile.state, perFile.inherited], ['Start', 'inherited', 'Start']);
+  assert.equal(shownWords(perFile), 'Start');
+  const keyed = await resolved(keyFirst, 'fr', 'txt("nav.about")');
+  assert.deepEqual([keyed.value, keyed.state, shownWords(keyed)], ['Über uns', 'inherited', 'Über uns']);
+});
+
 test('one JSON file per language: an added entry keeps the file’s indentation and stays valid JSON', async () => {
   const sibling = await resolved(jsonFiles, 'en', 't("nav.about")');
   assert.deepEqual([sibling.value, sibling.state], ['Über uns', 'inherited']);

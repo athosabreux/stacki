@@ -82,10 +82,13 @@ Siehe Abschnitt „Fortschritt“ unten; wird bei jedem Schritt nachgeführt.
       siehe „Entwurf: Variablen als Collections“
 - [ ] Später (Webflow kann es, hier noch nicht gebaut): Sichtbarkeit eines Elements pro Sprache und
       Klassen-/Style-Overrides pro Sprache.
-- [ ] Später: Übersicht „übersetzt / erbt noch / fehlt“ über alle Schlüssel einer Sprache.
+- [x] Übersicht „übersetzt / erbt noch“ pro Sprache über alle Texte (Wörterbücher und CMS-Felder), siehe „Entwurf: Panel Sprachen“
 - [x] Assets: Bild-Stapel aus Größenvarianten (wie Lightroom) und Hochladen mit Breiten, Format und Qualität,
       siehe „Entwurf: Bild-Stapel und Hochladen mit Größen“
-- [ ] Später: Panel „Sprachen“ nach Webflow Localize (Locales-Tabelle, Routing, hreflang).
+- [x] Panel „Sprachen“ nach Webflow Localize (Sprachen-Tabelle, Übersetzungsstand, hreflang-Prüfung), siehe „Entwurf: Panel Sprachen“
+- Entschieden (2026-12-20): **keine Weiterleitung nach Browsersprache** und **kein Schalter „Sprache veröffentlichen“**
+  (Webflow hat beides). Die Website entscheidet selbst, welche Sprache ein Besucher sieht; jede Sprache in der
+  astro.config ist veröffentlicht.
 - Entschieden (2026-12-20): **keine KI-Übersetzung.** Die Übersetzungen schreibt der Nutzer selbst; Ton, Ausschlüsse
   und Glossar für eine maschinelle Übersetzung werden nicht gebaut.
 
@@ -509,7 +512,13 @@ einem Rebase auf `upstream/main` sind das die Stellen, an denen Konflikte oder g
 | Studio-Adapter hat Platzhalter `localFilePaths`, `pickAssetFiles`, `importImageVariants`, `replaceImageStack` | `studio/adapters/src/features/assets/assetPanelBridge.ts` | Gleiche Exporte wie Desktop. |
 | `// same` an „Tablet“/„Mobile“ der Breakpoint-Namen (de, id, it, nl, pl, ptBR, tr, fr) | `shared/properties/i18n/messages/*/variables.ts` | `catalogParity` war seit dem Variablen-Commit rot. |
 | Neue Dateien in `studio/scripts/shared-source.json` | `shared/ipc/assetVariants.ts`, `shared/properties/imageVariants.ts`, `src/features/assets/{AssetStackMarks.tsx,AssetUploadFlow.tsx,assetStacks.css,assetStacks.ts,assetUploadPreferences.ts}` | Sonst baut Stacki Studio nicht. |
-
+| Eine Liste aus Zeichenketten, die am Ende wächst oder ein Element verliert, wird Element für Element geändert statt ganz ersetzt | `editAt` in `electron/project/astroConfig/configPaths.ts` ruft das neue `configListEdit.ts` | Mehrzeilige Listen (`locales`) behalten Layout und Kommentare. Jede andere Listenänderung wie bisher. |
+| Neue Settings-Ansicht `languages` (nach Config, Recht `panel:config`, Kürzel ⌥⇧L) | `SETTINGS_VIEW_IDS`/`viewOfTarget` (`src/lib/settingsSections.ts`), `RAIL_SETTINGS_VIEWS`, `DEFAULT_RAIL_ORDER`, `RAIL_SHORTCUTS`, `settingsViewsOf`, `SETTINGS_VIEW_ICONS`, `ProjectSettingsPanel` (`renderLanguages`), `DesktopSettings`, `AppShell` | „Alle Sprachen verwalten“ öffnet sie statt Config. |
+| `railActionOf` vergleicht Shift auch bei ⌥-Kürzeln (`⌥L` und `⌥⇧L` sind zwei Kürzel) | `src/app/railShortcuts.ts` | Kein ⌥-Buchstabe war mehr frei. Die Leinwand-Frames leiten ⌥⇧ nicht weiter (`frameDesign.ts` unverändert). |
+| Tests auf die neue Ansicht umgestellt | `test/renderer/app/railSettings.test.js` (Kürzel-Tabelle, ⇧-Prüfung, Frame-Liste nur ⌥ ohne ⇧), `railReorder.test.js` (Settings-Liste endet mit `languages`, „von 11“), `projectSettings/settingsSections.test.js` | Folge der zwei Zeilen darüber. |
+| Sprachumschalter eines CMS-Formulars nimmt eine Anfrage von aussen an | `src/features/cms/RemoteLanguageScope.tsx` liest `src/ui/cmsLanguageRequest.ts` | Ein Text aus „Sprachen“ öffnet das Dokument in der zu übersetzenden Sprache. |
+| `prefixesDefault` heisst jetzt `prefixesDefaultLocale` und ist exportiert | `src/features/siteLocales/siteLocales.ts` | Die Sprachen-Tabelle braucht es. |
+| Neue Dateien in `studio/scripts/shared-source.json` | 18 Kataloge `messages/<sprache>/languages.ts`, `src/ui/cmsLanguageRequest.ts` | Sonst baut Stacki Studio nicht. |
 
 ## Entwurf: Übersetzungstexte bearbeiten (Astro-Seiten-i18n)
 
@@ -641,3 +650,69 @@ nicht der Umschalter selbst.
 
 Berührte Originaldateien (klein gehalten): `desktopCanvasText.ts` (Einhängen), `AppPanes.tsx` (zwei Hooks),
 `PropField.tsx` + `propFieldExtras.ts` (Feld-Erweiterung `translation`), `AppShell.tsx` (Umschalter), Kataloge `shell.ts`.
+
+## Entwurf: Panel Sprachen
+
+**Ziel.** Webflows Localize-Panel für jede Astro-Website: Settings → **Sprachen** (⌥⇧L, und „Alle Sprachen verwalten“
+im Sprachumschalter). Generisch, nichts Website-spezifisches. Dateien in `src/features/siteLocales/` (dieselbe
+Funktion wie der Umschalter, deshalb kein eigener Feature-Ordner und keine neue Feature-Kante).
+
+**Tabelle** (`languagesConfig.ts`, `LanguagesPanel.tsx`): pro Sprache Name in der eigenen Sprache („Deutsch“,
+`Intl.DisplayNames`), Code, Unterordner (`/` für die Primärsprache ohne `prefixDefaultLocale`, sonst `/<code>/`) und
+das Abzeichen „Primärsprache“. Gelesen aus der Antwort von `config:read` (dieselbe wie Config).
+
+- **Hinzufügen:** durchsuchbare Liste gängiger BCP-47-Codes (Suche nach Code, Eigenname und Name in der
+  Oberflächensprache) plus freie Eingabe; geprüft wie in Config (`localeValue`), doppelte Codes (Gross/Klein, `_`/`-`)
+  abgelehnt. Schreibt nur `i18n.locales` (neue Sprache ans Ende). Hinweis danach: „Bis zur Übersetzung zeigt sie den
+  Text auf <Primärsprache>.“
+- **Entfernen** (nicht für die Primärsprache): Bestätigung, die sagt, dass **nur die astro.config** sich ändert und
+  Übersetzungen in Wörterbüchern und CMS erhalten bleiben. Schreibt nur `i18n.locales`.
+- **Primärsprache wechseln:** Bestätigung mit der Wirkung auf die Adressen (ohne Präfix: neue Primärsprache an die
+  Wurzel, alte nach `/<code>/`, alte Adressen brauchen evtl. Weiterleitungen). Schreibt nur `i18n.defaultLocale`.
+- **Schreiben** ausschliesslich über `config:change` (Planer der Site-Einstellungen, liest zurück, verweigert Code,
+  ein Undo-Schritt). Neu: eine Liste, die am Ende wächst oder ein Element verliert, wird Element für Element geändert
+  (`electron/project/astroConfig/configListEdit.ts`), damit `locales` über mehrere Zeilen samt Kommentaren bleibt.
+- **Gesperrt** (Tabelle sichtbar, keine Aktionen, Grund genannt, Knopf „Config öffnen“): Sprachen per Code
+  (`locales: LOCALES`), Einträge `{ path, codes }`, blockierte Config, Primärsprache nicht in der Liste. Keine Sprachen:
+  Hinweis auf Config. Ohne Code-Recht: nur lesen.
+- Nach jeder Änderung bekommt der Umschalter die neuen Sprachen sofort (`setCanvasSite`).
+
+**Neue Sprache erbt** (geprüft, Tests in `translationText.test.ts` und `translationStatus.test.ts`): Für eine Sprache
+ohne Eintrag, ohne Teil im Wörterbuch oder ohne eigene Datei liefert der Resolver den Text der Primärsprache mit
+Zustand `inherited` (Schlüssel zuerst, Sprache zuerst, eine Datei pro Sprache). Nichts bleibt leer, nichts stürzt ab.
+Was die **Website** selbst unter `/fr/…` zeigt, entscheidet ihr Code (ihr `t()`-Rückfall und ob ihre Routen die
+Sprachen aus der Config lesen); Stacki ändert dafür keine Seitendateien. Übersetzte CMS-Felder kennen nur die
+Sprachen aus `sanity.config` (siehe „Übersetzte Sanity-Felder“), eine neue Astro-Sprache erscheint dort erst, wenn
+sie auch dort steht.
+
+**Übersetzungsstand** (`src/editor/translationInventory.ts`, `translationStatus.ts`, `TranslationStatusView.tsx`):
+
+- Wörterbücher: Alle `.astro`-Dateien aus dem Scan (Seiten, Layouts, Komponenten) werden nach Aufrufen
+  `name("schlüssel")` / `name("schlüssel", sprache)` durchsucht; **jeder Aufruf geht an denselben Resolver wie die
+  Leinwand**, einmal pro Sprache. Zählt also genau das, was Stacki auch anzeigen und bearbeiten kann. Gezählt wird beim
+  Öffnen des Panels (Ladeanzeige), „Neu zählen“ zählt erneut. Texte ohne Wort in der Primärsprache zählen nicht.
+- Zustand je Sprache: **übersetzt** (eigenes, nicht leeres Wort), **erbt** (kein Eintrag oder leerer Eintrag).
+  Anzeige: „12 übersetzt · 3 erben · 15 insgesamt“.
+- CMS: auf Knopfdruck („CMS-Felder zählen“), weil jedes Dokument einzeln gelesen wird (gespeicherte Verbindungen,
+  nacheinander; eine Sammlung, deren erstes Dokument kein übersetztes Feld hat, wird übersprungen). Nur Felder der
+  obersten Ebene; CMS-Sprache passt zur Website-Sprache über den Code (Gross/Klein, `_`/`-` egal).
+- Aufgeklappt: die erbenden Texte, gruppiert nach Wörterbuch-Datei bzw. CMS-Dokument. Klick: Wörterbuch-Eintrag im
+  Code-Fenster an seiner Zeile (der Eintrag der Sprache bzw. die Stelle, an der er eingefügt würde; nur mit Code-Recht),
+  CMS-Feld öffnet das Dokument im CMS-Panel mit dieser Sprache gewählt (`src/ui/cmsLanguageRequest.ts`). Tooltip
+  „Verwendet in …“ nennt die Astro-Dateien. **Nicht gebaut:** Sprung auf Seite und Element auf der Leinwand (der
+  Resolver kennt die Datei, nicht das Element); ohne bekanntes Ziel wird der Text ohne Link gezeigt.
+
+**hreflang-Prüfung** (`hreflang.ts`, `HreflangCheck.tsx`, nur lesend): „Diese Seite prüfen“ liest die Seite der
+Leinwand so, wie der Dev-Server sie rendert (`audit:render` des Hauptprozesses, nur Loopback), und markiert jede Sprache
+und `x-default` als vorhanden/fehlend (`<link rel="alternate" hreflang>` im Kopf; `de-CH` zählt für `de`). Fehlt etwas:
+kurzer Hinweis und kopierbare Zeilen für den Kopf eines Layouts mit `getAbsoluteLocaleUrl` aus `astro:i18n` (Sprachordner
+und `base` der Website werden aus dem Pfad entfernt). Es wird **keine** Datei der Website geändert.
+
+**Bewusst nicht gebaut** (Entscheid des Eigentümers, 2026-12-20): Weiterleitung nach Browsersprache, Schalter
+„Sprache veröffentlichen“. Ausserdem nicht: Einrichten von i18n auf einer einsprachigen Website (Hinweis auf Config),
+Reihenfolge der Sprachen ändern, Domains pro Sprache (`i18n.domains`, steht in Config).
+
+**Tests:** `test/electron/project/astroConfig/configListEdit.test.ts` (ODA-ähnliche Config mit Kommentaren,
+hinzufügen/entfernen/Primärsprache, Code abgelehnt), `test/renderer/features/languagesConfig.test.ts`,
+`languagesPanel.test.js` (jsdom: Tabelle, Bestätigungen, Abbrechen sendet nichts, Hinzufügen, gesperrt),
+`translationStatus.test.ts` (übersetzt/leer/fehlt, neue Sprache erbt alles, CMS-Felder), `hreflang.test.ts`.
