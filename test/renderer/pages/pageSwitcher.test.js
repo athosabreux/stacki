@@ -56,7 +56,7 @@ test('a quick press commits a page choice', async () => {
   try {
     await act(() => root.render(React.createElement(Harness)));
     await act(() => document.querySelector('.page-switch-btn').click());
-    const row = [...document.querySelectorAll('.page-menu-item')].find((item) => item.textContent.includes('about'));
+    const row = [...document.querySelectorAll('.page-menu-item')].find((item) => item.textContent.includes('About'));
     assert.ok(row);
     await act(() => {
       const down = new dom.window.MouseEvent('pointerdown', { bubbles: true, button: 0 });
@@ -64,7 +64,7 @@ test('a quick press commits a page choice', async () => {
       row.dispatchEvent(down);
     });
     assert.deepEqual(picks, ['/about.astro']);
-    assert.match(document.querySelector('.page-switch-btn').textContent, /about/);
+    assert.match(document.querySelector('.page-switch-btn').textContent, /About/);
     assert.equal(document.querySelector('.page-menu') ?? undefined, undefined);
   } finally {
     await act(() => root.unmount());

@@ -40,6 +40,7 @@ import { useLifecycle } from './appNavigation';
 import { useShortcuts } from './appPageOps';
 import type { useCodeWindow, usePageOps } from './appViewModel';
 import { pageDisplayLabel } from '../../lib/pageName';
+import { usePageNaming } from '../../lib/pageNamingStore';
 
 // Asset file edits, and the preview-token gate.
 export function useCanvasGate(
@@ -324,6 +325,7 @@ export function useCanvasMarks(
 ) {
   const { currentPage, nodeStates, renderedPaths, selectedId } = coreState;
   const translate = useTranslate();
+  const naming = usePageNaming();
   const { model } = shortcuts;
   const { selectedAncestors, tree } = pageOps;
   const { crumbLabel } = crumbLabels;
@@ -334,7 +336,7 @@ export function useCanvasMarks(
     const page = coreState.scan.pages.find((entry) => entry.path === currentPage.path);
     crumbs.push({
       id: undefined,
-      label: page ? pageDisplayLabel(page, translate) : currentPage.name.replace(/\.(astro|mdx?)$/i, ''),
+      label: page ? pageDisplayLabel(page, translate, naming) : currentPage.name.replace(/\.(astro|mdx?)$/i, ''),
     });
   }
   if (model && selectedId === 'frontmatter') {

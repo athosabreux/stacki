@@ -63,7 +63,8 @@ const repeatedRoute = renderLink({
   route: '/care/plan-a-visit',
 });
 // The closed trigger names the page alone; its route belongs to the open menu's rows.
-assert.match(repeatedRoute, />plan-a-visit</);
+// The chosen page shows by its name, made from its file ("plan-a-visit" is "Plan A Visit"), not by its path.
+assert.match(repeatedRoute, />Plan A Visit</);
 assert.doesNotMatch(repeatedRoute, /care\/plan-a-visit/);
 assert.match(renderLink({ name: 'index.astro', route: '/' }), />Home</);
 // No size limit: a project with more components than the old cap lists them all.

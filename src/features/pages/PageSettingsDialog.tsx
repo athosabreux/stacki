@@ -1,5 +1,5 @@
 // The Page settings dialog: one sheet per page, opened from the gear on a page row. Grouped sections, top to bottom:
-// General (the URL name, the folder with the page's address as its helper line, and the homepage action row, or the
+// General (the page's Name, the URL name, the folder with the page's address as its helper line, and the homepage action row, or the
 // Homepage badge for `/`), Rendering (built once
 // or on each visit: ./rendering/RenderingField.tsx), Layout props (the
 // layout instance's props, drawn by the host with the Properties panel's own editors) and Template (a CMS template's
@@ -28,7 +28,9 @@ import {
 } from '../../../shared/properties/pageSettings';
 import type { ScanPage } from '../../../shared/properties/projectScan';
 import { useTranslate, useTranslateDescribed } from '../../lib/i18n/useTranslate';
-import { pageDisplayLabel } from '../../lib/pageName';
+import { pageDisplayLabel, type PageNaming } from '../../lib/pageName';
+import { usePageNaming } from '../../lib/pageNamingStore';
+import { PageNameField, type PageNameHost } from './PageNameField';
 import { tooltipHost, useDelayedTooltip } from '../../ui/delayedTooltip';
 import { CopyIcon, FolderIcon, FolderPlusIcon, HomeIcon, TrashIcon } from '../../ui/Icons';
 import { ErrorToast } from '../../ui/ErrorToast';
@@ -60,6 +62,8 @@ export interface PageSettingsDialogProps {
   readonly allowed: { readonly rename: boolean; readonly create: boolean; readonly remove: boolean };
   /** Locale folders of the project's i18n config, when the host knows them. */
   readonly locales?: readonly string[];
+  /** The page's Name (what the panel calls it, apart from its file and SEO title); undefined leaves the field out. */
+  readonly nameField?: PageNameHost | undefined;
   /** The Layout props section's content, drawn by the host; undefined leaves the section out. */
   readonly layoutProps?: ReactNode;
   /** The Template section's content for a CMS template page; undefined leaves the section out. */
@@ -84,7 +88,7 @@ type Step =
 export function PageSettingsDialog(props: PageSettingsDialogProps) {
   const translate = useTranslate();
   const model = usePageSettings(props);
-  const name = pageDisplayLabel(props.page, translate);
+  const name = pageDisplayLabel(props.page, translate, usePageNaming());
   const title = translate('pages.settings.title', { name });
   return (
     <Popup className="modal page-settings" label={title} onClose={props.close} dismissible={!model.busy}>
@@ -264,6 +268,7 @@ function SettingsSections({ model, props }: { readonly model: Model; readonly pr
     <>
       <section className="page-settings-section">
         <h3>{translate('pages.settings.section.general')}</h3>
+        {props.nameField !== undefined && <PageNameField host={props.nameField} disabled={model.busy || !props.allowed.rename} />}
         {home ? <HomeBadge /> : <UrlNameField key={props.page.name} model={model} props={props} />}
       </section>
       {props.rendering !== undefined && (
@@ -456,6 +461,7 @@ function StepPopover(props: {
   readonly cancel: () => void;
 }) {
   const translate = useTranslate();
+  const naming = usePageNaming();
   const summary = props.step.kind === 'confirm' ? props.step.summary : undefined;
   const ready = props.step.kind === 'confirm';
   return (
@@ -479,13 +485,13 @@ function StepPopover(props: {
           }
         }}
       >
-        <div className="page-settings-confirm-title">{confirmTitle(props.step.action, props.props, translate)}</div>
+        <div className="page-settings-confirm-title">{confirmTitle(props.step.action, props.props, translate, naming)}</div>
         {summary === undefined ? (
           <SkeletonRows count={2} />
         ) : (
           <>
             <ul className="page-settings-bullets">
-              {confirmLines(props.step.action, summary, props.props, translate).map((line) => (
+              {confirmLines(props.step.action, summary, props.props, translate, naming).map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>
@@ -510,13 +516,14 @@ function StepPopover(props: {
 function HomeButton({ model, props }: { readonly model: Model; readonly props: PageSettingsDialogProps }) {
   const translate = useTranslate();
   const translateDescribed = useTranslateDescribed();
+  const naming = usePageNaming();
   const tooltip = useDelayedTooltip();
   const host = useRef<HTMLSpanElement>(null);
   const swap = homeSwapPlan(props.page.name, { pages: props.pages.map((page) => page.name), locales: props.locales ?? [] });
   const current = props.pages.find((page) => isHomePage(page.name));
   const unavailable = props.host.unavailable;
   const reason = !swap.ok ? translateDescribed(homeSwapRefusalText(swap.error)) : unavailable === undefined ? undefined : translateDescribed(unavailable);
-  const replaces = current === undefined ? undefined : translate('pages.settings.home.replaces', { name: pageDisplayLabel(current, translate) });
+  const replaces = current === undefined ? undefined : translate('pages.settings.home.replaces', { name: pageDisplayLabel(current, translate, naming) });
   const tip = reason ?? replaces;
   const offered = model.step.kind !== 'settings' && model.step.action.kind === 'home' ? model.step : undefined;
   return (
@@ -562,6 +569,7 @@ function HomeButton({ model, props }: { readonly model: Model; readonly props: P
 
 function ConfirmStep({ model, props }: { readonly model: Model; readonly props: PageSettingsDialogProps }) {
   const translate = useTranslate();
+  const naming = usePageNaming();
   const { step } = model;
   if (step.kind === 'settings') {
     return undefined;
@@ -569,13 +577,13 @@ function ConfirmStep({ model, props }: { readonly model: Model; readonly props: 
   const summary = step.kind === 'confirm' ? step.summary : undefined;
   return (
     <div className="page-settings-confirm">
-      <div className="page-settings-confirm-title">{confirmTitle(step.action, props, translate)}</div>
+      <div className="page-settings-confirm-title">{confirmTitle(step.action, props, translate, naming)}</div>
       {summary === undefined ? (
         <SkeletonRows count={3} />
       ) : (
         <>
           <ul className="page-settings-bullets">
-            {confirmLines(step.action, summary, props, translate).map((line) => (
+            {confirmLines(step.action, summary, props, translate, naming).map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>
@@ -628,8 +636,8 @@ function ReviewList({ summary }: { readonly summary: PageSettingsSummary }) {
 
 type Translate = ReturnType<typeof useTranslate>;
 
-function confirmTitle(action: Action, props: PageSettingsDialogProps, translate: Translate): string {
-  const name = pageDisplayLabel(props.page, translate);
+function confirmTitle(action: Action, props: PageSettingsDialogProps, translate: Translate, naming: PageNaming): string {
+  const name = pageDisplayLabel(props.page, translate, naming);
   switch (action.kind) {
     case 'rename':
       return translate('pages.settings.confirm.renameTitle', { url: pageURLPath(action.to) });
@@ -652,6 +660,7 @@ export function confirmLines(
   summary: PageSettingsSummary,
   props: Pick<PageSettingsDialogProps, 'page' | 'pages'>,
   translate: Translate,
+  naming: PageNaming,
 ): readonly string[] {
   const files = translate('pages.settings.confirm.fileCount', { count: summary.files });
   const links = summary.links === 0 ? translate('pages.settings.confirm.noLinks') : translate('pages.settings.confirm.links', { count: summary.links, files });
@@ -663,9 +672,9 @@ export function confirmLines(
         translate('pages.settings.confirm.nothingElse'),
       ];
     case 'home': {
-      const name = pageDisplayLabel(props.page, translate);
+      const name = pageDisplayLabel(props.page, translate, naming);
       const home = props.pages.find((page) => page.name === action.moves.home.from);
-      const homeName = home === undefined ? translate('ui.page.home') : pageDisplayLabel(home, translate);
+      const homeName = home === undefined ? translate('ui.page.home') : pageDisplayLabel(home, translate, naming);
       return [
         translate('pages.settings.confirm.homeBecomes', { name, file: 'src/pages/' + action.moves.page.to }),
         translate('pages.settings.confirm.oldHomeBecomes', {

@@ -9,8 +9,20 @@ import { PageOrderNotice } from './PageOrderNotice';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { WireInjectedRoute } from '../../../shared/ipc/ipcResults';
 import type { ScanPage, ScanResult } from '../../../shared/properties/projectScan';
-import { buildPageTree, collectPageTreeDirectories, pageDirectory, parsePageDragText } from './pageTree';
-import { pageDisplayLabel } from '../../lib/pageName';
+import {
+  buildPageTree,
+  collectPageTreeDirectories,
+  hiddenPageFolders,
+  pageDirectory,
+  pageDropDirectory,
+  pageLevelOf,
+  parsePageDragText,
+  type HiddenFolders,
+} from './pageTree';
+import { pageDefaultLabel, pageDisplayLabel, pageDisplayRoute, pageFolderLabel, type PageNaming } from '../../lib/pageName';
+import { usePageNaming } from '../../lib/pageNamingStore';
+import { pageNameOf, withPageName } from '../../../shared/properties/pageOrder';
+import type { PageNameHost } from './PageNameField';
 import { useTranslate } from '../../lib/i18n/useTranslate';
 import { ENGLISH_TRANSLATE } from '../../../shared/properties/i18n/englishTranslator';
 import type { Translator } from '../../../shared/properties/i18n/messageRef';
@@ -52,19 +64,26 @@ interface PagesPanelProps {
   readonly onRenameFolder: (from: string, to: string) => void;
   /** Deletes the ticked pages and folders as one undoable step (Select mode); without it the panel has no Select button. */
   readonly bulkRemove?: PageBulkRemoveHost;
-  /** Draws the Page settings dialog for a page (the gear on its row); without it the row opens the rename dialog. */
-  readonly renderPageSettings?: (page: ScanPage, close: () => void) => React.ReactNode;
+  /**
+   * Draws the Page settings dialog for a page (the gear on its row); without it the row opens the rename dialog.
+   * `name` is the page's Name field, saved by this panel to `.stacki/pages.json`.
+   */
+  readonly renderPageSettings?: (page: ScanPage, close: () => void, name: PageNameHost) => React.ReactNode;
 }
 
 export default function PagesPanel(props: PagesPanelProps) {
   const translate = useTranslate();
   const ordering = useProjectPageOrder(props.projectPath);
+  const naming = usePageNaming();
+  const model = usePagesPanel(props, naming);
+  const { hidden } = model;
   const reorder = usePageOrderDrag({
     order: ordering.state.order,
     enabled: ordering.state.kind === 'ready',
-    save: ordering.save,
+    save: (order) => void ordering.save(order),
+    levelOf: (key) => pageLevelOf(key, hidden),
   });
-  const model = usePagesPanel(props);
+  const nameHost = usePageNameHost(ordering, naming);
   // A layout dropdown is read and picked by hand, so it lists what the role may add that way (componentAccess.ts, `componentOffer`).
   const role = useCurrentRole();
   const layouts = useMemo(() => offeredComponents(role, 'browse', props.scan.layouts, componentRuleFile), [role, props.scan.layouts]);
@@ -87,7 +106,7 @@ export default function PagesPanel(props: PagesPanelProps) {
     actions,
     openFolder,
   } = model;
-  const selection = usePageSelection({ tree, order: ordering.state.order, collapsed, searchResults });
+  const selection = usePageSelection({ tree, hidden, order: ordering.state.order, collapsed, searchResults });
   const removal = usePageBulkRemoveFlow(props.bulkRemove, selection.stop);
   const selectionView = useSelectionView(selection);
   const keys = usePageSelectionKeys(selection);
@@ -111,10 +130,12 @@ export default function PagesPanel(props: PagesPanelProps) {
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
       </div>
-      <PageEditingDialog editing={editing} props={props} close={() => actions.setEditing({ kind: 'none' })} />
+      <PageEditingDialog editing={editing} props={props} nameHost={nameHost} close={() => actions.setEditing({ kind: 'none' })} />
       <PageOrderNotice state={ordering.state} reload={ordering.reload} />
       <PageBody
         order={ordering.state.order}
+        naming={naming}
+        hidden={hidden}
         reorder={reorder}
         {...props}
         tree={tree}
@@ -170,16 +191,46 @@ export default function PagesPanel(props: PagesPanelProps) {
 }
 
 // A page opens its settings where the host draws them; a folder, or a host without settings, opens the rename dialog.
-function PageEditingDialog({ editing, props, close }: { readonly editing: PageEditing; readonly props: PagesPanelProps; readonly close: () => void }) {
+function PageEditingDialog({
+  editing,
+  props,
+  nameHost,
+  close,
+}: {
+  readonly editing: PageEditing;
+  readonly props: PagesPanelProps;
+  readonly nameHost: (key: string) => PageNameHost;
+  readonly close: () => void;
+}) {
   const render = props.renderPageSettings;
   if (editing.kind === 'page' && render !== undefined) {
     const page = props.scan.pages.find((entry) => entry.path === editing.key);
-    return page === undefined ? undefined : <React.Fragment key={page.path}>{render(page, close)}</React.Fragment>;
+    return page === undefined ? undefined : <React.Fragment key={page.path}>{render(page, close, nameHost(page.name))}</React.Fragment>;
   }
-  return <PageTreeRenameDialog editing={editing} scan={props.scan} save={props.onRename} close={close} />;
+  return <PageTreeRenameDialog editing={editing} scan={props.scan} save={props.onRename} nameHost={nameHost} close={close} />;
 }
 
-function usePagesPanel(props: PagesPanelProps) {
+// The Name field of a page or folder, by its key in the order file (`about.astro`, `blog/`): the name given, the one
+// used without it, and a save through the panel's one writer of `.stacki/pages.json`, so a name and a reorder never
+// overwrite each other. Names cannot change while the file is being read or written.
+function usePageNameHost(ordering: ReturnType<typeof useProjectPageOrder>, naming: PageNaming): (key: string) => PageNameHost {
+  const translate = useTranslate();
+  const { state, save } = ordering;
+  return useCallback(
+    (key: string): PageNameHost => {
+      const unnamed: PageNaming = { names: {}, locales: naming.locales };
+      return {
+        custom: pageNameOf(state.order, key),
+        fallback: key.endsWith('/') ? pageFolderLabel(key.slice(0, -1), unnamed) : pageDefaultLabel(key, translate, naming),
+        disabled: state.kind !== 'ready',
+        save: (name) => save(withPageName(state.order, key, name)),
+      };
+    },
+    [naming, save, state, translate],
+  );
+}
+
+function usePagesPanel(props: PagesPanelProps, naming: PageNaming) {
   const translate = useTranslate();
   const [showNew, setShowNew] = useState(false);
   const [showTemplate, setShowTemplate] = useState(false);
@@ -192,7 +243,9 @@ function usePagesPanel(props: PagesPanelProps) {
   useTreeDragCleanup(() => setDropDirectory(undefined));
   const tree = useMemo(() => buildPageTree(props.scan.pages, props.scan.pageFolders), [props.scan.pageFolders, props.scan.pages]);
   const directories = useMemo(() => collectPageTreeDirectories(tree), [tree]);
-  const searchResults = useMemo(() => pagesForQuery(props.scan.pages, query, translate), [props.scan.pages, query, translate]);
+  // A folder that only stands for the site's language is not drawn: its pages are rows of the top level.
+  const hidden = useMemo(() => hiddenPageFolders(tree, naming), [tree, naming]);
+  const searchResults = useMemo(() => pagesForQuery(props.scan.pages, query, translate, naming), [props.scan.pages, query, translate, naming]);
   const { onCreateFolder } = props;
 
   useEffect(() => {
@@ -201,7 +254,7 @@ function usePagesPanel(props: PagesPanelProps) {
     setDropDirectory((previous) => (previous !== undefined && directories.has(previous) ? previous : undefined));
   }, [directories, props.scan.pages]);
 
-  const actions = usePageTreeActions(props, setCollapsed, setEditing, setDropDirectory);
+  const actions = usePageTreeActions(props, hidden, setCollapsed, setEditing, setDropDirectory);
   const openFolder = useCallback(async () => {
     const rel = await onCreateFolder();
     if (rel) {
@@ -220,6 +273,7 @@ function usePagesPanel(props: PagesPanelProps) {
     query,
     setQuery,
     tree,
+    hidden,
     searchResults,
     collapsed,
     editing,
@@ -232,6 +286,7 @@ function usePagesPanel(props: PagesPanelProps) {
 
 function usePageTreeActions(
   props: PagesPanelProps,
+  hidden: HiddenFolders,
   setCollapsed: React.Dispatch<React.SetStateAction<ReadonlySet<string>>>,
   setEditing: React.Dispatch<React.SetStateAction<PageEditing>>,
   setDropDirectory: React.Dispatch<React.SetStateAction<string | undefined>>,
@@ -265,9 +320,9 @@ function usePageTreeActions(
       event.preventDefault();
       event.stopPropagation();
       setDropDirectory(undefined);
-      moveDroppedPage(event, rel, props.scan.pages, props.onMovePage);
+      moveDroppedPage(event, { level: rel, hidden }, props.scan.pages, props.onMovePage);
     },
-    [props.onMovePage, props.scan.pages, setDropDirectory],
+    [hidden, props.onMovePage, props.scan.pages, setDropDirectory],
   );
   return {
     select: props.onSelect,
@@ -280,25 +335,33 @@ function usePageTreeActions(
   };
 }
 
+// A page dropped on a folder row moves into that folder; dropped on the top level it moves to the top of what the
+// panel shows it under (pageDropDirectory), which for a page under a folder that is not drawn is that folder.
 function moveDroppedPage(
   event: React.DragEvent<HTMLDivElement>,
-  rel: string,
+  target: { readonly level: string; readonly hidden: HiddenFolders },
   pages: readonly ScanPage[],
   movePage: (page: ScanPage, to: string) => void,
 ): void {
   const payload = parsePageDragText(event.dataTransfer.getData('avb/page'));
-  if (!payload || pageDirectory(payload.name) === rel) {
+  if (!payload) {
+    return;
+  }
+  const directory = pageDropDirectory(payload.name, target.level, target.hidden);
+  if (pageDirectory(payload.name) === directory) {
     return;
   }
   const page = pages.find((item) => item.path === payload.path && item.name === payload.name);
   const base = page?.name.split('/').at(-1);
   if (page && base) {
-    movePage(page, rel ? `${rel}/${base}` : base);
+    movePage(page, directory ? `${directory}/${base}` : base);
   }
 }
 
 interface PageBodyProps extends PagesPanelProps {
   readonly order: import('../../../shared/properties/pageOrder').PageOrder;
+  readonly naming: PageNaming;
+  readonly hidden: HiddenFolders;
   readonly reorder: import('./usePageOrderDrag').PageOrderDrag;
   readonly tree: ReturnType<typeof buildPageTree>;
   readonly query: string;
@@ -325,11 +388,20 @@ function PageBody(props: PageBodyProps) {
       onDrop={(event) => props.searchResults === undefined && props.actions.drop(event, '')}
     >
       {props.searchResults ? (
-        <SearchResults pages={props.searchResults} query={props.query} currentPage={props.currentPage} select={props.onSelect} selection={props.selection} />
+        <SearchResults
+          pages={props.searchResults}
+          query={props.query}
+          naming={props.naming}
+          currentPage={props.currentPage}
+          select={props.onSelect}
+          selection={props.selection}
+        />
       ) : (
         <>
           <PageTreeView
             order={props.order}
+            naming={props.naming}
+            hidden={props.hidden}
             reorder={props.reorder}
             node={props.tree}
             rel=""
@@ -354,12 +426,14 @@ function PageBody(props: PageBodyProps) {
 function SearchResults({
   pages,
   query,
+  naming,
   currentPage,
   select,
   selection,
 }: {
   readonly pages: readonly ScanPage[];
   readonly query: string;
+  readonly naming: PageNaming;
   readonly currentPage: ScanPage | undefined;
   readonly select: (page: ScanPage) => void;
   readonly selection: PageSelectionView | undefined;
@@ -384,13 +458,13 @@ function SearchResults({
             checked={ticked}
             partial={false}
             refusal={refusal}
-            label={translate('pages.select.row', { name: pageDisplayLabel(page, translate) })}
+            label={translate('pages.select.row', { name: pageDisplayLabel(page, translate, naming) })}
           />
         )}
         <span className="icon">{isCollectionRoute(page.name) ? <CmsIcon size={13} /> : <FileIcon size={13} />}</span>
         <span className="page-list-copy">
-          <PageNameLine page={page}>{pageDisplayLabel(page, translate)}</PageNameLine>
-          <PageSearchPath path={page.route} query={query} />
+          <PageNameLine page={page}>{pageDisplayLabel(page, translate, naming)}</PageNameLine>
+          <PageSearchPath path={pageDisplayRoute(page, naming)} query={query} />
         </span>
       </div>
     );
@@ -523,13 +597,13 @@ function usePageSelectionKeys(selection: PageSelectionModel) {
   );
 }
 
-function pagesForQuery(pages: readonly ScanPage[], query: string, translate: Translator): readonly ScanPage[] | undefined {
+function pagesForQuery(pages: readonly ScanPage[], query: string, translate: Translator, naming: PageNaming): readonly ScanPage[] | undefined {
   const clean = query.trim().toLowerCase();
   if (!clean) {
     return undefined;
   }
   return pages
-    .filter((page) => [page.name, page.route, pageDisplayLabel(page, translate)].some((value) => value.toLowerCase().includes(clean)))
+    .filter((page) => [page.name, page.route, pageDisplayLabel(page, translate, naming)].some((value) => value.toLowerCase().includes(clean)))
     .sort((left, right) => comparePageNames(left.name, right.name));
 }
 

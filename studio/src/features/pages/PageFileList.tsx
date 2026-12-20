@@ -6,7 +6,8 @@ import { PageNameLine } from '../../../vendor/stacki/src/features/pages/renderin
 import { Fragment, useMemo, useState } from 'react';
 import { useTranslate } from '../../../vendor/stacki/src/lib/i18n/useTranslate';
 import { buildPageTree, type PageTreeNode } from '../../../vendor/stacki/src/features/pages/pageTree';
-import { pageDisplayLabel, pageFolderDisplayName, stripPageExtension } from '../../../vendor/stacki/src/lib/pageName';
+import { pageDisplayLabel, pageFolderDisplayName, pageFolderLabel, stripPageExtension } from '../../../vendor/stacki/src/lib/pageName';
+import { usePageNaming } from '../../../vendor/stacki/src/lib/pageNamingStore';
 import { orderedPageTree } from '../../../vendor/stacki/src/features/pages/pageTreeOrder';
 import { type PageOrderDrag } from '../../../vendor/stacki/src/features/pages/usePageOrderDrag';
 import type { PageOrder } from '../../../vendor/stacki/shared/properties/pageOrder';
@@ -43,8 +44,10 @@ export function PageFileList(props: Props) {
   }, [props.items, props.pageMetadata]);
   const tree = useMemo(() => buildPageTree(pages, props.folders ?? []), [pages, props.folders]);
   const query = props.query.trim().toLowerCase();
+  // The names given in `.stacki/pages.json`, as Desktop's Pages panel shows them (the order hook publishes them).
+  const naming = usePageNaming();
   const results = pages
-    .filter((page) => [page.name, pageDisplayLabel(page, translate)].some((name) => name.toLowerCase().includes(query)))
+    .filter((page) => [page.name, pageDisplayLabel(page, translate, naming)].some((name) => name.toLowerCase().includes(query)))
     .sort((a, b) => comparePageNames(a.name, b.name));
   return (
     <div className="panel-body studio-page-list">
@@ -102,6 +105,7 @@ function FolderBranch({
   readonly props: Props;
 }) {
   const [collapsed, setCollapsed] = useState(false);
+  const naming = usePageNaming();
   const key = relative + '/';
   return (
     <>
@@ -124,7 +128,8 @@ function FolderBranch({
       >
         <span className="icon">{collapsed ? <FolderIcon size={13} /> : <FolderOpenIcon size={13} />}</span>
         <span className="page-list-copy">
-          <span className="label">{pageFolderDisplayName(name)}</span>
+          {/* A pages folder is called what a person named it; a collection's folder is a folder of files. */}
+          <span className="label">{props.collection ? pageFolderDisplayName(name) : pageFolderLabel(relative, naming)}</span>
           <span className="sub">/{relative}</span>
         </span>
         {!props.collection && props.rename && <PageRenameButton kind="folder" rename={() => props.rename?.('folder', relative)} />}
@@ -146,6 +151,7 @@ function FileRow({
   readonly siblings: readonly string[];
 }) {
   const translate = useTranslate();
+  const naming = usePageNaming();
   const collection = props.collection || isCollectionRoute(page.path);
   const reorder = props.reorder;
   return (
@@ -173,7 +179,7 @@ function FileRow({
       <span className="page-list-copy">
         {/* A collection's file list shows files, not pages, so it carries no rendering mark. */}
         <PageNameLine page={props.collection ? {} : page} labelClassName="file-row-name">
-          {props.collection ? stripPageExtension(page.name.split('/').at(-1) ?? page.name) : pageDisplayLabel(page, translate)}
+          {props.collection ? stripPageExtension(page.name.split('/').at(-1) ?? page.name) : pageDisplayLabel(page, translate, naming)}
         </PageNameLine>
         {!props.collection && <PageSearchPath path={page.route} query={props.query} />}
       </span>

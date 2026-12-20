@@ -11,6 +11,8 @@ export const messages = {
   'pages.injected.from': 'Dari {source}',
   'pages.injected.integrations': 'integrasi',
   'pages.layout': 'Tata letak',
+  'pages.name.help': 'Nama yang ditampilkan di Stacki. Alamat dan judul untuk mesin pencari tidak berubah.',
+  'pages.name.label': 'Nama',
   'pages.new.button': 'Halaman baru',
   'pages.new.create': 'Buat halaman',
   'pages.new.nameLabel': 'Nama halaman (mis. "about" atau "blog/post-1")',

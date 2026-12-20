@@ -111,6 +111,18 @@ export function routeLocalesOf(site: SiteLocales | undefined): RouteLocales {
   return { folders: [...new Set(site.locales.flatMap((locale) => [locale.folder, locale.code]))] };
 }
 
+/**
+ * The folders under the pages folder that only stand for a language: each language's folder, without the default
+ * one when its pages sit at the root (a folder of that name is then an ordinary folder, as Astro reads it).
+ */
+export function localeFoldersOf(site: SiteLocales | undefined): RouteLocales {
+  if (site === undefined) {
+    return NO_ROUTE_LOCALES;
+  }
+  const folders = site.locales.filter((locale) => site.prefixDefault || locale.code !== site.defaultCode).map((locale) => locale.folder);
+  return { folders };
+}
+
 type ConfigRecord = { readonly [key: string]: ConfigLiteral };
 
 // `Array.isArray` does not narrow a readonly array out of a union, so the two shapes are told apart here.

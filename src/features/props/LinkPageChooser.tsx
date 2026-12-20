@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslate } from '../../lib/i18n/useTranslate';
+import { usePageNaming } from '../../lib/pageNamingStore';
 import Dropdown, { type DropdownOption } from '../../ui/Dropdown';
 import { CmsIcon, FileIcon } from '../../ui/Icons';
 import { linkChoices, templatesToLoad, type LinkChoice, type LinkEntryLoader, type LinkTemplateState } from './linkEntries';
@@ -21,7 +22,8 @@ interface LinkPageChooserProps {
 export default function LinkPageChooser({ text, pages, loadEntries, onPick }: LinkPageChooserProps) {
   const translate = useTranslate();
   const states = useTemplateStates(pages, loadEntries);
-  const options = useMemo(() => linkChoices(pages, states, text, translate), [pages, states, text, translate]);
+  const naming = usePageNaming();
+  const options = useMemo(() => linkChoices(pages, states, text, translate, naming), [pages, states, text, translate, naming]);
   const loading = [...states.values()].some((state) => state.kind === 'loading');
   return (
     <Dropdown

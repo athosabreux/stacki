@@ -11,6 +11,8 @@ export const messages = {
   'pages.injected.from': '來自 {source}',
   'pages.injected.integrations': '整合',
   'pages.layout': '版面配置',
+  'pages.name.help': '在 Stacki 中顯示的名稱。不會變更網址或搜尋引擎看到的標題。',
+  'pages.name.label': '名稱',
   'pages.new.button': '新增頁面',
   'pages.new.create': '建立頁面',
   'pages.new.nameLabel': '頁面名稱（例如「about」或「blog/post-1」）',

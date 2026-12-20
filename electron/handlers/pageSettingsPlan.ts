@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { assert } from '../../shared/core/assert';
 import { err, ok, type Result } from '../../shared/core/result';
 import { described } from '../../shared/properties/i18n/messageRef';
-import { parsePageOrder } from '../../shared/properties/pageOrder';
+import { movePageOrderKeys, parsePageOrder, withoutPageNames } from '../../shared/properties/pageOrder';
 import { pageURLPath, type PageRename } from '../../shared/properties/pageRename';
 import { pageRenameConflicts } from '../../shared/properties/pageRenameConflicts';
 import {
@@ -200,6 +200,7 @@ function swapFile(source: string, context: SwapFileContext): SwapFileOutcome {
 }
 
 // The page order keeps its places: the new homepage takes the old homepage's row, the old homepage the page's row.
+// A name a person gave is the page's own, so it goes with its file: the page that becomes the homepage keeps its name.
 function swapOrder(source: string, context: SwapFileContext): string {
   const input: unknown = JSON.parse(source);
   const order = parsePageOrder(input);
@@ -212,10 +213,20 @@ function swapOrder(source: string, context: SwapFileContext): string {
     }
     return key;
   });
-  if (entries.every((key, index) => key === order.entries[index])) {
+  const named = movePageOrderKeys({ version: 1, entries: [], ...(order.names === undefined ? {} : { names: order.names }) }, (key) => {
+    if (key === context.home.from) {
+      return context.home.to;
+    }
+    if (key === context.moving.from) {
+      return context.moving.to;
+    }
+    return key;
+  });
+  const next = parsePageOrder({ version: 1, entries, ...(named.names === undefined ? {} : { names: named.names }) });
+  if (JSON.stringify(next) === JSON.stringify(order)) {
     return source;
   }
-  return JSON.stringify(parsePageOrder({ ...order, entries }), undefined, 2) + (source.includes('\r\n') ? '\r\n' : '\n');
+  return JSON.stringify(next, undefined, 2) + (source.includes('\r\n') ? '\r\n' : '\n');
 }
 
 // Settings keyed by a page's file follow the file: `src/pages/index.astro` becomes `src/pages/about.astro`.
@@ -309,7 +320,41 @@ function* planRemove(root: string, page: string): SlicedWork<Result<RelocationPl
     yield;
   }
   const files: readonly FileChange[] = [{ kind: 'delete', from, before: read.source }];
-  return ok({ step: { root, texts: [], files, folders: NO_FOLDERS }, summary: summaryOf({ texts: [], files, links, reviews }), page });
+  // The page's name goes with it, in the same step, so Undo gives both back. The summary counts files whose links
+  // change, and this is not one of them.
+  const texts = forgottenNames(root, (key) => key === page);
+  return ok({ step: { root, texts, files, folders: NO_FOLDERS }, summary: summaryOf({ texts: [], files, links, reviews }), page });
+}
+
+/**
+ * The edit that takes the names of deleted pages and folders out of `.stacki/pages.json` (`gone` says which keys), so
+ * a page made later at the same path is not called what the deleted one was. No edit when the file names none of
+ * them, and none when it cannot be read as a page order: a deletion never fails over a name.
+ */
+export function forgottenNames(root: string, gone: (key: string) => boolean): readonly RenameText[] {
+  const file = '.stacki/pages.json';
+  // Most projects have no such file: nothing was ordered or named yet.
+  const read = fs.existsSync(path.join(root, file)) ? readRenameText(root, file) : undefined;
+  if (read === undefined) {
+    return [];
+  }
+  const after = withoutNames(read.source, gone);
+  return after === undefined || after === read.source ? [] : [{ file, before: read.source, after }];
+}
+
+function withoutNames(source: string, gone: (key: string) => boolean): string | undefined {
+  try {
+    const input: unknown = JSON.parse(source);
+    const order = parsePageOrder(input);
+    const next = withoutPageNames(order, gone);
+    if (JSON.stringify(next) === JSON.stringify(order)) {
+      return source;
+    }
+    return JSON.stringify(next, undefined, 2) + (source.includes('\r\n') ? '\r\n' : '\n');
+  } catch {
+    // Not a page order (hand-edited into something else): left for the Pages panel to report.
+    return undefined;
+  }
 }
 
 // The folders a page moved to `page` (relative to src/pages) lands in that do not exist yet, deepest first: the move

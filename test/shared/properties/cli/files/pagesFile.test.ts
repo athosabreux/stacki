@@ -1,4 +1,4 @@
-// Goal: the registry of `.stacki/pages.json` accepts the order the Pages panel writes and refuses what the parser rejects.
+// Goal: the registry of `.stacki/pages.json` accepts the order and the names the Pages panel writes and refuses what the parser rejects.
 // Method: a realistic order (files and trailing-slash folders) passes the registry and the app parser; known-bad documents
 // (unknown key, wrong type, duplicate entry, backslash path, missing required) are refused by the registry.
 import assert from 'node:assert/strict';
@@ -14,6 +14,28 @@ const good = { version: 1, entries: ['index.astro', 'blog/', 'blog/first-post.md
 test('an order written by the Pages panel passes the registry and the app parser', () => {
   assert.equal(registryRefusal(good), undefined);
   assert.equal(refusalOfSource(PAGES_FILE, `${JSON.stringify(good, undefined, 2)}\n`), undefined);
+});
+
+test('names given to pages and folders pass the registry and the app parser', () => {
+  const named = { ...good, names: { 'about.mdx': 'Über uns', 'blog/': 'Journal', '[...lang]/index.astro': 'Start' } };
+  assert.equal(registryRefusal(named), undefined);
+  assert.equal(refusalOfSource(PAGES_FILE, `${JSON.stringify(named, undefined, 2)}\n`), undefined);
+  const bad: ReadonlyArray<readonly [string, unknown, RegExp]> = [
+    ['names of the wrong type', { ...good, names: ['About'] }, /names/],
+    ['a name of the wrong type', { ...good, names: { 'about.mdx': 3 } }, /expected text/],
+    ['an empty name', { ...good, names: { 'about.mdx': '' } }, /names/],
+    ['a name of two lines', { ...good, names: { 'about.mdx': 'Two\nlines' } }, /does not match/],
+    ['a backslash path', { ...good, names: { 'blog\\post.md': 'Post' } }, /is not a page-relative path/],
+  ];
+  for (const [what, document, reason] of bad) {
+    const refusal = registryRefusal(document);
+    assert.ok(refusal !== undefined && reason.test(refusal), `${what}: ${String(refusal)}`);
+  }
+  // What the registry's patterns cannot say, the parser does: it judges the finished file.
+  for (const names of [{ 'about.mdx': '   ' }, { about: 'No extension' }, { '../x.astro': 'Outside' }]) {
+    const source = `${JSON.stringify({ ...good, names }, undefined, 2)}\n`;
+    assert.notEqual(refusalOfSource(PAGES_FILE, source), undefined, JSON.stringify(names));
+  }
 });
 
 test('the empty document passes both', () => {

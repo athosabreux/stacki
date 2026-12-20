@@ -11,6 +11,8 @@ export const messages = {
   'pages.injected.from': '来自 {source}',
   'pages.injected.integrations': '集成',
   'pages.layout': '布局',
+  'pages.name.help': '在 Stacki 中显示的名称。不会更改地址或搜索引擎看到的标题。',
+  'pages.name.label': '名称',
   'pages.new.button': '新建页面',
   'pages.new.create': '创建页面',
   'pages.new.nameLabel': '页面名称（例如“about”或“blog/post-1”）',

@@ -16,6 +16,8 @@ export const messages = {
   'pages.injected.from': 'Из {source}',
   'pages.injected.integrations': 'интеграций',
   'pages.layout': 'Макет',
+  'pages.name.help': 'Название в Stacki. Адрес и заголовок для поисковых систем не меняются.',
+  'pages.name.label': 'Название',
   'pages.new.button': 'Новая страница',
   'pages.new.create': 'Создать страницу',
   'pages.new.nameLabel': 'Название страницы (например, "about" или "blog/post-1")',

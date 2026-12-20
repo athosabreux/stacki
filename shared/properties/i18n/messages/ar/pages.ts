@@ -18,6 +18,8 @@ export const messages = {
   'pages.injected.from': 'من {source}',
   'pages.injected.integrations': 'التكاملات',
   'pages.layout': 'التخطيط',
+  'pages.name.help': 'الاسم الظاهر في Stacki. لا يغيّر الرابط ولا العنوان الذي تراه محركات البحث.',
+  'pages.name.label': 'الاسم',
   'pages.new.button': 'صفحة جديدة',
   'pages.new.create': 'إنشاء صفحة',
   'pages.new.nameLabel': 'اسم الصفحة (مثل "about" أو "blog/post-1")',

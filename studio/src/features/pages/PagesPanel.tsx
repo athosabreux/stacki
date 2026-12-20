@@ -7,6 +7,7 @@ import { err, ok } from '../../../vendor/stacki/shared/core/result';
 import { usePageRename } from './usePageRename';
 import { useProjectPageOrder } from '../../../vendor/stacki/src/features/pages/pageOrderPersistence';
 import { usePageOrderDrag } from '../../../vendor/stacki/src/features/pages/usePageOrderDrag';
+import { NO_HIDDEN_FOLDERS, pageLevelOf } from '../../../vendor/stacki/src/features/pages/pageTree';
 import { PageOrderNotice } from '../../../vendor/stacki/src/features/pages/PageOrderNotice';
 import { useEffect, useState } from 'react';
 import { useTranslate, useTranslateRich } from '../../../vendor/stacki/src/lib/i18n/useTranslate';
@@ -41,7 +42,9 @@ export function PagesPanel({ project, flushSave, peers, file, open, refresh, err
   const reorder = usePageOrderDrag({
     order: ordering.state.order,
     enabled: !collection && ordering.state.kind === 'ready',
-    save: ordering.save,
+    save: (order) => void ordering.save(order),
+    // Studio draws every folder, so a row's level is its folder.
+    levelOf: (key) => pageLevelOf(key, NO_HIDDEN_FOLDERS),
   });
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);

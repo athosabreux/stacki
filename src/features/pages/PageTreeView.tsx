@@ -9,10 +9,10 @@ import { type PageOrderDrag } from './usePageOrderDrag';
 import React, { useEffect } from 'react';
 import { useScrolledSlice } from '../../ui/growingSlice';
 import type { ScanPage } from '../../../shared/properties/projectScan';
-import type { PageTreeNode, PageTreePage } from './pageTree';
+import type { HiddenFolders, PageTreeNode, PageTreePage } from './pageTree';
 import { isCollectionRoute } from './pageOrder';
 import { countTreePages } from './pageTree';
-import { pageDisplayLabel, pageFolderDisplayName } from '../../lib/pageName';
+import { pageDisplayLabel, pageDisplayPath, pageDisplayRoute, pageFolderLabel, type PageNaming } from '../../lib/pageName';
 import { useTranslate } from '../../lib/i18n/useTranslate';
 import { CmsIcon, FileIcon, FolderIcon, FolderOpenIcon, HomeIcon } from '../../ui/Icons';
 import { isHomePage } from '../../../shared/properties/pageSettings';
@@ -44,6 +44,10 @@ export interface PageTreeActions {
 
 interface PageTreeViewProps {
   readonly order: PageOrder;
+  /** What pages and folders are called: the names given and the site's language folders. */
+  readonly naming: PageNaming;
+  /** The top-level folders that are not drawn; their pages and folders are rows of the top level. */
+  readonly hidden: HiddenFolders;
   readonly reorder: PageOrderDrag;
   readonly node: PageTreeNode;
   readonly rel: string;
@@ -60,7 +64,7 @@ interface PageTreeViewProps {
 export const PAGE_ROWS_BATCH = 200;
 
 export function PageTreeView(props: PageTreeViewProps) {
-  const entries = orderedPageTree(props.node, props.rel, props.order);
+  const entries = orderedPageTree(props.node, props.rel, props.order, props.hidden);
   // Every sibling, drawn or not: a drop reorders the whole folder.
   const siblings = entries.map((entry) => entry.key);
   const { shown, more, sentinelRef, reveal } = useScrolledSlice(props.rel, entries.length, PAGE_ROWS_BATCH);
@@ -76,11 +80,7 @@ export function PageTreeView(props: PageTreeViewProps) {
       {entries.slice(0, shown).map((entry, index) => (
         <React.Fragment key={entry.key}>
           <PageOrderGap reorder={props.reorder} parent={props.rel} depth={props.depth} siblings={siblings} index={index} />
-          {entry.kind === 'page' ? (
-            <PageRow page={entry.page} props={props} />
-          ) : (
-            <FolderRows name={entry.name} node={entry.node} rel={entry.key.slice(0, -1)} props={props} />
-          )}
+          {entry.kind === 'page' ? <PageRow page={entry.page} props={props} /> : <FolderRows node={entry.node} rel={entry.key.slice(0, -1)} props={props} />}
         </React.Fragment>
       ))}
       {more ? (
@@ -129,50 +129,38 @@ function PageRow({ page, props }: { readonly page: PageTreePage; readonly props:
           checked={selection.selected.has(page.name)}
           partial={false}
           refusal={refusal}
-          label={translate('pages.select.row', { name: pageDisplayLabel(page, translate) })}
+          label={translate('pages.select.row', { name: pageDisplayLabel(page, translate, props.naming) })}
         />
       )}
       <span className="icon">{pageRowIcon(page.name, { collection })}</span>
       <span className="page-list-copy">
-        <PageNameLine page={page}>{pageDisplayLabel(page, translate)}</PageNameLine>
-        <span className="sub">{page.route}</span>
+        <PageNameLine page={page}>{pageDisplayLabel(page, translate, props.naming)}</PageNameLine>
+        <span className="sub">{pageDisplayRoute(page, props.naming)}</span>
       </span>
       {selection === undefined && <PageSettingsButton open={() => props.actions.setEditing({ kind: 'page', key: page.path })} />}
     </TreeDragRow>
   );
 }
 
-function FolderRows({
-  name,
-  node,
-  rel,
-  props,
-}: {
-  readonly name: string;
-  readonly node: PageTreeNode;
-  readonly rel: string;
-  readonly props: PageTreeViewProps;
-}) {
+function FolderRows({ node, rel, props }: { readonly node: PageTreeNode; readonly rel: string; readonly props: PageTreeViewProps }) {
   const collapsed = props.collapsed.has(rel);
   const editing = props.editing.kind === 'folder' && props.editing.key === rel;
   const count = countTreePages(node);
   return (
     <React.Fragment>
-      <FolderRow name={name} rel={rel} count={count} collapsed={collapsed} editing={editing} props={props} />
+      <FolderRow rel={rel} count={count} collapsed={collapsed} editing={editing} props={props} />
       {!collapsed && <PageTreeView {...props} node={node} rel={rel} depth={props.depth + 1} />}
     </React.Fragment>
   );
 }
 
 function FolderRow({
-  name,
   rel,
   count,
   collapsed,
   editing,
   props,
 }: {
-  readonly name: string;
   readonly rel: string;
   readonly count: number;
   readonly collapsed: boolean;
@@ -184,6 +172,7 @@ function FolderRow({
   const renamable = can(role, 'page:rename');
   const selection = props.selection;
   const key = rel + '/';
+  const name = pageFolderLabel(rel, props.naming);
   return (
     <TreeDragRow
       className={`list-item folder ${selectionClasses(selection, key)}`}
@@ -212,13 +201,13 @@ function FolderRow({
           checked={selection.selected.has(key)}
           partial={selection.partial.has(key)}
           refusal={undefined}
-          label={translate('pages.select.folderRow', { name: pageFolderDisplayName(name) })}
+          label={translate('pages.select.folderRow', { name })}
         />
       )}
       <FolderGlyph collapsed={collapsed} toggle={selection === undefined ? undefined : () => props.actions.toggleFolder(rel)} />
       <span className="page-list-copy">
-        <span className="label">{pageFolderDisplayName(name)}</span>
-        <span className="sub">/{rel}</span>
+        <span className="label">{name}</span>
+        <span className="sub">/{pageDisplayPath(rel, props.naming)}</span>
       </span>
       {collapsed && count > 0 && <span className="sub folder-count">{translate('pages.folder.count', { count })}</span>}
       {renamable && selection === undefined && <PageRenameButton kind="folder" rename={() => props.actions.setEditing({ kind: 'folder', key: rel })} />}

@@ -16,6 +16,8 @@ export const messages = {
   'pages.injected.from': 'Z {source}',
   'pages.injected.integrations': 'integracje',
   'pages.layout': 'Układ',
+  'pages.name.help': 'Nazwa widoczna w Stacki. Nie zmienia adresu ani tytułu widocznego dla wyszukiwarek.',
+  'pages.name.label': 'Nazwa',
   'pages.new.button': 'Nowa strona',
   'pages.new.create': 'Utwórz stronę',
   'pages.new.nameLabel': 'Nazwa strony (np. „about” lub „blog/post-1”)',

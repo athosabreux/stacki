@@ -11,6 +11,8 @@ export const messages = {
   'pages.injected.from': 'Van {source}',
   'pages.injected.integrations': 'integraties',
   'pages.layout': 'Layout', // same
+  'pages.name.help': 'De naam die Stacki toont. Het adres en de titel voor zoekmachines blijven ongewijzigd.',
+  'pages.name.label': 'Naam',
   'pages.new.button': 'Nieuwe pagina',
   'pages.new.create': 'Pagina maken',
   'pages.new.nameLabel': 'Paginanaam (bijv. "about" of "blog/post-1")',

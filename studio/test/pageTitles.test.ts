@@ -1,4 +1,5 @@
-// Goal: Studio and Desktop use the same inherited titles while preserving route identities.
+// Goal: Studio and Desktop read the same inherited titles while preserving route identities, and call a page by its
+// own name (the one a person gave it, else its file's), never by the title it sends to search engines.
 // Method: scan a temporary alias-based wrapper, validate the HTTP payload and edit live props.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -10,6 +11,7 @@ import { parseProject } from '../src/features/project/projectClient';
 import { livePageTitles, projectPageLabel } from '../src/features/project/pageLabels';
 import { parsePage } from '../src/features/source/source';
 import { ENGLISH_TRANSLATE } from '../vendor/stacki/shared/properties/i18n/englishTranslator';
+import { NO_PAGE_NAMING } from '../vendor/stacki/src/lib/pageName';
 import { LIMITS, PLATFORM_LIMITS } from '../vendor/stacki/shared/core/limits';
 
 const file = 'src/pages/resources.astro';
@@ -38,21 +40,25 @@ import Layout from './Base.astro';
 <Layout title="The Church Resources"><slot /></Layout>`,
     );
     const project = parseProject(await scanProject(root));
-    assert.equal(projectPageLabel(project, file, ENGLISH_TRANSLATE), 'The Church Resources');
+    const titleOf = (read: typeof project) => read.pageMetadata?.find((page) => page.path === file)?.title;
+    assert.equal(titleOf(project), 'The Church Resources');
+    assert.equal(projectPageLabel(project, file, ENGLISH_TRANSLATE, NO_PAGE_NAMING), 'Resources', 'the SEO title is not the page’s name');
+    assert.equal(projectPageLabel(project, file, ENGLISH_TRANSLATE, { ...NO_PAGE_NAMING, names: { 'resources.astro': 'Library' } }), 'Library');
     assert.equal(project.pageMetadata?.[0]?.path, file);
     for (const [props, title] of [
       ['', 'The Church Resources'],
       ['title="Worship Team"', 'Worship Team'],
-      ['title={dynamic}', 'resources'],
-      ['title=""', 'resources'],
-    ]) {
-      const parsed = parsePage(source(props ?? ''));
+      ['title={dynamic}', undefined],
+      ['title=""', undefined],
+    ] as const) {
+      const parsed = parsePage(source(props));
       assert.ok(parsed.editable);
       const updated = livePageTitles(project, file, {
         editable: true,
         nodes: parsed.model.nodes,
       });
-      assert.equal(projectPageLabel(updated, file, ENGLISH_TRANSLATE), title);
+      assert.equal(titleOf(updated), title);
+      assert.equal(projectPageLabel(updated, file, ENGLISH_TRANSLATE, NO_PAGE_NAMING), 'Resources');
       assert.deepEqual(updated.pages, project.pages);
     }
   } finally {
@@ -90,6 +96,6 @@ test('Studio uses shared collection template display names', () => {
     classes: [],
     components: [],
   });
-  assert.equal(projectPageLabel(project, template, ENGLISH_TRANSLATE), 'Spiritual Development Courses Template');
+  assert.equal(projectPageLabel(project, template, ENGLISH_TRANSLATE, NO_PAGE_NAMING), 'Spiritual Development Courses Template');
   assert.deepEqual(project.pages, [template]);
 });

@@ -11,6 +11,8 @@ export const messages = {
   'pages.injected.from': 'Kaynak: {source}',
   'pages.injected.integrations': 'entegrasyonlar',
   'pages.layout': 'Düzen',
+  'pages.name.help': 'Stacki’de görünen ad. Adresi ve arama motorlarının gördüğü başlığı değiştirmez.',
+  'pages.name.label': 'Ad',
   'pages.new.button': 'Yeni sayfa',
   'pages.new.create': 'Sayfa oluştur',
   'pages.new.nameLabel': 'Sayfa adı (örn. "about" veya "blog/post-1")',

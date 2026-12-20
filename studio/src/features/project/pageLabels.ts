@@ -1,5 +1,5 @@
 import { layoutPageTitle } from '../../../vendor/stacki/shared/page/pageTitle';
-import { pageDisplayLabel } from '../../../vendor/stacki/src/lib/pageName';
+import { pageDisplayLabel, type PageNaming } from '../../../vendor/stacki/src/lib/pageName';
 import type { Translator } from '../../../vendor/stacki/shared/properties/i18n/messageRef';
 import type { ParserNode } from '../source/source';
 import { routeFor, type Project } from './projectClient';
@@ -14,9 +14,9 @@ export function projectPages(project: Project) {
   }));
 }
 
-export function projectPageLabel(project: Project, file: string, translate: Translator): string | undefined {
+export function projectPageLabel(project: Project, file: string, translate: Translator, naming: PageNaming): string | undefined {
   const page = projectPages(project).find((entry) => entry.path === file);
-  return page ? pageDisplayLabel(page, translate) : undefined;
+  return page ? pageDisplayLabel(page, translate, naming) : undefined;
 }
 
 export function livePageTitles(project: Project, file: string, model: { readonly editable: boolean; readonly nodes: readonly ParserNode[] }): Project {

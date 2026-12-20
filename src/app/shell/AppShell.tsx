@@ -94,7 +94,7 @@ import { prewarmInstructionsListing } from '../../features/instructions/instruct
 import { prewarmSecretsListing } from '../../features/projectSettings/secretsCache';
 import { prewarmProjectRoles } from '../roles/rolesCache';
 import { prewarmInstalledApps } from '../../features/apps/installedAppsCache';
-import { prewarmPageOrder } from '../../features/pages/pageOrderPersistence';
+import { prewarmPageOrder, usePageNamesSource } from '../../features/pages/pageOrderPersistence';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { rootSwatchScope, SwatchScopeContext } from '../../features/style/model/computedColor';
 import { useSharedVars } from '../../features/style/sharedVars';
@@ -142,6 +142,8 @@ export function AppShell({ app }: { readonly app: ShellView }) {
   useEffect(() => prewarmSelectorReport(projectPath), [projectPath]);
   // The site's languages and the one the canvas shows, for the switcher and for text edited per language.
   useCanvasLocalesSource(projectPath, app.liveUrl);
+  // The names a person gave the project's pages, for every list that names one, whether or not the Pages panel is open.
+  usePageNamesSource(projectPath);
   // The style panel's font picker lists astro.config's fonts and offers "Add a font" (src/lib/siteFonts.ts).
   const { setLeftTab } = app;
   useEffect(() => {
@@ -865,7 +867,7 @@ export function PagesTab({ app }: { readonly app: ShellView }) {
       }}
       onRenameFolder={app.onRenamePageFolder}
       bulkRemove={bulkRemove}
-      renderPageSettings={(page, close) => <DesktopPageSettings app={app} page={page} close={close} />}
+      renderPageSettings={(page, close, name) => <DesktopPageSettings app={app} page={page} name={name} close={close} />}
     />
   );
 }

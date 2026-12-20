@@ -15,18 +15,20 @@ import { addRenderingAdapter, planRenderingAdapter, setPageRendering } from '../
 import { revertPageSettings } from '../../ipc/pageSettingsBridge';
 import { useTranslate } from '../../lib/i18n/useTranslate';
 import { pageDisplayLabel } from '../../lib/pageName';
+import { usePageNaming } from '../../lib/pageNamingStore';
 import type { ShellView } from '../App';
 
 /** Undefined for a scan from an older host, which says nothing about rendering: the section is left out. */
 export function useDesktopRenderingHost(app: ShellView, page: ScanPage): PageRenderingHost | undefined {
   const translate = useTranslate();
+  const naming = usePageNaming();
   const projectPath = app.project.path;
   const project = app.scan.rendering;
   return useMemo(() => {
     if (project === undefined) {
       return undefined;
     }
-    const name = pageDisplayLabel(page, translate);
+    const name = pageDisplayLabel(page, translate, naming);
     // Writes are made after the editor's own pending save, so the page file main reads is the one on screen.
     const recorded = async (said: { readonly done: string; readonly label: TypedMessageRef }, write: () => Promise<Result<PageSettingsApplied>>) => {
       await app.flushSave();
@@ -70,5 +72,5 @@ export function useDesktopRenderingHost(app: ShellView, page: ScanPage): PageRen
       drawDiff: (file: AdapterPlanFile) => <DiffView diff={{ path: file.file, oldText: file.before, newText: file.after }} projectPath="" size="compact" />,
     };
     return host;
-  }, [app, page, project, projectPath, translate]);
+  }, [app, naming, page, project, projectPath, translate]);
 }

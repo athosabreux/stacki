@@ -13,7 +13,7 @@ import type { PageOrder } from '../../../shared/properties/pageOrder';
 import { isHomePage } from '../../../shared/properties/pageSettings';
 import type { PageBulkRemoveRequest } from '../../../shared/properties/pageBulkRemove';
 import { orderedPageTree } from './pageTreeOrder';
-import type { PageTreeNode } from './pageTree';
+import { NO_HIDDEN_FOLDERS, type HiddenFolders, type PageTreeNode } from './pageTree';
 
 /** Why a page cannot be ticked: the homepage is the only page Page settings refuses to delete. */
 export type SelectionRefusal = 'homepage';
@@ -38,12 +38,16 @@ export type Selection = ReadonlySet<string>;
 export const NO_SELECTION: Selection = new Set();
 
 /** The index of a page tree: built once per scan, so ticking never walks the tree. */
-export function buildSelectionIndex(root: PageTreeNode): SelectionIndex {
+export function buildSelectionIndex(root: PageTreeNode, hidden: HiddenFolders = NO_HIDDEN_FOLDERS): SelectionIndex {
   const children = new Map<string, string[]>();
   const pages = new Set<string>();
   const refused = new Map<string, SelectionRefusal>();
   const folders: Array<{ readonly key: string; readonly depth: number }> = [];
-  const pending: Array<{ readonly node: PageTreeNode; readonly rel: string; readonly depth: number }> = [{ node: root, rel: '', depth: 0 }];
+  // `row` says whether the folder has a row of its own: one the panel does not draw (hiddenPageFolders) is no row to
+  // tick, and what is inside it is ticked at the level it is drawn on.
+  const pending: Array<{ readonly node: PageTreeNode; readonly rel: string; readonly depth: number; readonly row: boolean }> = [
+    { node: root, rel: '', depth: 0, row: false },
+  ];
   for (let index = 0; index < pending.length; index++) {
     assert(pending.length <= BOUNDARY_LIMITS.itemsMax, 'Page selection: directory count exceeds limit');
     const current = pending[index];
@@ -58,11 +62,15 @@ export function buildSelectionIndex(root: PageTreeNode): SelectionIndex {
     }
     for (const [name, child] of current.node.directories) {
       const rel = current.rel ? `${current.rel}/${name}` : name;
-      keys.push(rel + '/');
-      folders.push({ key: rel + '/', depth: current.depth + 1 });
-      pending.push({ node: child, rel, depth: current.depth + 1 });
+      if (current.rel === '' && hidden.has(name)) {
+        pending.push({ node: child, rel, depth: current.depth, row: false });
+      } else {
+        keys.push(rel + '/');
+        folders.push({ key: rel + '/', depth: current.depth + 1 });
+        pending.push({ node: child, rel, depth: current.depth + 1, row: true });
+      }
     }
-    if (current.rel) {
+    if (current.row) {
       children.set(current.rel + '/', keys);
     }
   }
@@ -73,7 +81,12 @@ export function buildSelectionIndex(root: PageTreeNode): SelectionIndex {
 }
 
 /** The rows a person sees, top to bottom: the tree as drawn (collapsed folders hide their pages). */
-export function visibleTreeRows(root: PageTreeNode, order: PageOrder, collapsed: ReadonlySet<string>): readonly SelectionRow[] {
+export function visibleTreeRows(
+  root: PageTreeNode,
+  order: PageOrder,
+  collapsed: ReadonlySet<string>,
+  hidden: HiddenFolders = NO_HIDDEN_FOLDERS,
+): readonly SelectionRow[] {
   type Work = { readonly kind: 'row'; readonly row: SelectionRow } | { readonly kind: 'directory'; readonly node: PageTreeNode; readonly rel: string };
   const rows: SelectionRow[] = [];
   // Last in, first out: each directory's entries go on in reverse, with a folder's contents beneath its own row, so
@@ -86,7 +99,7 @@ export function visibleTreeRows(root: PageTreeNode, order: PageOrder, collapsed:
     if (work.kind === 'row') {
       rows.push(work.row);
     } else {
-      for (const entry of [...orderedPageTree(work.node, work.rel, order)].reverse()) {
+      for (const entry of [...orderedPageTree(work.node, work.rel, order, hidden)].reverse()) {
         if (entry.kind === 'folder') {
           const rel = entry.key.slice(0, -1);
           if (!collapsed.has(rel)) {

@@ -11,6 +11,8 @@ export const messages = {
   'pages.injected.from': '{source}에서',
   'pages.injected.integrations': '통합',
   'pages.layout': '레이아웃',
+  'pages.name.help': 'Stacki에 표시되는 이름입니다. 주소와 검색 엔진용 제목은 바뀌지 않습니다.',
+  'pages.name.label': '이름',
   'pages.new.button': '새 페이지',
   'pages.new.create': '페이지 만들기',
   'pages.new.nameLabel': '페이지 이름(예: "about" 또는 "blog/post-1")',

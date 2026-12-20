@@ -39,6 +39,7 @@ import { ResultSitemap } from './ResultSitemap';
 import type { SitemapContext } from './sitemapChanges';
 import { SitemapEmpty } from './SitemapEmpty';
 import { pageFacts } from './sitemapFacts';
+import { usePageNaming } from '../../lib/pageNamingStore';
 import { SitemapFileDialog } from './SitemapFileView';
 import { SitemapHeader, type SitemapFacts, type SitemapSourceChip } from './SitemapHeader';
 import { resultItems } from './sitemapRows';
@@ -339,7 +340,8 @@ export default function SitemapEditor({ host, pages = NO_PAGES }: { readonly hos
   const [names, setNames] = useState<RowNames>(() => rememberedNames(host.project));
   const nowMs = useNow();
   const seoPages = editor.load.kind === 'ready' ? editor.load.state.pages : undefined;
-  const facts = useMemo(() => pageFacts(translate, { pages: seoPages ?? [], scan: pages.scan }), [translate, seoPages, pages.scan]);
+  const naming = usePageNaming();
+  const facts = useMemo(() => pageFacts(translate, { pages: seoPages ?? [], scan: pages.scan, naming }), [translate, seoPages, pages.scan, naming]);
   if (editor.load.kind === 'loading') {
     return <SeoSkeleton />;
   }

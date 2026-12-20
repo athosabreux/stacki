@@ -1,7 +1,8 @@
 import type { ScanPage } from '../../../shared/properties/projectScan';
 import { assert } from '../../../shared/core/assert';
 import { BOUNDARY_LIMITS, pathText, record } from '../../../shared/core/boundary';
-import { pageSegments } from '../../lib/pageName';
+import { localeFolderOf, pageSegments, type PageNaming } from '../../lib/pageName';
+import { pageOrderParent } from '../../../shared/properties/pageOrder';
 
 export interface PageTreePage extends ScanPage {
   readonly base: string;
@@ -35,6 +36,46 @@ export function buildPageTree(pages: readonly ScanPage[], folders: readonly stri
     directory.pages.push({ ...page, base });
   }
   return root;
+}
+
+/**
+ * The top-level folders the panel does not draw: those that only stand for the site's language (`[...lang]`, `en`;
+ * localeFolderOf in src/lib/pageName.ts). Their pages and folders are listed at the top level, among the pages
+ * around them. Only the drawing changes: every key, drag and move still uses the real path.
+ */
+export type HiddenFolders = ReadonlySet<string>;
+
+export const NO_HIDDEN_FOLDERS: HiddenFolders = new Set();
+
+export function hiddenPageFolders(tree: PageTreeNode, naming: Pick<PageNaming, 'locales'>): HiddenFolders {
+  const hidden = new Set<string>();
+  for (const name of tree.directories.keys()) {
+    if (localeFolderOf(name, naming) === name) {
+      hidden.add(name);
+    }
+  }
+  return hidden;
+}
+
+/** The folder whose level of the panel shows the page or folder at `key` (`''`: the top level), as the panel draws it. */
+export function pageLevelOf(key: string, hidden: HiddenFolders): string {
+  const parent = pageOrderParent(key).replace(/\/$/, '');
+  return hidden.has(parent) ? '' : parent;
+}
+
+/**
+ * Where a page dropped on a level of the panel goes. A folder row takes it into that folder. The top level is the
+ * pages folder itself, except for a page that lives under a folder the panel does not draw: its top level is that
+ * folder, so dropping it there moves it up inside the folder and never out of it. Moved out, a page built once for
+ * every language (`[...lang]/about.astro`) would lose all but one of its addresses.
+ */
+export function pageDropDirectory(page: string, level: string, hidden: HiddenFolders): string {
+  if (level !== '') {
+    return level;
+  }
+  const first = pageSegments(page)[0];
+  assert(first !== undefined, 'Page tree: a page path has a first segment');
+  return hidden.has(first) && page.includes('/') ? first : '';
 }
 
 export function countTreePages(node: PageTreeNode): number {

@@ -1,7 +1,7 @@
 import { assert } from '../../../shared/core/assert';
 import { LIMITS } from '../../../shared/core/limits';
 import type { ScanPage } from '../../../shared/properties/projectScan';
-import { pageDisplayLabel } from '../../lib/pageName';
+import { NO_PAGE_NAMING, pageDisplayLabel, type PageNaming } from '../../lib/pageName';
 import { NO_ROUTE_LOCALES, routeFitsPattern } from '../../lib/routePattern';
 import { ENGLISH_TRANSLATE } from '../../../shared/properties/i18n/englishTranslator';
 import type { Translator } from '../../../shared/properties/i18n/messageRef';
@@ -33,9 +33,13 @@ export interface LinkPageOption {
 // The Page tab lists pages exactly as the Pages panel does, so a page has one
 // name in the app: the panel's name over the panel's route. A file name here
 // would make `index` and "Home" read as two different pages.
-export function linkPageOptions(pages: readonly LinkPage[], translate: Translator = ENGLISH_TRANSLATE): readonly LinkPageOption[] {
+export function linkPageOptions(
+  pages: readonly LinkPage[],
+  translate: Translator = ENGLISH_TRANSLATE,
+  naming: PageNaming = NO_PAGE_NAMING,
+): readonly LinkPageOption[] {
   assert(pages.length <= LIMITS.scanEntriesMax, 'linkPageOptions: page limit exceeded');
-  return pages.map((page) => ({ value: page.route, label: pageDisplayLabel(page, translate), description: page.route }));
+  return pages.map((page) => ({ value: page.route, label: pageDisplayLabel(page, translate, naming), description: page.route }));
 }
 
 export function detectLinkType(text: string, context: LinkTypeContext): LinkType {

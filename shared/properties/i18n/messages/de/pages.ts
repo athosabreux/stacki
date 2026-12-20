@@ -11,6 +11,8 @@ export const messages = {
   'pages.injected.from': 'Von {source}',
   'pages.injected.integrations': 'Integrationen',
   'pages.layout': 'Layout', // same
+  'pages.name.help': 'So heißt dieser Eintrag in Stacki. Die Adresse und der Titel für Suchmaschinen bleiben unverändert.',
+  'pages.name.label': 'Name', // same
   'pages.new.button': 'Neue Seite',
   'pages.new.create': 'Seite erstellen',
   'pages.new.nameLabel': 'Seitenname (z. B. „about“ oder „blog/post-1“)',

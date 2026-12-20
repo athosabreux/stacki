@@ -11,6 +11,8 @@ export const messages = {
   'pages.injected.from': '{source} से',
   'pages.injected.integrations': 'इंटीग्रेशन',
   'pages.layout': 'लेआउट',
+  'pages.name.help': 'Stacki में दिखने वाला नाम। इससे पता या सर्च इंजन को दिखने वाला शीर्षक नहीं बदलता।',
+  'pages.name.label': 'नाम',
   'pages.new.button': 'नया पेज',
   'pages.new.create': 'पेज बनाएँ',
   'pages.new.nameLabel': 'पेज का नाम (जैसे "about" या "blog/post-1")',

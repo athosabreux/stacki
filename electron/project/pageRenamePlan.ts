@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { assert } from '../../shared/core/assert';
 import { ok, type Result } from '../../shared/core/result';
-import { parsePageOrder } from '../../shared/properties/pageOrder';
+import { movePageOrderKeys, parsePageOrder } from '../../shared/properties/pageOrder';
 import { renamedPagePath, type PageRename } from '../../shared/properties/pageRename';
 import { pageRenameConflicts } from './pageRenameConflicts';
 import { isRenameTextCandidate, pageRenameInventoryWork, readRenameText } from './pageRenameInventory';
@@ -99,13 +99,12 @@ export function planPageRenameSliced(
 
 function renameOrder(source: string, change: PageRename): string {
   const input: unknown = JSON.parse(source);
-  const order = parsePageOrder(input);
-  const entries = order.entries.map((key) => {
+  // Revalidation catches stale metadata that would otherwise merge two identities. A page's or folder's name follows it.
+  const order = movePageOrderKeys(parsePageOrder(input), (key) => {
     const folder = key.endsWith('/');
     return renamedPagePath(folder ? key.slice(0, -1) : key, change) + (folder ? '/' : '');
   });
-  // Revalidation catches stale metadata that would otherwise merge two identities.
-  return JSON.stringify(parsePageOrder({ ...order, entries }), undefined, 2) + '\n';
+  return JSON.stringify(order, undefined, 2) + '\n';
 }
 
 // The site origins a rename must treat as internal: only the config files name them.

@@ -17,7 +17,7 @@ import { isRenameTextCandidate, pageRenameInventoryWork, readRenameText } from '
 import { renameOrigins } from '../project/pageRenamePlan';
 import { renamePageLinks } from '../project/pageRenameLinks';
 import type { FileChange, RelocationStep } from '../project/pageRelocationWrite';
-import { changedLines, isConfigFile, routeMentions, summaryOf } from './pageSettingsPlan';
+import { changedLines, forgottenNames, isConfigFile, routeMentions, summaryOf } from './pageSettingsPlan';
 
 export interface BulkRemovePlan {
   readonly step: RelocationStep;
@@ -67,7 +67,10 @@ export function* planBulkRemoveWork(root: string, request: PageBulkRemoveRequest
     impact: summaryOf({ texts: [], files, links: impact.links, reviews: impact.reviews }),
   };
   assert(summary.impact.moves.length === 0, 'A deletion moves no file');
-  return ok({ step: { root, texts: [], files, folders: { made: [], removed } }, summary });
+  // The names of what goes leave `.stacki/pages.json` in the same step (pageSettingsPlan.ts, forgottenNames).
+  const deleted = new Set([...pages, ...folders.map((folder) => folder + '/')]);
+  const forgotten = forgottenNames(root, (key) => deleted.has(key));
+  return ok({ step: { root, texts: forgotten, files, folders: { made: [], removed } }, summary });
 }
 
 interface Targets {

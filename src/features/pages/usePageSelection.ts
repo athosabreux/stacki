@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PageOrder } from '../../../shared/properties/pageOrder';
 import type { ScanPage } from '../../../shared/properties/projectScan';
-import type { PageTreeNode } from './pageTree';
+import type { HiddenFolders, PageTreeNode } from './pageTree';
 import {
   buildSelectionIndex,
   NO_SELECTION,
@@ -38,6 +38,8 @@ export interface PageSelectionModel {
 
 export function usePageSelection(input: {
   readonly tree: PageTreeNode;
+  /** The top-level folders the panel does not draw: no rows to tick, their pages ticked at the top level. */
+  readonly hidden: HiddenFolders;
   readonly order: PageOrder;
   readonly collapsed: ReadonlySet<string>;
   readonly searchResults: readonly ScanPage[] | undefined;
@@ -45,14 +47,14 @@ export function usePageSelection(input: {
   const [active, setActive] = useState(false);
   const [selected, setSelected] = useState<Selection>(NO_SELECTION);
   const anchor = useRef<string | undefined>(undefined);
-  const index = useMemo(() => buildSelectionIndex(input.tree), [input.tree]);
+  const index = useMemo(() => buildSelectionIndex(input.tree, input.hidden), [input.hidden, input.tree]);
   // Rows are only needed while selecting: a panel that is not in the mode builds none.
   const rows = useMemo<readonly SelectionRow[]>(() => {
     if (!active) {
       return [];
     }
-    return input.searchResults === undefined ? visibleTreeRows(input.tree, input.order, input.collapsed) : pageSelectionRows(input.searchResults);
-  }, [active, input.collapsed, input.order, input.searchResults, input.tree]);
+    return input.searchResults === undefined ? visibleTreeRows(input.tree, input.order, input.collapsed, input.hidden) : pageSelectionRows(input.searchResults);
+  }, [active, input.collapsed, input.hidden, input.order, input.searchResults, input.tree]);
   const partial = useMemo(() => partialFolders(index, selected), [index, selected]);
 
   useEffect(() => {

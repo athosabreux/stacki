@@ -36,7 +36,7 @@ import {
 import Menu, { useMenuTrigger, type MenuEntry } from '../../ui/Menu';
 import { renderingModeIcon } from '../../ui/renderingModeIcon';
 import TipAnchor from '../../ui/TipAnchor';
-import { factOf, rowIcon, rowTitle, type PageFacts, type RowIcon } from './sitemapFacts';
+import { factOf, folderTitle, rowIcon, rowTitle, type PageFacts, type RowIcon } from './sitemapFacts';
 import { pageTotal, writtenPath } from './sitemapRows';
 import { markedParts, splitPath } from './sitemapSearch';
 import { folderState, pageMatches, type FolderRow, type PageItem, type PageRow } from './sitemapTree';
@@ -436,7 +436,11 @@ export function FolderLine(props: { readonly row: FolderRow; readonly open: bool
   const state = folderState(row.pages);
   const path = `${row.path}/`;
   const index = row.index;
-  const title = (index === undefined ? undefined : rowTitle(tools.facts, index)) ?? pageFolderDisplayName(splitPath(path).last.replace(/\/$/, ''));
+  // The folder's own page names the row; else the name a person gave the pages folder; else one made from the address.
+  const title =
+    (index === undefined ? undefined : rowTitle(tools.facts, index)) ??
+    folderTitle(tools.facts, path) ??
+    pageFolderDisplayName(splitPath(path).last.replace(/\/$/, ''));
   const out = state === 'out' || index?.listed === 'out';
   return (
     <div

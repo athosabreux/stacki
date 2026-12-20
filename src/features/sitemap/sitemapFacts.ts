@@ -9,7 +9,8 @@ import { routeMatcher } from '../../../shared/properties/seo/sitemap/sitemapRout
 import { rulePath } from '../../../shared/properties/seo/sitemap/sitemapRules';
 import type { ScanPage } from '../../../shared/properties/projectScan';
 import type { Translator } from '../../lib/i18n/localeContext';
-import { pageDisplayLabel } from '../../lib/pageName';
+import { localeFolderOf, pageDisplayLabel, pageDisplayPath, type PageNaming } from '../../lib/pageName';
+import { isLocaleParameter } from '../../lib/routePattern';
 import type { PageItem } from './sitemapTree';
 
 const PAGES_FOLDER = 'src/pages/';
@@ -26,11 +27,16 @@ export interface PageFacts {
   readonly byPath: ReadonlyMap<string, PageFact>;
   /** Files that make many pages, by the address pattern they answer. */
   readonly routes: readonly { readonly matches: (path: string) => boolean; readonly fact: PageFact }[];
+  /** The names a person gave folders of pages, by the address the folder stands for (`/blog`). */
+  readonly folders: ReadonlyMap<string, string>;
 }
 
-export const NO_FACTS: PageFacts = { byPath: new Map(), routes: [] };
+export const NO_FACTS: PageFacts = { byPath: new Map(), routes: [], folders: new Map() };
 
-export function pageFacts(translate: Translator, input: { readonly pages: readonly SeoPage[]; readonly scan: readonly ScanPage[] }): PageFacts {
+export function pageFacts(
+  translate: Translator,
+  input: { readonly pages: readonly SeoPage[]; readonly scan: readonly ScanPage[]; readonly naming: PageNaming },
+): PageFacts {
   if (input.scan.length === 0) {
     return NO_FACTS;
   }
@@ -43,14 +49,36 @@ export function pageFacts(translate: Translator, input: { readonly pages: readon
     if (scanned === undefined) {
       continue;
     }
-    const fact = { title: pageDisplayLabel(scanned, translate), server: scanned.rendering === 'server', page: scanned };
+    const fact = { title: pageDisplayLabel(scanned, translate, input.naming), server: scanned.rendering === 'server', page: scanned };
     byPath.set(rulePath(page.path), fact);
     if (page.kind === 'dynamic') {
       routes.push({ matches: routeMatcher(page.path), fact });
     }
   }
   assert(byPath.size <= input.pages.length, 'One fact per page at most');
-  return { byPath, routes };
+  return { byPath, routes, folders: namedFolders(input.naming) };
+}
+
+// A folder of pages is a folder of addresses too, where its path has no parameter: `blog/` is `/blog`. The folder a
+// site routes its languages through is no part of an address (`[...lang]/blog/` is `/blog` as well).
+function namedFolders(naming: PageNaming): ReadonlyMap<string, string> {
+  const folders = new Map<string, string>();
+  for (const [key, name] of Object.entries(naming.names)) {
+    if (key.endsWith('/')) {
+      const rel = key.slice(0, -1);
+      const hidden = localeFolderOf(rel, naming);
+      const shown = hidden !== undefined && isLocaleParameter(hidden) ? pageDisplayPath(rel, naming) : rel;
+      if (shown !== '' && !shown.includes('[')) {
+        folders.set(`/${shown}`, name);
+      }
+    }
+  }
+  return folders;
+}
+
+/** What a folder row is called when the folder has no page of its own: the name given to the pages folder at that address, if any. */
+export function folderTitle(facts: PageFacts, path: string): string | undefined {
+  return facts.folders.get(rulePath(path));
 }
 
 /** The fact for a row's page: its own, or for a page made from content, its file's. */

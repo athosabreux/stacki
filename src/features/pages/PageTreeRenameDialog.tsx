@@ -1,6 +1,7 @@
 import type { ScanPage, ScanResult } from '../../../shared/properties/projectScan';
 import type { PageRename } from '../../../shared/properties/pageRename';
 import { RenamePageDialog } from './RenamePageDialog';
+import type { PageNameHost } from './PageNameField';
 import type { PageEditing } from './PageTreeView';
 import { buildPageTree, collectPageTreeDirectories } from './pageTree';
 
@@ -8,11 +9,14 @@ export function PageTreeRenameDialog({
   editing,
   scan,
   save,
+  nameHost,
   close,
 }: {
   readonly editing: PageEditing;
   readonly scan: Pick<ScanResult, 'pages' | 'pageFolders'>;
   readonly save: (change: PageRename) => Promise<void>;
+  /** The Name field of the page or folder at an order key (`about.astro`, `blog/`). */
+  readonly nameHost: (key: string) => PageNameHost;
   readonly close: () => void;
 }) {
   if (editing.kind === 'none') {
@@ -29,6 +33,7 @@ export function PageTreeRenameDialog({
       item={item}
       inventory={{ pages: scan.pages.map((page) => page.name), folders }}
       save={save}
+      naming={nameHost(item.kind === 'folder' ? item.from + '/' : item.from)}
       close={close}
     />
   );

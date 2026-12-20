@@ -42,7 +42,7 @@ assert.ok(has<typeof TreeModule>('visibleRows')(treeModule));
 const { buildStep } = buildModule;
 const { withKeptBuild, stampedBuild } = generatedModule;
 const { originTag } = choiceModule;
-const { pageFacts, rowIcon, rowTitle, withFacts, factOf } = factsModule;
+const { pageFacts, rowIcon, rowTitle, withFacts, factOf, folderTitle } = factsModule;
 const { markedParts, splitPath } = searchModule;
 const { treeRows, visibleRows } = treeModule;
 
@@ -130,6 +130,11 @@ test('each row leads with its kind’s icon and is named as the Pages panel name
       scan('live.astro', { rendering: 'server' }),
       scan('vets/[slug].astro', { rendering: 'server' }),
     ],
+    // A page is called what a person named it, else after its file; never by the title it sends to search engines.
+    naming: {
+      names: { 'live.astro': 'Live stream', 'vets/': 'Our vets', '[...lang]/care/': 'Care', '[area]/': 'Area', 'en/': 'English' },
+      locales: { folders: [] },
+    },
   });
   const item = (
     path: string,
@@ -142,8 +147,15 @@ test('each row leads with its kind’s icon and is named as the Pages panel name
   assert.equal(rowIcon(item('/extra', { origin: 'extra' })), 'link');
   assert.equal(rowIcon(item('/whatever')), 'page', 'a page the list knows nothing of draws as a page');
   assert.equal(rowTitle(facts, item('/')), 'ui.page.home');
-  assert.equal(rowTitle(facts, item('/book')), 'Book a visit', 'the title the Pages panel shows');
-  assert.equal(rowTitle(facts, item('/about')), 'about', 'no title: the file’s name, as the Pages panel does');
+  assert.equal(rowTitle(facts, item('/live')), 'Live stream', 'the name the Pages panel shows');
+  assert.equal(rowTitle(facts, item('/book')), 'Book', 'not the SEO title: the file’s name, as the Pages panel does');
+  assert.equal(rowTitle(facts, item('/about')), 'About');
+  // A folder row with no page of its own takes the name given to the pages folder at that address.
+  assert.equal(folderTitle(facts, '/vets/'), 'Our vets');
+  assert.equal(folderTitle(facts, '/care/'), 'Care', 'the folder a site routes its languages through is no part of the address');
+  assert.equal(folderTitle(facts, '/en/'), 'English', 'a folder named like a language is an address like any other');
+  assert.equal(folderTitle(facts, '/[area]/'), undefined, 'a parameter folder stands for no one address');
+  assert.equal(folderTitle(facts, '/services/'), undefined);
   assert.equal(rowTitle(facts, item('/elsewhere')), undefined, 'a page the scan does not know keeps its path');
   assert.equal(rowTitle(facts, item('/vets/ann', { fromRoute: true })), undefined, 'one page of many made from content has no title of its own');
   const joined = withFacts(
@@ -160,7 +172,11 @@ test('each row leads with its kind’s icon and is named as the Pages panel name
   );
   assert.equal(joined[2]?.route?.pages[0]?.server, true, 'a page made from content is built as its file is');
   assert.equal(factOf(facts, item('/vets/bo'))?.server, true);
-  assert.deepEqual(withFacts([item('/live')], pageFacts(translate, { pages, scan: [] })), [item('/live')], 'no scan: the rows as they are');
+  assert.deepEqual(
+    withFacts([item('/live')], pageFacts(translate, { pages, scan: [], naming: { names: {}, locales: { folders: [] } } })),
+    [item('/live')],
+    'no scan: the rows as they are',
+  );
 });
 
 test('a search keeps the tree and cuts each name where it matched', () => {

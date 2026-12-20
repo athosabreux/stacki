@@ -135,3 +135,33 @@ test('a thousand pages tick at once, and each click is one set operation', () =>
   const elapsedMsMax = 500 * measureSpeedFactor();
   assert.ok(elapsedMs < elapsedMsMax, `select all and a click on a thousand pages took ${elapsedMs}ms`);
 });
+
+test('a folder the panel does not draw is no row to tick: its pages are ticked at the top level, one by one', () => {
+  // `[...lang]/` only stands for the site's language. Ticking everything in it must not ask for the folder itself.
+  const names = ['[...lang]/about.astro', '[...lang]/faq.astro', '[...lang]/apartment/a.astro', '[...lang]/apartment/b.astro', 'kit.astro'];
+  const root = tree.buildPageTree(names.map(page), []);
+  const hidden = new Set(['[...lang]']);
+  const index = model.buildSelectionIndex(root, hidden);
+  const rows = model.visibleTreeRows(root, EMPTY_ORDER, new Set(), hidden);
+  assert.deepEqual(
+    rows.map((row) => row.key),
+    ['[...lang]/apartment/', '[...lang]/apartment/a.astro', '[...lang]/apartment/b.astro', '[...lang]/about.astro', '[...lang]/faq.astro', 'kit.astro'],
+  );
+  assert.equal(index.children.has('[...lang]/'), false);
+  assert.deepEqual(index.folders, ['[...lang]/apartment/']);
+  const all = model.selectAllRows(index, model.NO_SELECTION, rows);
+  assert.equal(all.has('[...lang]/'), false, 'the hidden folder is never ticked');
+  assert.deepEqual(model.selectionTargets(all), {
+    pages: ['[...lang]/about.astro', '[...lang]/faq.astro', 'kit.astro'],
+    folders: ['[...lang]/apartment'],
+  });
+  assert.equal(model.selectionCount(all), 4, 'the bar counts the rows ticked');
+  // Collapsed, the folder inside it hides its pages as any folder does.
+  const collapsed = model.visibleTreeRows(root, EMPTY_ORDER, new Set(['[...lang]/apartment']), hidden);
+  assert.deepEqual(
+    collapsed.map((row) => row.key),
+    ['[...lang]/apartment/', '[...lang]/about.astro', '[...lang]/faq.astro', 'kit.astro'],
+  );
+  // Without the hint the folder is a row like any other.
+  assert.equal(model.buildSelectionIndex(root).children.has('[...lang]/'), true);
+});

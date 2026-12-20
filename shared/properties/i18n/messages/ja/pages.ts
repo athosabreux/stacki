@@ -11,6 +11,8 @@ export const messages = {
   'pages.injected.from': '{source}から',
   'pages.injected.integrations': 'インテグレーション',
   'pages.layout': 'レイアウト',
+  'pages.name.help': 'Stacki で表示される名前です。アドレスや検索エンジン向けのタイトルは変わりません。',
+  'pages.name.label': '名前',
   'pages.new.button': '新規ページ',
   'pages.new.create': 'ページを作成',
   'pages.new.nameLabel': 'ページ名（例：「about」や「blog/post-1」）',

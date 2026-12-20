@@ -11,11 +11,14 @@ import { err, ok, type Result } from '../../../shared/core/result';
 import { pageExtension } from './pageTree';
 import type { Described, Translator } from '../../../shared/properties/i18n/messageRef';
 import { stripPageExtension } from '../../lib/pageName';
+import { PageNameInput, pageNameChanged, pageNameChoice, type PageNameHost } from './PageNameField';
 
 export interface RenamePageDialogProps {
   readonly item: Pick<PageRename, 'kind' | 'from'>;
   readonly inventory: RenameInventory;
   readonly save: (change: PageRename) => Promise<void>;
+  /** The Name of the page or folder, a field above its URL name; absent where the host keeps no names. */
+  readonly naming?: PageNameHost | undefined;
   readonly close: () => void;
 }
 type SaveState = { readonly kind: 'idle' } | { readonly kind: 'saving' } | { readonly kind: 'error'; readonly problem: Described };
@@ -53,6 +56,15 @@ function RenameFields({ model }: { readonly model: ReturnType<typeof useRenameDi
   const id = useId();
   return (
     <div className="modal-body">
+      {model.naming !== undefined && (
+        <PageNameInput
+          className="page-name-row"
+          value={model.label}
+          fallback={model.naming.fallback}
+          disabled={model.busy || model.naming.disabled}
+          change={model.changeLabel}
+        />
+      )}
       <label htmlFor={id}>{translate('pages.rename.urlName')}</label>
       <input
         id={id}
@@ -69,9 +81,10 @@ function RenameFields({ model }: { readonly model: ReturnType<typeof useRenameDi
     </div>
   );
 }
-function useRenameDialog({ item, inventory, save, close }: RenamePageDialogProps, translate: Translator) {
+function useRenameDialog({ item, inventory, save, naming, close }: RenamePageDialogProps, translate: Translator) {
   const base = item.from.split('/').at(-1) ?? '';
   const [name, setName] = useState(item.kind === 'page' ? stripPageExtension(base) : base);
+  const [label, setLabel] = useState(naming === undefined ? '' : (naming.custom ?? naming.fallback));
   const translateDescribed = useTranslateDescribed();
   const [state, setState] = useState<SaveState>({ kind: 'idle' });
   const pending = useRef(false);
@@ -80,7 +93,12 @@ function useRenameDialog({ item, inventory, save, close }: RenamePageDialogProps
   const error = !valid.ok ? translateDescribed(valid.error) : state.kind === 'error' ? translateDescribed(state.problem) : '';
   const failure = state.kind === 'error' ? translateDescribed(state.problem) : undefined;
   const busy = state.kind === 'saving';
-  const canApply = !busy && valid.ok && parsed.ok && parsed.value.to !== item.from;
+  // The two fields are two changes: the URL name moves files, the Name is only what the panel calls it.
+  const moves = valid.ok && parsed.ok && parsed.value.to !== item.from;
+  const renames = naming !== undefined && !naming.disabled && pageNameChanged(label, naming);
+  // A URL name left as it was is not judged: only the Name is being changed.
+  const urlStands = parsed.ok && parsed.value.to === item.from;
+  const canApply = !busy && (moves || (renames && urlStands));
   const submit = async () => {
     if (pending.current || !canApply || !parsed.ok) {
       // Enter on a refused name: the field already wears the error look, so the reason arrives once as a toast.
@@ -92,7 +110,16 @@ function useRenameDialog({ item, inventory, save, close }: RenamePageDialogProps
     pending.current = true;
     setState({ kind: 'saving' });
     try {
-      await save(parsed.value);
+      // The Name is saved first, under the path the folder still has: the move then takes the name along with the files.
+      const named = renames && naming !== undefined ? await naming.save(pageNameChoice(label, naming.fallback)) : true;
+      if (!named) {
+        // The names file could not be written; the Pages panel says why, and the dialog stays for another try.
+        setState({ kind: 'idle' });
+        return;
+      }
+      if (moves) {
+        await save(parsed.value);
+      }
       close();
     } catch (problem: unknown) {
       // A refusal that names a catalog sentence shows in the language on screen; anything else shows as received.
@@ -105,7 +132,11 @@ function useRenameDialog({ item, inventory, save, close }: RenamePageDialogProps
     setName(value);
     setState({ kind: 'idle' });
   };
-  return { name, change, error, failure, busy, canApply, submit };
+  const changeLabel = (value: string) => {
+    setLabel(value);
+    setState({ kind: 'idle' });
+  };
+  return { name, change, label, changeLabel, naming, error, failure, busy, canApply, submit };
 }
 function renameCandidate(item: Pick<PageRename, 'kind' | 'from'>, name: string, translate: Translator): Result<PageRename> {
   const clean = name.trim();

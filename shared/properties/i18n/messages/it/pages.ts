@@ -11,6 +11,8 @@ export const messages = {
   'pages.injected.from': 'Da {source}',
   'pages.injected.integrations': 'integrazioni',
   'pages.layout': 'Layout', // same
+  'pages.name.help': 'Il nome mostrato in Stacki. Non cambia l’indirizzo né il titolo visto dai motori di ricerca.',
+  'pages.name.label': 'Nome',
   'pages.new.button': 'Nuova pagina',
   'pages.new.create': 'Crea pagina',
   'pages.new.nameLabel': 'Nome della pagina (ad es. "about" o "blog/post-1")',

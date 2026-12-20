@@ -15,6 +15,7 @@ import type { PageNode } from '../../../shared/page/pageNodeTypes';
 import type { Translator } from '../../lib/i18n/localeContext';
 import { useTranslate } from '../../lib/i18n/useTranslate';
 import { pageDisplayLabel } from '../../lib/pageName';
+import { currentPageNaming } from '../../lib/pageNamingStore';
 import { projectRelativePath } from '../../lib/projectPath';
 import { nodeAtPath } from '../../editor/editorTree';
 import { setCanvasClickInterceptor, type CanvasClickReport } from '../../ui/canvasClickSlot';
@@ -346,7 +347,10 @@ function pinTarget(
     },
     place: {
       page,
-      pageLabel: (scanPage === undefined ? (page.split('/').pop() ?? page) : pageDisplayLabel(scanPage, translate)).slice(0, PIN_LIMITS.labelCharsMax),
+      pageLabel: (scanPage === undefined ? (page.split('/').pop() ?? page) : pageDisplayLabel(scanPage, translate, currentPageNaming())).slice(
+        0,
+        PIN_LIMITS.labelCharsMax,
+      ),
       scope,
       file,
       locator,

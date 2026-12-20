@@ -1,12 +1,21 @@
 // Shared ordering uses page-relative paths, with a trailing slash identifying folders.
+// The same file holds the names a person gave pages and folders, keyed the same way: a name is how the Pages panel
+// and every other list call a page, apart from its file, its address and its SEO title (Webflow's page "Name").
 import { record } from '../core/boundary';
 import { LIMITS, PLATFORM_LIMITS } from '../core/limits';
 
-// Every page of any site can be ordered: both bounds are the platform's, not Stacki's (AGENTS.md rule 11).
-export const PAGE_ORDER_LIMITS = { entriesMax: PLATFORM_LIMITS.arrayLengthMax, pathCharsMax: LIMITS.ipcPathCharsMax } as const;
+// Every page of any site can be ordered and named: the bounds are the platform's, not Stacki's (AGENTS.md rule 11).
+export const PAGE_ORDER_LIMITS = {
+  entriesMax: PLATFORM_LIMITS.arrayLengthMax,
+  pathCharsMax: LIMITS.ipcPathCharsMax,
+  nameCharsMax: LIMITS.ipcFieldCharsMax,
+} as const;
+export type PageNames = Readonly<Record<string, string>>;
 export interface PageOrder {
   readonly version: 1;
   readonly entries: readonly string[];
+  /** Names by page-relative path (`about.astro`, `blog/`); absent when no page or folder has one, so such a file reads as it always did. */
+  readonly names?: PageNames;
 }
 export const EMPTY_PAGE_ORDER: PageOrder = { version: 1, entries: [] };
 export type PageDropPosition = 'before' | 'after';
@@ -28,6 +37,18 @@ export function pageOrderKey(input: unknown): string | undefined {
   return input;
 }
 
+/** A name as it is stored: one trimmed line with something in it. Undefined for anything else. */
+export function pageNameText(input: unknown): string | undefined {
+  if (typeof input !== 'string') {
+    return undefined;
+  }
+  const name = input.trim();
+  if (name.length === 0 || name.length > PAGE_ORDER_LIMITS.nameCharsMax) {
+    return undefined;
+  }
+  return /[\u0000-\u001f\u007f]/.test(name) ? undefined : name;
+}
+
 export function parsePageOrder(input: unknown): PageOrder {
   const value = record(input);
   if (value['version'] !== 1) {
@@ -47,7 +68,108 @@ export function parsePageOrder(input: unknown): PageOrder {
   if (new Set(keys).size !== keys.length) {
     throw new Error('Duplicate page order path');
   }
-  return { version: 1, entries: keys };
+  return withNames({ version: 1, entries: keys }, parsePageNames(value['names']));
+}
+
+function parsePageNames(input: unknown): PageNames {
+  if (input === undefined) {
+    return {};
+  }
+  const names: Record<string, string> = {};
+  const listed = Object.entries(record(input));
+  if (listed.length > PAGE_ORDER_LIMITS.entriesMax) {
+    throw new Error('Invalid page names');
+  }
+  for (const [path, written] of listed) {
+    const key = pageOrderKey(path);
+    if (key === undefined) {
+      throw new Error('Invalid page name path');
+    }
+    // A name typed into the file by hand may carry spaces around it; it is read as the name it means, so one stray
+    // space never makes the whole order unreadable. What is no name at all (not text, empty, two lines) is refused.
+    const name = pageNameText(written);
+    if (name === undefined) {
+      throw new Error('Invalid page name');
+    }
+    names[key] = name;
+  }
+  return names;
+}
+
+// One written form: no `names` key at all when nothing is named, and the names sorted by path, so two editors that
+// name the same pages write the same bytes.
+function withNames(order: Pick<PageOrder, 'version' | 'entries'>, names: PageNames): PageOrder {
+  const paths = Object.keys(names).sort();
+  if (paths.length === 0) {
+    return { version: 1, entries: order.entries };
+  }
+  const sorted: Record<string, string> = {};
+  for (const path of paths) {
+    const name = names[path];
+    if (name !== undefined) {
+      sorted[path] = name;
+    }
+  }
+  return { version: 1, entries: order.entries, names: sorted };
+}
+
+/** The name a person gave the page or folder at `key`, if any. */
+export function pageNameOf(order: Pick<PageOrder, 'names'>, key: string): string | undefined {
+  const names = order.names;
+  // Own keys only: a folder called `constructor/` has no name until one is given.
+  return names !== undefined && Object.hasOwn(names, key) ? names[key] : undefined;
+}
+
+/** The order with the page or folder at `key` named, or with its name taken away (`undefined`: it is called by its default again). */
+export function withPageName(order: PageOrder, key: string, name: string | undefined): PageOrder {
+  if (pageOrderKey(key) === undefined) {
+    throw new Error('Invalid page name path');
+  }
+  const names: Record<string, string> = { ...order.names };
+  delete names[key];
+  if (name !== undefined) {
+    const text = pageNameText(name);
+    if (text === undefined) {
+      throw new Error('Invalid page name');
+    }
+    names[key] = text;
+  }
+  return withNames(order, names);
+}
+
+/**
+ * The order without the names of pages and folders that were deleted (`gone` says which keys). A name left behind
+ * would be worn by the next page made at that path. Places in the order are left as they are: a stale one ranks
+ * nothing and goes when its folder is next reordered.
+ */
+export function withoutPageNames(order: PageOrder, gone: (key: string) => boolean): PageOrder {
+  const names: Record<string, string> = {};
+  for (const [key, name] of Object.entries(order.names ?? {})) {
+    if (!gone(key)) {
+      names[key] = name;
+    }
+  }
+  return withNames(order, names);
+}
+
+/**
+ * The order after files moved: every key, of the order and of the names, is passed through `moved`, so a name and a
+ * place follow their page or folder to its new path. A name left behind for a path that a moved page now takes (a page
+ * deleted long ago) gives way to the name that moved there; two places on one path are refused by the parser.
+ */
+export function movePageOrderKeys(order: PageOrder, moved: (key: string) => string): PageOrder {
+  const kept: Record<string, string> = {};
+  const arrived: Record<string, string> = {};
+  for (const [key, name] of Object.entries(order.names ?? {})) {
+    const next = moved(key);
+    if (next === key) {
+      kept[key] = name;
+    } else {
+      arrived[next] = name;
+    }
+  }
+  const names = { ...kept, ...arrived };
+  return parsePageOrder({ version: 1, entries: order.entries.map(moved), ...(Object.keys(names).length === 0 ? {} : { names }) });
 }
 
 export function pageOrderParent(key: string): string {
@@ -55,6 +177,12 @@ export function pageOrderParent(key: string): string {
   return path.slice(0, path.lastIndexOf('/') + 1);
 }
 
+/**
+ * Moves `source` before or after `target` among `siblings`, the rows one level of the Pages panel shows. They are
+ * one folder's children, or the children of several folders shown as one level: a folder that only stands for the
+ * site's language is not drawn, so its pages sit among the pages around it. The order is one list of paths ranked by
+ * position, so the level is written as a run in the order shown.
+ */
 export function reorderPageEntries(
   order: PageOrder,
   siblings: readonly string[],
@@ -64,15 +192,12 @@ export function reorderPageEntries(
   if (source === target || !siblings.includes(source) || !siblings.includes(target)) {
     return order;
   }
-  const parent = pageOrderParent(source);
-  if (siblings.some((key) => pageOrderParent(key) !== parent)) {
-    return order;
-  }
+  const parents = new Set(siblings.map(pageOrderParent));
   const next = siblings.filter((key) => key !== source);
   next.splice(next.indexOf(target) + (position === 'after' ? 1 : 0), 0, source);
   // Keep other folders' ordering, and remove stale siblings when that folder is reordered.
   return parsePageOrder({
-    version: 1,
-    entries: [...order.entries.filter((key) => pageOrderParent(key) !== parent), ...next],
+    ...order,
+    entries: [...order.entries.filter((key) => !parents.has(pageOrderParent(key))), ...next],
   });
 }

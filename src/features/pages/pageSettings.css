@@ -106,6 +106,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The Name field's helper line, in Page settings and in the rename dialog. */
+.page-name-help {
+  margin-top: 5px;
+  color: var(--text-faint);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.page-name-row {
+  margin-bottom: 12px;
+}
 .page-settings-note {
   font-size: 11px;
   color: var(--text-faint);

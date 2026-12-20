@@ -92,6 +92,33 @@ function applied(root: string, request: Parameters<typeof planRelocation>[1]) {
   return planned.value;
 }
 
+test('deleting a page forgets the name it was given, in the same step', () => {
+  const files = siteFiles('\n');
+  const named = { version: 1, entries: ['index.astro', 'about.astro'], names: { 'about.astro': 'Über uns', 'index.astro': 'Start' } };
+  const site = project({ ...files, '.stacki/pages.json': `${JSON.stringify(named, undefined, 2)}\n` });
+  try {
+    applied(site.root, { kind: 'remove', page: 'about.astro' });
+    const order: unknown = JSON.parse(site.read('.stacki/pages.json'));
+    assert.deepEqual(order, { version: 1, entries: ['index.astro', 'about.astro'], names: { 'index.astro': 'Start' } });
+  } finally {
+    site.close();
+  }
+});
+
+test('a name a person gave goes with its page through the homepage swap; the rows keep their places', () => {
+  const files = siteFiles('\n');
+  const named = { version: 1, entries: ['index.astro', 'about.astro'], names: { 'about.astro': 'Über uns', 'index.astro': 'Start' } };
+  const site = project({ ...files, '.stacki/pages.json': `${JSON.stringify(named, undefined, 2)}\n` });
+  try {
+    applied(site.root, { kind: 'home', page: 'about.astro' });
+    const order: unknown = JSON.parse(site.read('.stacki/pages.json'));
+    // The page that was /about is the homepage now and is still called what it was named; so is the old homepage.
+    assert.deepEqual(order, { version: 1, entries: ['index.astro', 'about.astro'], names: { 'about.astro': 'Start', 'index.astro': 'Über uns' } });
+  } finally {
+    site.close();
+  }
+});
+
 for (const eol of ['\n', '\r\n'] as const) {
   test(`making /about the homepage swaps both files, every link and the page order (${eol === '\n' ? 'LF' : 'CRLF'})`, () => {
     const site = project(siteFiles(eol));

@@ -1,4 +1,4 @@
-// Goal: renaming routes preserves project links, ordering and source bytes in both hosts.
+// Goal: renaming routes preserves project links, ordering, given names and source bytes in both hosts.
 // Method: temporary Astro projects cover collisions, boundary inputs, literal links,
 // imports, metadata, stale writes, rollback and excluded generated/binary files.
 import assert from 'node:assert/strict';
@@ -86,6 +86,41 @@ test('dynamic route prefixes preserve each actual slug', () => {
   assert.equal(renamePageLink('/blog/story#top', context), '/news/story#top');
   assert.equal(renamePageLink('/blog/story/more', context), '/blog/story/more');
   assert.equal(renamePageLink('/blog/${slug}', context), '/news/${slug}');
+});
+
+test('the names given to a folder and its pages follow them to the new path', () => {
+  const site = fixture();
+  try {
+    site.write(
+      '.stacki/pages.json',
+      JSON.stringify({
+        version: 1,
+        entries: ['about/', 'index.astro'],
+        names: { 'about/': 'Company', 'about/team.astro': 'People', 'index.astro': 'Start', 'company/team.astro': 'Left by a page deleted long ago' },
+      }),
+    );
+    const planned = planPageRename(site.root, parsePageRename({ kind: 'folder', from: 'about', to: 'company' }));
+    assert.ok(planned.ok);
+    assert.ok(applyPageRename(planned.value, desktopRenameWriter()).ok);
+    const order: unknown = JSON.parse(site.read('.stacki/pages.json'));
+    assert.deepEqual(order, {
+      version: 1,
+      entries: ['company/', 'index.astro'],
+      names: { 'company/': 'Company', 'company/team.astro': 'People', 'index.astro': 'Start' },
+    });
+    // One page renamed: only its own name moves.
+    const page = planPageRename(site.root, parsePageRename({ kind: 'page', from: 'company/team.astro', to: 'company/crew.astro' }));
+    assert.ok(page.ok);
+    assert.ok(applyPageRename(page.value, desktopRenameWriter()).ok);
+    const renamed: unknown = JSON.parse(site.read('.stacki/pages.json'));
+    assert.deepEqual(renamed, {
+      version: 1,
+      entries: ['company/', 'index.astro'],
+      names: { 'company/': 'Company', 'company/crew.astro': 'People', 'index.astro': 'Start' },
+    });
+  } finally {
+    site.close();
+  }
 });
 
 test('folder rename updates links throughout source, public files and saved order', () => {

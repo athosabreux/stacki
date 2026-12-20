@@ -1,5 +1,6 @@
 import { usePasteImportHost } from '../../vendor/stacki/src/ui/pasteImportSlot';
 import { useTranslate } from '../../vendor/stacki/src/lib/i18n/useTranslate';
+import { usePageNaming } from '../../vendor/stacki/src/lib/pageNamingStore';
 import { InspectorTabButton } from '../../vendor/stacki/src/app/shell/InspectorTabButton';
 import { inspectorTabOfKey, type InspectorTabId } from '../../vendor/stacki/src/app/inspectorTabKeys';
 import { assert } from '../../vendor/stacki/shared/core/assert';
@@ -249,6 +250,7 @@ function EditorContent({
 }) {
   const { device, setDevice, setPanel } = props.view;
   const translate = useTranslate();
+  const naming = usePageNaming();
   const mobile = useMobileEditor();
   const toggleInspector = () => {
     if (mobileSettings) {
@@ -272,7 +274,7 @@ function EditorContent({
         file={props.file}
         projectName={props.project.name}
         components={props.project.components}
-        pageLabel={projectPageLabel(props.project, props.file, translate)}
+        pageLabel={projectPageLabel(props.project, props.file, translate, naming)}
         editRoute={(route) => editCanvasRoute(props, model, route)}
         sitePages={{
           base: canvasRouteBase(model.preview.url, canvasRouteFor(props.previewFile) ?? routeFor(props.previewFile)),

@@ -152,15 +152,16 @@ const check = (what, condition, detail) => {
   check('the site’s own page is the first thing in the list', order[0] === 'Home', order.join(' · '));
   check('above every folder', order.indexOf('Home') < order.indexOf('About/'), order.join(' · '));
   check('the folders are still together, in order', order.indexOf('About/') < order.indexOf('Care/'), order.join(' · '));
-  check('and the other root pages are still below them', order.indexOf('branding') > order.indexOf('Care/'), order.join(' · '));
+  check('and the other root pages are still below them', order.indexOf('Branding') > order.indexOf('Care/'), order.join(' · '));
   check('a numbered page is still last', order[order.length - 1] === '404', order.join(' · '));
   check('nothing was lost on the way', order.length === 9, order.join(' · '));
 
   // The same rule one level down: `about/index` is the /about page itself, so
   // it leads what is inside the folder rather than sorting among it.
   const inFolder = order.slice(order.indexOf('About/') + 1, order.indexOf('Care/'));
-  check('a folder’s own page leads what is inside it', inFolder[0] === 'index', order.join(' · '));
-  check('with the rest of the folder after it', inFolder.join() === 'index,beliefs,story', inFolder.join());
+  // The folder's own page is called what the folder is (`about/index.astro` is "About"), never "index".
+  check('a folder’s own page leads what is inside it', inFolder[0] === 'About', order.join(' · '));
+  check('with the rest of the folder after it', inFolder.join() === 'About,Beliefs,Story', inFolder.join());
 
   // The row that leads is the folder's, not something that happens to be
   // called index: collapsing the folder takes it with it.
@@ -169,7 +170,7 @@ const check = (what, condition, detail) => {
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
   const closed = listed();
-  check('closing the folder puts its own page away too', closed.filter((page) => page === 'index').length === 0, closed.join(' · '));
+  check('closing the folder puts its own page away too', closed.filter((page) => page === 'About').length === 0, closed.join(' · '));
   check('and the site’s page is still at the top', closed[0] === 'Home' && closed[1] === 'About/', closed.join(' · '));
 
   if (failures.length) {

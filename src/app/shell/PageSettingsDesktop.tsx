@@ -15,12 +15,14 @@ import { can } from '../../../shared/properties/projectRoles';
 import type { FieldDefinition } from '../../features/props/propRules';
 import { InstancePropFields } from '../../features/props/PropsPanel';
 import { PageSettingsDialog, type PageSettingsHost } from '../../features/pages/PageSettingsDialog';
+import type { PageNameHost } from '../../features/pages/PageNameField';
 import { ContentFields } from '../../features/pages/PageTemplateDialog';
 import { ENTRY_ID, EMPTY_TEMPLATE_FORM, type TemplateForm } from '../../features/pages/pageTemplateForm';
 import { readContentCollections, type AppCollection } from '../../ipc/appBridge';
 import { applyPageSettings, planPageSettings, readPageTemplateSettings, retargetPageTemplate, revertPageSettings } from '../../ipc/pageSettingsBridge';
 import { useTranslate, useTranslateDescribed } from '../../lib/i18n/useTranslate';
 import { pageDisplayLabel } from '../../lib/pageName';
+import { currentPageNaming } from '../../lib/pageNamingStore';
 import { useCurrentRole } from '../../lib/useCurrentRole';
 import { CodeBlock } from '../../ui/CodeBlock';
 import { ErrorToast } from '../../ui/ErrorToast';
@@ -36,7 +38,18 @@ import { CodeBraceButton } from '../../ui/CodeBraceButton';
 /** Props a layout passes to the page's head, shown first when the layout declares them; never invented. */
 const SEO_PROPS = ['title', 'description', 'image', 'ogImage', 'canonical', 'noindex', 'keywords'] as const;
 
-export function DesktopPageSettings({ app, page, close }: { readonly app: ShellView; readonly page: ScanPage; readonly close: () => void }) {
+export function DesktopPageSettings({
+  app,
+  page,
+  name,
+  close,
+}: {
+  readonly app: ShellView;
+  readonly page: ScanPage;
+  /** The page's Name field, saved by the Pages panel to `.stacki/pages.json`. */
+  readonly name: PageNameHost;
+  readonly close: () => void;
+}) {
   const role = useCurrentRole();
   const projectPath = app.project.path;
   // The layout props are the open page's: settings for another page open that page first, so edits show on the canvas.
@@ -58,6 +71,7 @@ export function DesktopPageSettings({ app, page, close }: { readonly app: ShellV
       folders={app.scan.pageFolders}
       host={host}
       allowed={{ rename: can(role, 'page:rename'), create: can(role, 'page:create'), remove: can(role, 'page:delete') }}
+      nameField={name}
       layoutProps={<LayoutProps app={app} page={page} close={close} />}
       template={page.name.includes('[') ? <TemplateSettings app={app} page={page} projectPath={projectPath} /> : undefined}
       rendering={rendering}
@@ -80,7 +94,7 @@ function useDesktopHost(app: ShellView, page: ScanPage, offers: { readonly redir
         if (!applied.ok) {
           return applied;
         }
-        const name = pageDisplayLabel(page, translate);
+        const name = pageDisplayLabel(page, translate, currentPageNaming());
         await afterStep(app, request, applied.value, 'forward');
         app.showToast(doneText(request, applied.value, name, translate), 'success');
         // A page that moved or went away may still be linked from elsewhere: offer a redirect, never insist.
@@ -324,7 +338,7 @@ function ContentTemplateForm(props: {
       setProblem(translateDescribed(done.error));
       return;
     }
-    const name = pageDisplayLabel(page, translate);
+    const name = pageDisplayLabel(page, translate, currentPageNaming());
     app.showToast(translate('pages.settings.done.template', { name }), 'success');
     const token = done.value.undo;
     app.pushCommand({

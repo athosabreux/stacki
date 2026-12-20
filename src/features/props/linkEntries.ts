@@ -3,7 +3,7 @@ import { LIMITS, PLATFORM_LIMITS } from '../../../shared/core/limits';
 import type { Translator } from '../../../shared/properties/i18n/messageRef';
 import { ENGLISH_TRANSLATE } from '../../../shared/properties/i18n/englishTranslator';
 import type { DropdownOption } from '../../ui/Dropdown';
-import { pageDisplayLabel, pageFolderDisplayName } from '../../lib/pageName';
+import { NO_PAGE_NAMING, pageDisplayLabel, pageFolderDisplayName, type PageNaming } from '../../lib/pageName';
 import { isTemplateAddress, linkPageOptions, type LinkPage } from './linkType';
 
 // What the link field's Page tab lists for a template page (`/posts/[slug]`).
@@ -192,6 +192,7 @@ export function linkChoices(
   states: ReadonlyMap<string, LinkTemplateState>,
   current: string,
   translate: Translator = ENGLISH_TRANSLATE,
+  naming: PageNaming = NO_PAGE_NAMING,
 ): readonly LinkChoice[] {
   assert(pages.length <= LIMITS.scanEntriesMax, 'linkChoices: page limit exceeded');
   const templates = pages.filter((page) => isTemplatePage(page));
@@ -199,10 +200,11 @@ export function linkChoices(
   const rows: LinkChoice[] = linkPageOptions(
     pages.filter((page) => !isTemplatePage(page)),
     translate,
+    naming,
   ).map((option) => ({ value: option.value, label: option.label, description: option.description, keywords: option.value, source: 'page' }));
   let entryRows = 0;
   for (const page of templates) {
-    const group = pageDisplayLabel(page, translate);
+    const group = pageDisplayLabel(page, translate, naming);
     const state = states.get(page.route);
     if (state?.kind === 'ready') {
       entryRows += appendEntries(rows, group, state, entryRows);

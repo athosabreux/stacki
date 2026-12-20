@@ -6,7 +6,8 @@ import { comparePageNames, isCollectionRoute } from './pageOrder';
 import { FileIcon, CmsIcon, ChevronDownIcon, CheckIcon } from '../../ui/Icons';
 import { assert } from '../../../shared/core/assert';
 import { LIMITS } from '../../../shared/core/limits';
-import { pageDisplayLabel } from '../../lib/pageName';
+import { pageDisplayLabel, type PageNaming } from '../../lib/pageName';
+import { usePageNaming } from '../../lib/pageNamingStore';
 import { useTranslate } from '../../lib/i18n/useTranslate';
 import type { Translator } from '../../../shared/properties/i18n/messageRef';
 
@@ -27,7 +28,8 @@ const PageGlyph = ({ page, size }: { readonly page: Page | undefined; readonly s
 // Keep the selected page object intact: callers may carry source metadata beyond this projection.
 export default function PageSwitcher<T extends Page>(props: PageSwitcherProps<T>) {
   const translate = useTranslate();
-  const state = usePageSwitcher(props);
+  const naming = usePageNaming();
+  const state = usePageSwitcher(props, naming);
   return (
     <>
       <button
@@ -41,7 +43,9 @@ export default function PageSwitcher<T extends Page>(props: PageSwitcherProps<T>
         onClick={() => state.setOpen((open) => !open)}
       >
         <PageGlyph page={props.currentPage} size={12} />
-        <span className="page-switch-label">{props.currentPage ? pageDisplayLabel(props.currentPage, translate) : translate('pages.switcher.none')}</span>
+        <span className="page-switch-label">
+          {props.currentPage ? pageDisplayLabel(props.currentPage, translate, naming) : translate('pages.switcher.none')}
+        </span>
         <ChevronDownIcon size={10} className="page-switch-chevron" />
       </button>
       {state.open && state.position && <PageMenu state={state} currentPage={props.currentPage} />}
@@ -49,7 +53,7 @@ export default function PageSwitcher<T extends Page>(props: PageSwitcherProps<T>
   );
 }
 
-function usePageSwitcher<T extends Page>({ pages, currentPage, onSelect }: PageSwitcherProps<T>) {
+function usePageSwitcher<T extends Page>({ pages, currentPage, onSelect }: PageSwitcherProps<T>, naming: PageNaming) {
   assert((pages?.length ?? 0) <= LIMITS.scanEntriesMax, 'PageSwitcher: page limit exceeded');
   const translate = useTranslate();
   const [open, setOpen] = useState(false);
@@ -59,11 +63,11 @@ function usePageSwitcher<T extends Page>({ pages, currentPage, onSelect }: PageS
   const popupRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const position = usePagePosition(buttonRef, { open });
-  const filtered = pageSwitcherFilter(pages, query, translate);
+  const filtered = pageSwitcherFilter(pages, query, translate, naming);
   // Read when the menu opens, not as effect dependencies: a page list that
   // changes while the menu is open must not clear the search the user typed.
-  const opening = useRef({ pages, currentPage });
-  opening.current = { pages, currentPage };
+  const opening = useRef({ pages, currentPage, naming });
+  opening.current = { pages, currentPage, naming };
   useEffect(() => {
     if (!open) {
       return;
@@ -71,7 +75,7 @@ function usePageSwitcher<T extends Page>({ pages, currentPage, onSelect }: PageS
     setQuery('');
     // Open on the page being edited, not the first row, so the highlight and
     // the check agree and Enter keeps the current page.
-    setHighlight(pageSwitcherOpeningIndex(pageSwitcherFilter(opening.current.pages, '', translate), opening.current.currentPage));
+    setHighlight(pageSwitcherOpeningIndex(pageSwitcherFilter(opening.current.pages, '', translate, opening.current.naming), opening.current.currentPage));
     const timer = setTimeout(() => inputRef.current?.focus(), 0);
     return () => clearTimeout(timer);
   }, [open, translate]);
@@ -186,6 +190,7 @@ function PageRow({
   readonly onPick: () => void;
 }) {
   const translate = useTranslate();
+  const naming = usePageNaming();
   const collection = isCollectionRoute(page.name) ? 'collection' : '';
   return (
     <div
@@ -203,7 +208,7 @@ function PageRow({
       onClick={onPick}
     >
       <PageGlyph page={page} size={12} />
-      <span className="page-menu-name">{pageDisplayLabel(page, translate)}</span>
+      <span className="page-menu-name">{pageDisplayLabel(page, translate, naming)}</span>
       <span className="page-menu-route">{page.route}</span>
       {current && <CheckIcon size={11} />}
     </div>
@@ -219,14 +224,14 @@ export function pageSwitcherOpeningIndex(pages: readonly Page[], currentPage: Pa
   return opening;
 }
 
-function pageSwitcherFilter<T extends Page>(pages: readonly T[] | undefined, query: string, translate: Translator): T[] {
+function pageSwitcherFilter<T extends Page>(pages: readonly T[] | undefined, query: string, translate: Translator, naming: PageNaming): T[] {
   const search = query.trim().toLowerCase();
   return (pages || [])
     .filter(
       (page) =>
         !search ||
         page.name.toLowerCase().includes(search) ||
-        pageDisplayLabel(page, translate).toLowerCase().includes(search) ||
+        pageDisplayLabel(page, translate, naming).toLowerCase().includes(search) ||
         page.route.toLowerCase().includes(search),
     )
     .sort((left, right) => comparePageNames(left.name, right.name));

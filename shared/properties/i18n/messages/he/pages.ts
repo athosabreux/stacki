@@ -11,6 +11,8 @@ export const messages = {
   'pages.injected.from': 'מתוך {source}',
   'pages.injected.integrations': 'אינטגרציות',
   'pages.layout': 'פריסה',
+  'pages.name.help': 'השם שמוצג ב-Stacki. הוא לא משנה את הכתובת או את הכותרת שמנועי חיפוש רואים.',
+  'pages.name.label': 'שם',
   'pages.new.button': 'דף חדש',
   'pages.new.create': 'יצירת דף',
   'pages.new.nameLabel': 'שם הדף (למשל "about" או "blog/post-1")',

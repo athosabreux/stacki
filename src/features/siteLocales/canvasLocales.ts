@@ -10,7 +10,8 @@ import { parseConfigOptionsState, parseConfigResult } from '../../../shared/prop
 import type { TranslationLocales } from '../../editor/translationText';
 import { onWindowReturn } from '../../lib/windowReturn';
 import { createLiveValue, type LiveValue } from '../../ui/liveValue';
-import { localeOfRoute, siteLocalesOf, siteRouteOf, type SiteLocale, type SiteLocales } from './siteLocales';
+import { setPageLocales } from '../../lib/pageNamingStore';
+import { localeFoldersOf, localeOfRoute, siteLocalesOf, siteRouteOf, type SiteLocale, type SiteLocales } from './siteLocales';
 
 /** What the canvas shows of a multilingual site: its languages, the page's route without the site's base, and that page's language. */
 export interface CanvasSite {
@@ -58,6 +59,8 @@ function derive(): void {
 /** Sets the site's languages (undefined: one language, or a config that cannot be read). */
 export function setCanvasSite(site: SiteLocales | undefined): void {
   sites.set(site);
+  // A folder that only stands for a language names no page and is not drawn in the Pages panel (src/lib/pageName.ts).
+  setPageLocales(localeFoldersOf(site));
   derive();
 }
 

@@ -119,6 +119,70 @@ test('the homepage hides its URL name and shows the Homepage badge, and cannot b
   assert.equal(byLabel('Duplicate this page').disabled, false);
 });
 
+test('the Name is the page’s own: it saves on Enter or on leaving the field, and emptying it gives the default back', async (context) => {
+  const setup = fixture(context);
+  const saves = [];
+  const host = (custom) => ({
+    custom,
+    fallback: 'About',
+    disabled: false,
+    save: async (name) => {
+      saves.push(name);
+      return true;
+    },
+  });
+  const field = () => document.querySelector('.page-settings-section .props-field input');
+  const typeName = (value) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(setup.dom.window.HTMLInputElement.prototype, 'value').set.call(field(), value);
+      field().dispatchEvent(new setup.dom.window.Event('input', { bubbles: true }));
+    });
+  const press = (key) => act(async () => field().dispatchEvent(new setup.dom.window.KeyboardEvent('keydown', { key, bubbles: true })));
+  const leave = () => act(async () => field().dispatchEvent(new setup.dom.window.FocusEvent('focusout', { bubbles: true })));
+  await setup.show('about.astro', { nameField: host(undefined) });
+  assert.equal(field().closest('.props-field').querySelector('label').textContent, 'Name');
+  assert.equal(field().value, 'About', 'a page nobody named shows the name made from its file');
+  assert.equal(field().placeholder, 'About');
+  assert.match(field().closest('.props-field').textContent, /neither the address nor the title search engines see/);
+  assert.equal(document.querySelector('.page-settings-general input').value, 'about', 'the URL name is another field and stays as it is');
+  await typeName('  Über\tuns ');
+  await press('Enter');
+  assert.deepEqual(saves, ['Über uns'], 'the name is saved trimmed, a pasted tab read as the space it looks like');
+  assert.equal(setup.planned.length, 0, 'naming a page plans no move');
+  assert.equal(setup.applied.length, 0, 'and touches no page file');
+  // The host now holds the name: the field shows it, and the same text again saves nothing.
+  await setup.show('about.astro', { nameField: host('Über uns') });
+  assert.equal(field().value, 'Über uns');
+  await leave();
+  assert.equal(saves.length, 1);
+  await typeName('');
+  await leave();
+  assert.deepEqual(saves, ['Über uns', undefined], 'an emptied field takes the name away');
+  await typeName('About');
+  await leave();
+  assert.deepEqual(saves.at(-1), undefined, 'typing the default back is no name either');
+  // Only spaces is no name; the field goes back to the one in use.
+  await setup.show('about.astro', { nameField: host(undefined) });
+  await typeName('   ');
+  await leave();
+  assert.equal(saves.length, 3);
+  assert.equal(field().value, 'About');
+  // A save the file refused: the field goes back to the name in use.
+  await setup.show('about.astro', { nameField: { ...host(undefined), save: async () => false }, key: 'refused' });
+  await typeName('Team');
+  await press('Enter');
+  assert.equal(field().value, 'About');
+  // The homepage has a Name too, though no URL name.
+  await setup.show('index.astro', { nameField: { ...host(undefined), fallback: 'Home' } });
+  assert.equal(field().value, 'Home');
+  assert.equal(document.querySelector('.page-settings-general input') ?? undefined, undefined);
+  // A role that may not rename, or names still being read, cannot type one.
+  await setup.show('about.astro', { nameField: host(undefined), allowed: { rename: false, create: true, remove: true } });
+  assert.equal(field().disabled, true);
+  await setup.show('about.astro', { nameField: { ...host(undefined), disabled: true } });
+  assert.equal(field().disabled, true);
+});
+
 test('another page shows its URL name and, in General, the house button that confirms the swap', async (context) => {
   const setup = fixture(context);
   await setup.show('about.astro');
@@ -133,12 +197,12 @@ test('another page shows its URL name and, in General, the house button that con
   await setup.click(house);
   assert.deepEqual(setup.planned, [{ kind: 'home', page: 'about.astro' }]);
   // The confirm is a popover beside the button; the dialog's sections stay as they were.
-  assert.equal(document.querySelector('.page-settings-move .page-settings-confirm-title').textContent, 'Make “about” the homepage?');
+  assert.equal(document.querySelector('.page-settings-move .page-settings-confirm-title').textContent, 'Make “About” the homepage?');
   assert.equal(document.querySelector('.page-settings .page-settings-confirm') ?? undefined, undefined);
   assert.ok(button('Make this page the homepage'));
   const lines = [...document.querySelectorAll('.page-settings-move .page-settings-bullets li')].map((item) => item.textContent);
   assert.deepEqual(lines, [
-    'about becomes the homepage, at / (src/pages/index.astro).',
+    'About becomes the homepage, at / (src/pages/index.astro).',
     'Home moves to /about (src/pages/about.astro).',
     '7 links in 3 files are updated.',
     'Nothing else changes, and one Undo puts it all back.',

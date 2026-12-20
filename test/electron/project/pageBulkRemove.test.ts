@@ -4,7 +4,8 @@
 // links to several of the pages) are planned and applied through the same planner and writer Desktop uses. Every case
 // snapshots every file and every folder first, so "nothing written" and "undo is byte-exact" are checked over the
 // whole tree. The failure cases make the second of several writes fail for real (a read-only folder) and check that
-// the first is put back.
+// the first is put back. The names given to what goes leave `.stacki/pages.json` in the same step, so a page made
+// later at one of those paths is not called what the deleted one was, and Undo gives the names back.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fs from 'node:fs';
@@ -217,5 +218,43 @@ test('a write that fails half way puts back every page already moved', async (co
   } finally {
     fs.chmodSync(locked, 0o755);
     site.close();
+  }
+});
+
+test('the names of deleted pages and folders are forgotten with them, and given back by Undo', async () => {
+  const names = { 'about.astro': 'Über uns', 'blog/': 'Journal', 'blog/post.mdx': 'First post', 'blog/2024/': 'Archive', 'keep.astro': 'Stays' };
+  const order = `${JSON.stringify({ version: 1, entries: ['about.astro', 'blog/', 'keep.astro'], names }, undefined, 2)}\n`;
+  const site = project({ ...SITE, '.stacki/pages.json': order }, EMPTY_FOLDER);
+  const read = (): string => fs.readFileSync(path.join(site.root, '.stacki/pages.json'), 'utf8');
+  try {
+    const plan = await planned(site.root, { pages: ['about.astro'], folders: ['blog'] });
+    assert.equal(read(), order, 'planning writes nothing');
+    const before = plan.summary.impact.files;
+    const done = applyRelocationStep(plan.step, desktopRenameWriter());
+    assert.ok(done.ok, done.ok ? '' : done.error.message);
+    const after: unknown = JSON.parse(read());
+    assert.deepEqual(after, { version: 1, entries: ['about.astro', 'blog/', 'keep.astro'], names: { 'keep.astro': 'Stays' } });
+    assert.equal(before, 0, 'the names file is not counted among the files whose links change');
+    const undone = applyRelocationStep(inverseStep(plan.step), desktopRenameWriter());
+    assert.ok(undone.ok, undone.ok ? '' : undone.error.message);
+    assert.equal(read(), order, 'Undo puts every name back, byte for byte');
+  } finally {
+    site.close();
+  }
+});
+
+test('a deletion that names nothing, or meets an order file it cannot read, leaves that file alone', async () => {
+  const unnamed = `${JSON.stringify({ version: 1, entries: ['about.astro'], names: { 'keep.astro': 'Stays' } })}\n`;
+  for (const order of [unnamed, '{not json', '{"version":2}']) {
+    const site = project({ ...SITE, '.stacki/pages.json': order });
+    try {
+      const plan = await planned(site.root, { pages: ['about.astro'], folders: [] });
+      assert.deepEqual(plan.step.texts, [], order);
+      assert.ok(applyRelocationStep(plan.step, desktopRenameWriter()).ok);
+      assert.equal(fs.readFileSync(path.join(site.root, '.stacki/pages.json'), 'utf8'), order);
+      assert.equal(site.exists('src/pages/about.astro'), false);
+    } finally {
+      site.close();
+    }
   }
 });

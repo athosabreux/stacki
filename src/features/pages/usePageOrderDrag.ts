@@ -1,7 +1,7 @@
 import { allowDragEffect } from '../../editor/dragState';
 import { useRef, useState, type DragEvent } from 'react';
 import { useTreeDragCleanup } from '../../ui/TreeDragDrop';
-import { pageOrderKey, pageOrderParent, reorderPageEntries, type PageOrder } from '../../../shared/properties/pageOrder';
+import { pageOrderKey, reorderPageEntries, type PageOrder } from '../../../shared/properties/pageOrder';
 
 const PAGE_ORDER_DRAG_TYPE = 'application/x-stacki-page-order';
 interface DropTarget {
@@ -12,10 +12,12 @@ interface Options {
   readonly order: PageOrder;
   readonly enabled: boolean;
   readonly save: (order: PageOrder) => void;
+  /** The level of the panel that shows a key (pageLevelOf): its folder, or the top level for what a folder that is not drawn holds. */
+  readonly levelOf: (key: string) => string;
 }
 
 export type PageOrderDrag = ReturnType<typeof usePageOrderDrag>;
-export function usePageOrderDrag({ order, enabled, save }: Options) {
+export function usePageOrderDrag({ order, enabled, save, levelOf }: Options) {
   const source = useRef<string>();
   const [target, setTarget] = useState<DropTarget>();
   const [parent, setParent] = useState<string>();
@@ -32,15 +34,12 @@ export function usePageOrderDrag({ order, enabled, save }: Options) {
     start: (event: DragEvent<HTMLElement>, key: string) => {
       event.stopPropagation();
       source.current = key;
-      setParent(pageOrderParent(key).replace(/\/$/, ''));
+      setParent(levelOf(key));
       event.dataTransfer.setData(PAGE_ORDER_DRAG_TYPE, key);
       allowDragEffect(event.dataTransfer, 'move');
     },
     accepts: (event: DragEvent<HTMLElement>, parent: string) =>
-      enabled &&
-      event.dataTransfer.types.includes(PAGE_ORDER_DRAG_TYPE) &&
-      source.current !== undefined &&
-      pageOrderParent(source.current) === (parent ? parent + '/' : ''),
+      enabled && event.dataTransfer.types.includes(PAGE_ORDER_DRAG_TYPE) && source.current !== undefined && levelOf(source.current) === parent,
     enter: (parent: string, index: number) => setTarget({ parent, index }),
     drop: (event: DragEvent<HTMLElement>, siblings: readonly string[], index: number) => {
       const current = pageOrderKey(event.dataTransfer.getData(PAGE_ORDER_DRAG_TYPE));

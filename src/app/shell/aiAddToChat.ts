@@ -12,6 +12,7 @@ import { cleanError } from '../../lib/cleanError';
 import { followedNode } from '../../editor/editorTree';
 import type { EditorModel } from '../../editor/pageView';
 import { pageDisplayLabel } from '../../lib/pageName';
+import { currentPageNaming } from '../../lib/pageNamingStore';
 import { nodeSelectionOf, offeredNodeOf, type CodeAddRequest, type SourceSelection } from '../../features/code/codePanelModel';
 import { currentDesktopPlatform, isAddToChatKey } from '../../lib/shortcutLabel';
 import { reportErrorToast } from '../../ui/errorNotices';
@@ -44,7 +45,7 @@ function addSelectionOfOpenFile(app: ShellView, selection: SourceSelection, tran
       pages: app.scan.pages,
       layouts: app.scan.layouts,
       components: app.scan.components,
-      pageName: (page) => pageDisplayLabel(page, translate),
+      pageName: (page) => pageDisplayLabel(page, translate, currentPageNaming()),
     },
     selection,
   );

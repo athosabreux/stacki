@@ -27,13 +27,18 @@ const PAGES = [
 ];
 
 test('index reads Home over its route, whatever title its layout gives', () => {
+  // A page is called by its own name, as the Pages panel calls it: never by the title it sends to search engines.
   assert.deepEqual(linkPageOptions([page('index.astro', '/', 'Site title')]), [{ value: '/', label: 'Home', description: '/' }]);
 });
 
-test('a nested page reads its title or its base name, never its folder path or extension', () => {
-  const [story, team] = linkPageOptions([page('about/story.astro', '/about/story', 'Our Story'), page('about/team.mdx', '/about/team')]);
-  assert.deepEqual(story, { value: '/about/story', label: 'Our Story', description: '/about/story' });
-  assert.deepEqual(team, { value: '/about/team', label: 'team', description: '/about/team' });
+test('a nested page reads the name given to it or one made from its file, never its SEO title, folder path or extension', () => {
+  const pages = [page('about/story.astro', '/about/story', 'Our Story | Example Ltd'), page('about/team-members.mdx', '/about/team-members')];
+  const [story, team] = linkPageOptions(pages);
+  assert.deepEqual(story, { value: '/about/story', label: 'Story', description: '/about/story' });
+  assert.deepEqual(team, { value: '/about/team-members', label: 'Team Members', description: '/about/team-members' });
+  const named = linkPageOptions(pages, undefined, { names: { 'about/story.astro': 'Our Story' }, locales: { folders: [] } });
+  assert.equal(named[0].label, 'Our Story');
+  assert.equal(named[1].label, 'Team Members');
 });
 
 test('a dynamic route reads as its template and keeps the literal route', () => {
@@ -89,6 +94,8 @@ test('the picker and the Pages panel draw the same rows, and a pick writes the r
     panelRoot.render(
       React.createElement(PageTreeView, {
         order: { version: 1, entries: [] },
+        naming: { names: {}, locales: { folders: [] } },
+        hidden: new Set(),
         reorder: { enabled: false, target: undefined, start: noop, finish: noop, clearTarget: noop },
         node: buildPageTree(PAGES, []),
         rel: '',

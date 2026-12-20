@@ -82,15 +82,30 @@ Relative imports and project aliases use the same resolver in Desktop and Studio
 Cycles, missing wrappers and runtime expressions fall back safely without executing site code.
 The optional bounded `inheritedTitle` preserves the wrapper fallback when live overrides are removed;
 blank or expression-based overrides suppress inheritance. Studio carries the same parsed scan-page
-metadata in `pageMetadata`. The Pages panel, switcher and breadcrumbs show that label, falling
-back to the filename for missing, blank, expression-based, or unreadable titles.
-The root `index.astro`, `index.md`, or `index.mdx` page always displays as `Home`;
-nested index pages use the normal title/filename rule.
-Dynamic template basenames such as `[slug].astro` display the parent folder in title case,
-with dashes replaced by spaces and `Template` appended. A root-level template displays as
-`Page Template`. Their filename and URL patterns remain unchanged.
-Folder rows use the same title-case display formatting. Page and folder rows show the original
-URL path beneath the label, with centered icons; search highlights literal path matches.
+metadata in `pageMetadata`. The title stays what the page sends to search engines; it is not what
+the app calls the page.
+
+A page's name is its own (`src/lib/pageName.ts`, `pageDisplayLabel`): the name a person gave it
+(`.stacki/pages.json`, `names`), else one made from its file. The Pages panel, switcher,
+breadcrumbs, link field, sitemap, pins and toasts all read it, with the names and the site's
+language folders from one store (`src/lib/pageNamingStore.ts`).
+The root `index.astro`, `index.md`, or `index.mdx` page displays as `Home`; a folder's index page
+is called what the folder is. Any other page is named after its file, dashes and underscores as
+spaces and each word capitalised (`early-access` is `Early Access`).
+Dynamic template basenames such as `[slug].astro` display the parent folder that way
+with `Template` appended. A template with no folder of its own is named after its parameter
+(`[slug].astro` is `Slug Template`). Their filename and URL patterns remain unchanged.
+Folder rows use the same display formatting, or the name given to the folder.
+
+A top-level folder that only stands for the site's language is not drawn in Desktop's Pages
+panel and names nothing: the parameter a site routes its languages through (`[lang]`,
+`[...lang]`, `[locale]`, `[...locale]`), or a folder named after a language of astro.config
+`i18n` (not the default one while its pages sit at the root). Its pages and folders are rows of
+the top level, ordered among the rows around them; `[...lang]/index.astro` is `Home`. Files and
+routes are untouched: every key, drag and move uses the real path, and a page dropped on the
+top level stays inside that folder (`pageDropDirectory`, `src/features/pages/pageTree.ts`).
+Page and folder rows show the URL path beneath the label, with centered icons; search highlights
+literal path matches.
 Ordering, dragging and renaming continue to use source paths, including `.stacki/pages.json` keys.
 The `name`, `path`, and `route` fields retain their file identities for sorting, folders,
 renames, and drag operations. Open-page edits update the label from the live model;
@@ -1581,9 +1596,13 @@ project-relative file and a locator (the masked prelude hashed, plus its ordinal
 It is bounded, canonical (sorted, deduplicated), created by the first sync that has something to remember, and never written
 over when unreadable.
 
-`.stacki/pages.json` contains `{ version: 1, entries: [...] }`. Entries are relative to
-`src/pages`; folder keys end in `/`. Desktop and Studio apply the same order to sibling pages
-and folders. Reordering through gaps does not rename files or change routes. Unknown/new entries retain the
+`.stacki/pages.json` contains `{ version: 1, entries: [...], names?: { [path]: name } }`. Entries
+and name keys are relative to `src/pages`; folder keys end in `/`. `names` holds what a person
+called a page or folder (one trimmed line), is absent when nothing is named, and is written
+sorted by path. A page rename, a move and a folder rename carry a name to the new path
+(`movePageOrderKeys`); a homepage swap carries each page's name with its file; deleting pages or
+folders takes their names out in the same step (`forgottenNames`), and Undo gives them back. Desktop and
+Studio apply the same order to sibling pages and folders. Reordering through gaps does not rename files or change routes. Unknown/new entries retain the
 default relative order after saved entries. Writes are witnessed and serialized; stale saves
 restore the previous order and offer a reload in a toast. Reads and drag payloads use the shared
 bounded parser. Desktop retains move-into-folder drops on folder rows. Pages and Navigator
