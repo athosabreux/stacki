@@ -17,6 +17,7 @@ import { useContext } from 'react';
 import { editableLanguages, languageTitle, localizedValues, withLocalizedValue } from '../../../shared/properties/cmsLocalized';
 import {
   remoteList,
+  remoteObject,
   type RemoteLanguage,
   type RemoteLocalizedType,
   type RemoteSchemaField,
@@ -71,10 +72,14 @@ export function RemoteLocalizedEditor(props: {
   );
 }
 
-// Whether an editor emptied its language: it says so with no value, or with a list that holds nothing. Text that
-// is only spaces is text, here as in every other field, so typing a space never deletes a translation.
+// Whether an editor emptied its language: it says so with no value, with a list that holds nothing, or, where a
+// language holds a group of fields, with a group whose every field is empty. Text that is only spaces is text,
+// here as in every other field, so typing a space never deletes a translation.
 function cleared(next: RemoteValue | undefined): boolean {
-  return next === undefined || remoteList(next)?.length === 0;
+  if (next === undefined || remoteList(next)?.length === 0) {
+    return true;
+  }
+  return remoteObject(next) !== undefined && isEmptyValue(next);
 }
 
 // One language's editor is a field of its own: named for the language, of the kind one language holds, and held

@@ -280,6 +280,25 @@ test('text that is only spaces is text: it never deletes a translation', async (
   }
 });
 
+test('a language that holds a group is cleared once every field of the group is empty', async () => {
+  const seo = { kind: 'object', name: 'seo', fields: [field(text, { name: 'heading', title: 'Heading' }), field(text, { name: 'teaser', title: 'Teaser' })] };
+  const translated = { ...listType, storage: { shape: 'array', valueType: 'internationalizedArraySeoValue', languageIn: 'field' }, of: seo };
+  const item = (key, language, value) => ({ _key: key, _type: 'internationalizedArraySeoValue', language, value });
+  const stored = [item('k1', 'de', { _type: 'seo', heading: 'Seeblick', teaser: 'Ruhig' }), item('k2', 'en', { _type: 'seo', heading: 'Lake view' })];
+  const mounted = await mountField(translated, stored);
+  try {
+    const english = [...editorOf(mounted.container, 'en').querySelectorAll('input, textarea')];
+    assert.equal(english.length, 2, 'the group’s own fields, for that language');
+    await type(english[0], '');
+    assert.deepEqual(mounted.changes.at(-1), [stored[0]], 'a group with nothing in it is no translation: its entry goes');
+    const german = [...editorOf(mounted.container, 'de').querySelectorAll('input, textarea')];
+    await type(german[1], '');
+    assert.deepEqual(mounted.changes.at(-1), [item('k1', 'de', { _type: 'seo', heading: 'Seeblick' }), stored[1]], 'one that still holds a field stays');
+  } finally {
+    await mounted.close();
+  }
+});
+
 test('the line under an inheriting language shows the primary text whole', async () => {
   const long = 'Ein sehr langer Satz. '.repeat(40).trim();
   const mounted = await mountField(listType, [entry('k1', 'de', long)]);
