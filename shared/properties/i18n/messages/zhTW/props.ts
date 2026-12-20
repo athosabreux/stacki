@@ -371,6 +371,7 @@ export const messages = {
   'props.list.addItem': '新增項目',
   'props.list.addKind': '要新增的項目類型',
   'props.list.groupInCode': '此群組在程式碼中設定。',
+  'props.list.imageNotWritten': '無法將圖片寫入此清單。它可能在這段期間已變更，或以程式碼形式撰寫：請再試一次，或以程式碼形式編輯。',
   'props.list.item': '項目',
   'props.list.itemCount': { other: '{count} 個項目' },
   'props.list.kindSwitch': '項目類型',

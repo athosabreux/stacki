@@ -372,6 +372,7 @@ export const messages = {
   'props.list.addItem': 'הוספת פריט',
   'props.list.addKind': 'סוג הפריט להוספה',
   'props.list.groupInCode': 'הקבוצה הזו מוגדרת בקוד.',
+  'props.list.imageNotWritten': 'לא ניתן היה לכתוב את התמונה לרשימה הזו. ייתכן שהיא השתנתה בינתיים או שהיא כתובה כקוד: נסה שוב, או ערוך אותה כקוד.',
   'props.list.item': 'פריט',
   'props.list.itemCount': { one: 'פריט {count}', two: '{count} פריטים', other: '{count} פריטים' },
   'props.list.kindSwitch': 'סוג הפריט',

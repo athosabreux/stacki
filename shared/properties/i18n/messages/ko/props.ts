@@ -375,6 +375,8 @@ export const messages = {
   'props.list.addItem': '항목 추가',
   'props.list.addKind': '추가할 항목 종류',
   'props.list.groupInCode': '이 그룹은 코드에서 설정됩니다.',
+  'props.list.imageNotWritten':
+    '이 목록에 이미지를 쓸 수 없었습니다. 그사이 목록이 바뀌었거나 코드로 작성되어 있을 수 있습니다. 다시 시도하거나 코드로 편집하세요.',
   'props.list.item': '항목',
   'props.list.itemCount': { other: '항목 {count}개' },
   'props.list.kindSwitch': '항목 종류',

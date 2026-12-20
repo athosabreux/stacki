@@ -42,7 +42,7 @@ import { reportActionToast } from '../../ui/errorNotices';
 import { attributeCodeRange } from '../../features/code/codePanelModel';
 import { cleanError } from '../../lib/cleanError';
 import type { AssetReference, PickedAsset } from '../../ui/AssetField';
-import { itemAssetGesture } from '../model/itemAssetPick';
+import { itemAssetGesture, propSnapshot } from '../model/itemAssetPick';
 import type { ItemAssetWrite } from '../../features/props/itemAssetTarget';
 import type { InlineNode } from '../../features/props/RichContent';
 import type { TextPiece } from '../../features/props/textConnect';
@@ -482,26 +482,37 @@ export function useAssetProp(coreState: ReturnType<typeof useCoreState>, classEd
   );
   // An image inside a list or object prop (`slides={[{ image: hero2 }]}`): the same two forms, written into the
   // field the target names (itemAssetTarget.ts). A public/ file is a URL the list editor writes itself; this takes
-  // the src/ one, whose literal and import are one undo step (itemAssetPick.ts).
+  // the src/ one, whose literal and import are one undo step (itemAssetPick.ts). Answers whether it was written, so
+  // the caller can say so when it was not (the page or the prop changed meanwhile, or the literal is code).
   const setItemAssetProp = useCallback(
-    async (nodeId: string, propName: string, write: ItemAssetWrite, picked: PickedAsset & { readonly abs?: string }, placements?: PropPlacements) => {
+    async (
+      nodeId: string,
+      propName: string,
+      write: ItemAssetWrite,
+      picked: PickedAsset & { readonly abs?: string },
+      placements?: PropPlacements,
+    ): Promise<boolean> => {
       assert(picked.root === 'src', 'setItemAssetProp: the list editor writes a public/ file itself');
       const { pageState: state, currentPage: page } = pageStateRef.current;
       const projectPath = projectRef.current?.path;
       if (!state?.editable || !page?.path || !picked.rel || !projectPath) {
-        return;
+        return false;
       }
+      // The literal is written whole from what the editor showed at the pick: any edit to the prop while the import
+      // path is looked up would be overwritten, so such a pick is dropped instead.
+      const before = propSnapshot(state.model, nodeId, propName);
       const abs = picked.abs || `${projectPath}/${picked.rel}`;
       const paths = await findImportPath(projectPath, page.path, abs);
       const latest = pageStateRef.current.pageState;
-      if (!latest?.editable) {
-        return;
+      if (!latest?.editable || propSnapshot(latest.model, nodeId, propName) !== before) {
+        return false;
       }
       const spec = chooseImportPath(latest.model, paths);
       const gesture = itemAssetGesture(latest.model, { nodeId, propName, ...write, spec, rel: picked.rel, placements });
-      if (gesture !== undefined) {
-        commitEdit(gesture);
+      if (gesture === undefined) {
+        return false;
       }
+      return commitEdit(gesture);
     },
     [commitEdit, pageStateRef, projectRef],
   );

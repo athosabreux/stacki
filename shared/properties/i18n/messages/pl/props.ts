@@ -385,6 +385,8 @@ export const messages = {
   'props.list.addItem': 'Dodaj element',
   'props.list.addKind': 'Rodzaj elementu do dodania',
   'props.list.groupInCode': 'Ta grupa jest ustawiona w kodzie.',
+  'props.list.imageNotWritten':
+    'Nie udało się zapisać obrazu na tej liście. Mogła się w międzyczasie zmienić albo jest zapisana jako kod: spróbuj ponownie lub edytuj ją jako kod.',
   'props.list.item': 'Element',
   'props.list.itemCount': {
     one: '{count} element',

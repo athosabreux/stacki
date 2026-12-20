@@ -135,9 +135,14 @@ async function setup(props) {
     });
     await render();
   };
-  // Opens row `index`, presses its image field's Choose button, and answers the request with `rel`.
+  // Opens row `index` (or, for `'new'`, a new item from Add item), presses its image field's Choose button, and answers
+  // the request with `rel`.
   const pickFor = async (index, rel) => {
-    await press(host.querySelectorAll('.list-field-row .list-field-text')[index] ?? host.querySelectorAll('.list-field-row')[index]);
+    const opener =
+      index === 'new'
+        ? host.querySelector('.list-field-add')
+        : (host.querySelectorAll('.list-field-row .list-field-text')[index] ?? host.querySelectorAll('.list-field-row')[index]);
+    await press(opener);
     const choose = document.querySelector('.list-item-editor .af-choose');
     assert.ok(choose, 'the image field has a Choose button');
     const asked = requests.length;
@@ -153,7 +158,8 @@ async function setup(props) {
     stop();
     await act(async () => root.unmount());
   };
-  return { host, calls, pickFor, render, cleanup };
+  const editorOpen = () => document.querySelector('.list-item-editor') !== null;
+  return { host, calls, pickFor, render, cleanup, editorOpen };
 }
 
 test('each row of a list of images leads with its picture, found through its import', async () => {
@@ -211,5 +217,17 @@ test('the one item of an object prop hands its list of one, which the object fie
   await view.pickFor(0, 'src/assets/hero-2.jpg');
   // The list of one item is what ObjectGroupField turns into its object (objectPicker): `[0, …]` is its one item.
   assert.deepEqual(picks, [{ base: '[{ image: hero1, alt: "Lobby" }]', path: [0, 'image'], held: 'module' }]);
+  await view.cleanup();
+});
+
+test('a picture picked in a new item hands the list with the item at its end, and closes the item', async () => {
+  const picks = [];
+  const view = await setup({ value: SLIDES, onPickItemAsset: (target) => picks.push(target) });
+  await view.pickFor('new', 'src/assets/hero-3.jpg');
+  assert.equal(picks.length, 1);
+  assert.equal(picks[0].path.join(), '2,image', 'the new item is the third');
+  assert.match(picks[0].base, /^\[\{ image: hero1, alt: "Lobby" \}, \{ image: hero2, alt: "Garden" \}, \{ image: "", alt: "" \}\]$/);
+  assert.equal(view.editorOpen(), false, 'the popup closes, so the item is not added a second time when it would close');
+  assert.deepEqual(view.calls.writes, [], 'the list writes nothing itself: the host adds the item with its picture');
   await view.cleanup();
 });

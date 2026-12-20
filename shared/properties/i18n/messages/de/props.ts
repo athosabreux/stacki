@@ -380,6 +380,8 @@ export const messages = {
   'props.list.addItem': 'Eintrag hinzufügen',
   'props.list.addKind': 'Art des neuen Eintrags',
   'props.list.groupInCode': 'Diese Gruppe ist im Code festgelegt.',
+  'props.list.imageNotWritten':
+    'Das Bild konnte nicht in diese Liste geschrieben werden. Sie hat sich vielleicht inzwischen geändert oder ist als Code geschrieben: Versuche es noch einmal oder bearbeite sie als Code.',
   'props.list.item': 'Eintrag',
   'props.list.itemCount': { one: '{count} Eintrag', other: '{count} Einträge' },
   'props.list.kindSwitch': 'Art des Eintrags',

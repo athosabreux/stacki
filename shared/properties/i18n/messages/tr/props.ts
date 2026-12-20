@@ -378,6 +378,8 @@ export const messages = {
   'props.list.addItem': 'Öğe ekle',
   'props.list.addKind': 'Eklenecek öğe türü',
   'props.list.groupInCode': 'Bu grup kodda ayarlanmış.',
+  'props.list.imageNotWritten':
+    'Görsel bu listeye yazılamadı. Liste bu arada değişmiş ya da kod olarak yazılmış olabilir: tekrar deneyin veya kod olarak düzenleyin.',
   'props.list.item': 'Öğe',
   'props.list.itemCount': { one: '{count} öğe', other: '{count} öğe' },
   'props.list.kindSwitch': 'Öğe türü',

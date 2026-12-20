@@ -11,6 +11,8 @@
 
 import type { Attr } from '../../../shared/page/pageNode';
 import { assert } from '../../../shared/core/assert';
+import { useTranslate } from '../../lib/i18n/useTranslate';
+import { reportActionToast } from '../../ui/errorNotices';
 import ListField from './ListField';
 import { itemAssetPicker, type PickItemAsset } from './itemAssetTarget';
 import { arrayItems, arrayText, type ItemField } from './arrayValue';
@@ -28,6 +30,7 @@ export interface ObjectGroupFieldProps {
 
 export default function ObjectGroupField({ state, shape, original }: ObjectGroupFieldProps) {
   assert(shape.length > 0, 'ObjectGroupField: the type names a field');
+  const translate = useTranslate();
   const { field, onChange, label } = state;
   const quote = original.find((own) => own.quote !== undefined)?.quote ?? '"';
   const required = requiredMembers(field.shape);
@@ -53,7 +56,9 @@ export default function ObjectGroupField({ state, shape, original }: ObjectGroup
           bindContext={state.bindContext}
           dataContext={state.dataContext}
           linkContext={state.linkContext}
-          onPickItemAsset={objectPicker(state, original, shape, required, quote)}
+          onPickItemAsset={objectPicker(state, original, shape, required, quote, () => {
+            reportActionToast(translate('props.list.imageNotWritten'), 'warning', []);
+          })}
           onChange={(text, immediate) => {
             const next = literalOf(text);
             // Closing the item writes it back as it is; the same value is no edit, and no step to undo.
@@ -76,6 +81,7 @@ function objectPicker(
   shape: readonly ItemShapeField[],
   required: ReadonlySet<string>,
   quote: string,
+  refused: () => void,
 ): PickItemAsset | undefined {
   const pick = itemAssetPicker(state.assetContext?.onPickItemAsset, state.field.name);
   if (pick === undefined) {
@@ -86,6 +92,7 @@ function objectPicker(
     assert(index === 0, 'objectPicker: an object prop is a list of one item');
     const fields = arrayItems(target.base, 0, 'bindable')?.[0]?.fields;
     if (fields === undefined || path.length === 0) {
+      refused();
       return;
     }
     // Nothing given yet: the picture is the object's first field.

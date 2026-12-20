@@ -386,6 +386,7 @@ export const messages = {
   'props.list.addItem': 'إضافة عنصر',
   'props.list.addKind': 'نوع العنصر المراد إضافته',
   'props.list.groupInCode': 'هذه المجموعة مضبوطة في الشيفرة.',
+  'props.list.imageNotWritten': 'تعذّرت كتابة الصورة في هذه القائمة. ربما تغيّرت في الأثناء أو كُتبت كشيفرة: حاول مرة أخرى أو عدّلها كشيفرة.',
   'props.list.item': 'عنصر',
   'props.list.itemCount': {
     zero: '{count} عنصر',

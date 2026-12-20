@@ -371,6 +371,7 @@ export const messages = {
   'props.list.addItem': '添加项',
   'props.list.addKind': '要添加的项目类型',
   'props.list.groupInCode': '此组在代码中设置。',
+  'props.list.imageNotWritten': '无法将图片写入此列表。它可能在此期间已更改，或以代码形式编写：请重试，或以代码形式编辑。',
   'props.list.item': '项',
   'props.list.itemCount': { other: '{count} 项' },
   'props.list.kindSwitch': '项目类型',

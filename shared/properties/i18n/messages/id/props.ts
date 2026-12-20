@@ -375,6 +375,8 @@ export const messages = {
   'props.list.addItem': 'Tambah item',
   'props.list.addKind': 'Jenis item yang ditambahkan',
   'props.list.groupInCode': 'Grup ini diatur di kode.',
+  'props.list.imageNotWritten':
+    'Gambar tidak dapat ditulis ke daftar ini. Daftar mungkin berubah sementara itu atau ditulis sebagai kode: coba lagi, atau edit sebagai kode.',
   'props.list.item': 'Item', // same
   'props.list.itemCount': { other: '{count} item' },
   'props.list.kindSwitch': 'Jenis item',

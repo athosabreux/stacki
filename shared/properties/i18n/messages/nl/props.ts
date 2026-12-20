@@ -378,6 +378,8 @@ export const messages = {
   'props.list.addItem': 'Item toevoegen',
   'props.list.addKind': 'Soort item om toe te voegen',
   'props.list.groupInCode': 'Deze groep is in code ingesteld.',
+  'props.list.imageNotWritten':
+    'De afbeelding kon niet in deze lijst worden geschreven. Misschien is die intussen veranderd of als code geschreven: probeer het opnieuw of bewerk hem als code.',
   'props.list.item': 'Item', // same
   'props.list.itemCount': { one: '{count} item', other: '{count} items' },
   'props.list.kindSwitch': 'Soort item',

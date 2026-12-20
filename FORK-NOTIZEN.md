@@ -391,7 +391,11 @@ jede Datei aus `src/` ab („A list item’s image is a URL“); der einzige Weg
     des Originals: lieber ein überflüssiger Import als ein fehlender).
   - Form: `hero` für ein Feld, dessen Typ kein `string` ist (`ImageMetadata`), `hero.src` für `string`; ohne
     deklarierten Typ wie das, was das Feld schon hält, leer `hero.src` (`itemAssetReference`).
-  - Eine neue Zeile, in der zuerst ein Bild gewählt wird, wird damit hinzugefügt; das Fenster bleibt auf ihr offen.
+  - Eine neue Zeile, in der zuerst ein Bild gewählt wird, wird damit hinzugefügt; das Fenster schliesst sich (die
+    neue Zeile öffnet man wie jede andere), damit sie nicht doppelt hinzukommt und nichts hängt, falls der Host ablehnt.
+  - Der Host merkt sich den Wert des Props beim Wählen und schreibt nicht, wenn sich das Prop bis nach dem Auflösen
+    des Import-Pfads geändert hat (`propSnapshot`). Jede abgelehnte Wahl (Prop geändert, Literal ist Code, Seite nicht
+    bearbeitbar) meldet „Das Bild konnte nicht in diese Liste geschrieben werden …“ (`props.list.imageNotWritten`).
 - **Typ statt Namensraten:** `shapeFieldOf` (`shared/properties/propModelSchema.ts`) gibt einem `ImageMetadata`-Feld
   zusätzlich `format: "image"`; `type` bleibt `other`. So ist `backdrop: ImageMetadata` ein Bildfeld, obwohl der Name
   nichts sagt. Der Namens-Fallback (`image`, `src`, `photo` …) bleibt für Felder ohne Format.

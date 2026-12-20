@@ -1076,7 +1076,14 @@ export function settingsHandlers(app: ShellView, translate: Translator) {
       void app.setAssetProp(nodeId, propName, picked, reference, also, placements).catch(app.reportFailure);
     },
     onSetItemAssetProp: (nodeId: string, propName: string, write: ItemAssetWrite, picked: PickedAsset, placements?: PropPlacements) => {
-      void app.setItemAssetProp(nodeId, propName, write, picked, placements).catch(app.reportFailure);
+      void app
+        .setItemAssetProp(nodeId, propName, write, picked, placements)
+        .then((written) => {
+          if (!written) {
+            app.showToast(translate('props.list.imageNotWritten'), 'warning');
+          }
+        })
+        .catch(app.reportFailure);
     },
     onRenameProp: (oldName: string, newName: string) => {
       if (selectedId) {

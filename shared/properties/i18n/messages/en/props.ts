@@ -374,6 +374,8 @@ export const messages = {
   'props.list.addItem': 'Add item',
   'props.list.addKind': 'Kind of item to add',
   'props.list.groupInCode': 'This group is set in code.',
+  'props.list.imageNotWritten':
+    'The image couldn’t be written into this list. It may have changed meanwhile or be written as code: try again, or edit it as code.',
   'props.list.item': 'Item',
   'props.list.itemCount': { one: '{count} item', other: '{count} items' },
   'props.list.kindSwitch': 'Kind of item',

@@ -613,6 +613,7 @@ function useItemsScroll(count: number) {
 }
 
 function useListField(props: ListFieldProps) {
+  const translate = useTranslate();
   const { value, onChange, disabled = false, itemsMin = 0, itemsMax = LIMITS.scanEntriesMax, valueCharsMax = LIMITS.attrCharsMax, itemShape } = props;
   assert((value?.length ?? 0) <= valueCharsMax, 'ListField: value limit exceeded');
   const own = arrayItems(value, 0, 'bindable');
@@ -702,6 +703,10 @@ function useListField(props: ListFieldProps) {
     layout: props.layout ?? 'list',
     requiredFields: props.requiredFields,
     onPickItemAsset: props.onPickItemAsset,
+    // A pick the list cannot place says so, instead of doing nothing.
+    pickRefused: (): void => {
+      reportActionToast(translate('props.list.imageNotWritten'), 'warning', []);
+    },
     editor,
     setEditor,
     drag,
@@ -958,23 +963,24 @@ function listPicker(state: ListState, items: readonly Item[], index: number): Pi
   }
   return (target, picked) => {
     const outer = outerTarget({ base: arrayText(items), path: [index] }, target);
-    if (outer !== undefined) {
+    if (outer === undefined) {
+      state.pickRefused();
+    } else {
       pick(outer, picked);
     }
   };
 }
 
-// A new item's pick adds it: the host writes the list with the item at its end, and the popup stays open on it as an
-// item of the list, so closing it does not add it a second time.
+// A new item's pick adds it: the host writes the list with the item at its end. The popup closes, so it cannot add
+// the item a second time, nor wait on a row the host may yet refuse to write; the new row opens like any other.
 function pendingPicker(state: ListState, editor: Extract<Editor, { readonly kind: 'pending' }>): PickItemAsset | undefined {
   const appended = [...state.items, editor.item];
-  const index = state.items.length;
-  const onList = listPicker(state, appended, index);
+  const onList = listPicker(state, appended, state.items.length);
   if (onList === undefined) {
     return undefined;
   }
   return (target, picked) => {
-    state.setEditor({ kind: 'existing', index, position: editor.position, trigger: editor.trigger });
+    state.setEditor({ kind: 'closed' });
     onList(target, picked);
   };
 }

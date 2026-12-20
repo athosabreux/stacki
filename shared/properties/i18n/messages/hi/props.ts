@@ -377,6 +377,8 @@ export const messages = {
   'props.list.addItem': 'आइटम जोड़ें',
   'props.list.addKind': 'जोड़ने के लिए आइटम का प्रकार',
   'props.list.groupInCode': 'यह समूह कोड में सेट है।',
+  'props.list.imageNotWritten':
+    'इमेज इस सूची में नहीं लिखी जा सकी। हो सकता है सूची इस बीच बदल गई हो या कोड के रूप में लिखी हो: फिर से कोशिश करें, या इसे कोड के रूप में बदलें।',
   'props.list.item': 'आइटम',
   'props.list.itemCount': { one: '{count} आइटम', other: '{count} आइटम' },
   'props.list.kindSwitch': 'आइटम का प्रकार',

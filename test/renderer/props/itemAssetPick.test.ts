@@ -38,7 +38,7 @@ function load<T>(file: string, check: (value: unknown) => value is T): T {
 }
 
 const { literalWithCode, outerTarget, heldReference, itemAssetReference } = load('src/features/props/itemAssetTarget.ts', isTarget);
-const { itemAssetGesture } = load('src/app/model/itemAssetPick.ts', isPick);
+const { itemAssetGesture, propSnapshot } = load('src/app/model/itemAssetPick.ts', isPick);
 const { itemShapeOf } = load('src/features/props/listItemShape.ts', isShape);
 // The boundary parser from source, so the model carries the renderer's own types.
 const { parsePageResult } = load('shared/page/pageNode.ts', isPageNode);
@@ -236,4 +236,14 @@ test('what a field holds is read from its code', () => {
   assert.equal(heldReference({ text: '/images/a.jpg', quote: '"' }), 'url');
   assert.equal(heldReference({ text: '', quote: '"' }), undefined);
   assert.equal(heldReference({ text: 'bild("hero")', quote: undefined }), undefined);
+});
+
+test('the host can tell whether the prop changed while it looked the import up', () => {
+  const model = modelOf(odaPage());
+  const before = propSnapshot(model, heroOf(model).id, 'slides');
+  assert.equal(before, propSnapshot(modelOf(odaPage()), heroOf(model).id, 'slides'), 'the same value reads the same');
+  const edited = pick(model, 'src/assets/images/hero-3.jpg', '../../assets/images/hero-3.jpg');
+  assert.notEqual(propSnapshot(edited, heroOf(edited).id, 'slides'), before, 'an edit in between is seen');
+  assert.equal(propSnapshot(model, heroOf(model).id, 'scene'), undefined, 'a prop not set');
+  assert.equal(propSnapshot(model, 'gone', 'slides'), undefined, 'a node that is gone');
 });

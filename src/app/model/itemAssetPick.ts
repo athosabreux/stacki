@@ -36,6 +36,16 @@ export interface ItemAssetPick {
   readonly placements?: PropPlacements | undefined;
 }
 
+/**
+ * What the prop holds now, as the page model says: its value as written, or undefined where it is not set (or the node
+ * is gone). The host compares it before and after it looks the import path up on disk, so a pick never writes a literal
+ * over an edit made to the prop in that time.
+ */
+export function propSnapshot(model: EditorModel, nodeId: string, propName: string): string | undefined {
+  const value = findEditorNodeById(model.nodes, nodeId)?.props?.[propName];
+  return value === undefined ? undefined : JSON.stringify(value);
+}
+
 /** The edit that writes the pick, or undefined when the node is gone or the literal cannot take the field. */
 export function itemAssetGesture(model: EditorModel, pick: ItemAssetPick): EditGesture | undefined {
   const node = findEditorNodeById(model.nodes, pick.nodeId);

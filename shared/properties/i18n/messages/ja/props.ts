@@ -376,6 +376,8 @@ export const messages = {
   'props.list.addItem': '項目を追加',
   'props.list.addKind': '追加する項目の種類',
   'props.list.groupInCode': 'このグループはコードで設定されています。',
+  'props.list.imageNotWritten':
+    'このリストに画像を書き込めませんでした。その間にリストが変わったか、コードとして書かれている可能性があります。もう一度試すか、コードとして編集してください。',
   'props.list.item': '項目',
   'props.list.itemCount': { other: '{count}件の項目' },
   'props.list.kindSwitch': '項目の種類',
