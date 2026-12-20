@@ -525,11 +525,11 @@ function translatedList(name: string, context: Resolving): RemoteLocalizedType |
     return undefined;
   }
   const declared = localization.fieldTypes.get(member.pascal);
-  const base = {
+  const base: Omit<RemoteLocalizedType, 'of'> = {
     kind: 'localized',
     storage: { shape: 'array', valueType: member.valueType, languageIn: localization.languageIn },
     languages: localization.languages,
-  } as const;
+  };
   const of = translatedMember(declared, member.pascal, context);
   // What the code does not settle is left open: the field's value settles it (sanityFields.ts), and until it has
   // one the field is shown and not edited. The stand-in is never written.
@@ -608,6 +608,11 @@ function typeTitleOf(name: string | undefined, title: string | undefined): { rea
 // is a `cta` the list stores as `promo` and calls "Promo".
 function memberOf(own: string, context: Resolving): RemoteType | undefined {
   const type = typeOf(own, context);
+  if (type?.kind === 'localized' && type.storage.shape === 'object' && type.storage.typeName === undefined) {
+    // A list tells its items apart by `_type`: a translated group declared in the list is stored under its own
+    // name, or as `object` when it has none, exactly as any other group declared there is.
+    return { ...type, storage: { shape: 'object', typeName: ownString(own, 'name') ?? 'object' } };
+  }
   if (type?.kind !== 'object' || ownString(own, 'type') === 'object') {
     return type;
   }

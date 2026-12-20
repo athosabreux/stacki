@@ -82,6 +82,14 @@ export const suite = defineType({
   ],
   preview: { select: { title: "title.0.value", subtitle: "summary", media: "photos.0" } },
 });
+    defineField({
+      name: "features", type: "array",
+      of: [
+        { type: "object", name: "feature", fields: [{ name: "de", type: "string" }, { name: "en", type: "string" }] },
+        { type: "object", fields: [{ name: "de", type: "text" }, { name: "en", type: "text" }] },
+        { type: "localeString" },
+      ],
+    }),
 `;
 
 function project(files) {
@@ -311,6 +319,16 @@ test('schema: a group of nothing but languages is a translated field; any other 
       { id: 'en', title: '' },
       { id: 'de', title: '' },
     ]);
+    assert.deepEqual(
+      types.features.of.map((member) => [member.kind, member.storage]),
+      [
+        ['localized', { shape: 'object', typeName: 'feature' }],
+        ['localized', { shape: 'object', typeName: 'object' }],
+        ['localized', { shape: 'object', typeName: 'localeString' }],
+      ],
+      'a translated group declared in a list is stored under its own name, as any group declared there is',
+    );
+    assert.deepEqual(types.claim.storage, { shape: 'object' }, 'one that is a field of its own carries no type name');
     assert.deepEqual(types.title.languages, [], 'the plugin’s type is known by name; its languages come from the value');
     assert.equal(types.place.kind, 'object');
     assert.equal(types.price.kind, 'object', 'with no config, short keys over numbers are not taken for languages');
