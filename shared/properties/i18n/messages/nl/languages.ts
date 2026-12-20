@@ -10,6 +10,10 @@ export const messages = {
   'languages.add.search': 'Zoek talen of typ een code',
   'languages.add.taken': '{code} is al een van de talen van de site.',
   'languages.add.typed': '‘{code}’ toevoegen',
+  'languages.addBody':
+    'Alleen astro.config verandert: {code} komt bij de talen van de site. Of de site pagina’s onder {folder} heeft, hangt af van haar eigen routes: bouwt haar getStaticPaths de talen uit een vaste lijst, voeg {code} daar dan ook toe. Tot de vertaling toont deze taal de tekst in het {primary}.',
+  'languages.addConfirm': 'Taal toevoegen',
+  'languages.addTitle': '{name} toevoegen?',
   'languages.added': '{name} toegevoegd. Tot de vertaling toont deze taal de tekst in het {primary}.',
   'languages.column.code': 'Code', // same
   'languages.column.folder': 'Submap',
@@ -37,7 +41,7 @@ export const messages = {
   'languages.locked.paths': 'Sommige talen zijn geschreven met een eigen pad en eigen codes, dus Stacki toont ze hier maar wijzigt ze niet.',
   'languages.makePrimary': 'Hoofdtaal maken',
   'languages.needsCode': 'Om talen te wijzigen heb je toestemming nodig om code te bewerken.',
-  'languages.none': 'Deze site heeft nog geen talen in astro.config. Stel onder Config de talen en de standaardtaal in om hem meertalig te maken.',
+  'languages.none': 'Deze site heeft nog geen talen in astro.config. Kies de hoofdtaal om hem meertalig te maken en voeg daarna de andere toe.',
   'languages.openConfig': 'Config openen',
   'languages.primaryBodyPrefixed': 'Elke taal houdt haar map. In Stacki erft onvertaalde tekst daarna van {name}.',
   'languages.primaryBodyRoot':
@@ -49,6 +53,9 @@ export const messages = {
     'Alleen astro.config verandert: {code} gaat uit de talen van de site. Er wordt niets verwijderd: vertalingen in woordenboeken en het CMS blijven, net als paginabestanden onder {folder}, die je zelf weghaalt als je ze niet meer wilt.',
   'languages.removeConfirm': 'Taal verwijderen',
   'languages.removeTitle': '{name} verwijderen?',
+  'languages.setUp': 'Hoofdtaal kiezen',
+  'languages.setUpBody':
+    'Alleen astro.config verandert: er komt een i18n-blok bij met {code} als enige taal en hoofdtaal van de site. Astro levert die op de hoofdmap (/), dus geen adres verandert. Voeg daarna hier de andere talen toe.',
   'languages.status.cmsCount': 'CMS-velden tellen',
   'languages.status.cmsFailed': 'Het CMS kon niet worden gelezen.',
   'languages.status.cmsLoading': 'CMS-documenten lezen…',

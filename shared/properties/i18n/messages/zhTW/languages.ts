@@ -10,6 +10,10 @@ export const messages = {
   'languages.add.search': '搜尋語言或輸入代碼',
   'languages.add.taken': '{code} 已經是網站的語言。',
   'languages.add.typed': '新增「{code}」',
+  'languages.addBody':
+    '只有 astro.config 會變更：{code} 會加入網站語言。{folder} 下是否有頁面取決於網站自己的路由：如果它的 getStaticPaths 從固定清單產生語言，請在那裡也加上 {code}。在翻譯之前，它會顯示{primary}文字。',
+  'languages.addConfirm': '新增語言',
+  'languages.addTitle': '要新增{name}嗎？',
   'languages.added': '已新增{name}。在翻譯之前，它會顯示{primary}文字。',
   'languages.column.code': '代碼',
   'languages.column.folder': '子資料夾',
@@ -36,7 +40,7 @@ export const messages = {
   'languages.locked.paths': '部分語言使用了自己的路徑和代碼，因此 Stacki 只在這裡顯示，不會變更。',
   'languages.makePrimary': '設為主要語言',
   'languages.needsCode': '變更語言需要編輯程式碼的權限。',
-  'languages.none': '此網站的 astro.config 中還沒有語言。在「設定」中設定語言和預設語言，使其成為多語言網站。',
+  'languages.none': '此網站的 astro.config 中還沒有語言。選擇主要語言即可讓網站支援多語言，然後再加入其他語言。',
   'languages.openConfig': '開啟設定',
   'languages.primaryBodyPrefixed': '每種語言都保留自己的資料夾。在 Stacki 中，未翻譯的文字之後會繼承自{name}。',
   'languages.primaryBodyRoot':
@@ -48,6 +52,9 @@ export const messages = {
     '只有 astro.config 會變更：{code} 會從網站語言中移除。不會刪除任何內容：字典與 CMS 中的翻譯會保留，{folder} 下的頁面檔案也會保留，不需要時請自行刪除。',
   'languages.removeConfirm': '移除語言',
   'languages.removeTitle': '要移除{name}嗎？',
+  'languages.setUp': '選擇主要語言',
+  'languages.setUpBody':
+    '只有 astro.config 會變更：會加入一個 i18n 區塊，以 {code} 作為網站唯一的語言與主要語言。Astro 在根目錄 (/) 提供它，因此網址不會改變。之後請在這裡加入其他語言。',
   'languages.status.cmsCount': '計算 CMS 欄位',
   'languages.status.cmsFailed': '無法讀取 CMS。',
   'languages.status.cmsLoading': '正在讀取 CMS 文件…',

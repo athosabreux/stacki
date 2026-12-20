@@ -569,6 +569,8 @@ einem Rebase auf `upstream/main` sind das die Stellen, an denen Konflikte oder g
 | Eine Datei aus `src/` für ein Bild in einer Liste oder einem Objekt-Prop geht an den Host statt abgelehnt zu werden; Listen aus Objekten mit Bildfeld zeigen ein Vorschaubild in jeder Zeile | `ItemFieldControl.pickAsset` und `ListRow` in `src/features/props/ListField.tsx`; neue optionale Props `onPickItemAsset` (ListField), `onPickAsset` (GroupFields), `AssetContext.onPickItemAsset`, `ElementPropsPanelProps.onSetItemAssetProp`, `useAssetProp` liefert zusätzlich `setItemAssetProp`; `PAGE_WRITERS` in `AppPanes.tsx` nennt es | Bilder in Listen. |
 | Ein `ImageMetadata`-Feld einer Form trägt `format: "image"` | `shapeFieldOf` in `shared/properties/propModelSchema.ts` | Bildfeld nach Typ statt nach Namen. |
 | Neue Datei in `studio/scripts/shared-source.json` | `src/features/props/itemAssetTarget.ts` | Sonst baut Stacki Studio nicht. |
+| Neues Einstellungs-Panel `languages` in `SETTING_PANELS`, `SETTING_HOMES` (`astro:i18n.locales`, `astro:i18n.defaultLocale`) und `PANEL_EXPOSURES`; neu `CONFIG_SHOWS`/`isDrawnByConfig`; Config zeichnet, was `isDrawnByConfig` sagt (statt `isConfigHomed`); `CONFIG_EDITED_OPTIONS`; `ConfigOtherView` hat `languages`; `viewOfHome('languages')`; `shownHome` | `shared/properties/settingHomes.ts`, `shared/properties/configOptions/configSections.ts`, `src/features/configOptions/{configModel,configText,configDraft,ConfigRow}.ts(x)`, `src/lib/configOptionsHost.ts` | Ein Zuhause für die Sprachen. Tests `settingHomes` (Config-Exposition = `CONFIG_EDITED_OPTIONS`), `configModel` („every option is reachable“ zählt `isDrawnByConfig`), `configOptionsScreen` (Electron: Sprach-Picker in Config ersetzt durch Prüfung der lesenden Zeilen; nicht lokal ausgeführt) angepasst. |
+| Sprachen-Panel fragt vor dem Hinzufügen; „keine Sprachen“ bietet „Primärsprache wählen“ statt „Config öffnen“; `languages.none` neu formuliert | `src/features/siteLocales/LanguagesPanel.tsx`, `languagesConfig.ts` (`withFirstLanguage`), 18 Kataloge `languages.ts`/`config.ts` | Hinweis auf Routen; erste Sprache, da Config sie nicht mehr ändert. |
 | Leere Ordner und Ordner nur mit Endpunkten sind im Seiten-Panel ausgeblendet (vorher blieb ein leerer Ordner sichtbar); `pagesSectionTree(tree, naming, made = ∅)` hat einen dritten Parameter; Test „an empty folder stays in Pages“ ersetzt | `src/features/pages/pageSections.ts`, `PagesPanel.tsx` (`made`, `rename`, `PageEditingDialog.save`), `test/renderer/pages/pageSections.test.js` | Ordner ohne Seiten ausblenden. |
 
 ## Entwurf: Übersetzungstexte bearbeiten (Astro-Seiten-i18n)
@@ -714,8 +716,20 @@ das Abzeichen „Primärsprache“. Gelesen aus der Antwort von `config:read` (d
 
 - **Hinzufügen:** durchsuchbare Liste gängiger BCP-47-Codes (Suche nach Code, Eigenname und Name in der
   Oberflächensprache) plus freie Eingabe; geprüft wie in Config (`localeValue`), doppelte Codes (Gross/Klein, `_`/`-`)
-  abgelehnt. Schreibt nur `i18n.locales` (neue Sprache ans Ende). Hinweis danach: „Bis zur Übersetzung zeigt sie den
-  Text auf <Primärsprache>.“
+  abgelehnt. Vorher eine Bestätigung (2026-12-20): Nur die astro.config ändert sich; ob es unter `/<code>/` Seiten
+  gibt, entscheiden die Routen der Website (baut `getStaticPaths` die Sprachen aus einer festen Liste, muss der Code
+  dort ergänzt werden; Stacki ändert keine Seitendatei). Schreibt nur `i18n.locales` (neue Sprache ans Ende). Hinweis
+  danach: „Bis zur Übersetzung zeigt sie den Text auf <Primärsprache>.“
+- **Ein Zuhause** (2026-12-20): Das Panel ist der einzige Ort, an dem `i18n.locales` und `i18n.defaultLocale` geändert
+  werden (`SETTING_HOMES` in `shared/properties/settingHomes.ts`, Panel `languages`). Config zeigt beide weiter oben
+  in seinem Abschnitt „Sprachen“, aber nur lesend, mit Tooltip „Bearbeitet unter Einstellungen > Sprachen.“ und Knopf
+  „In ‚Sprachen‘ bearbeiten“ (`CONFIG_SHOWS`: gezeichnet, nicht „exponiert“; kein Zurücksetzen, „Abschnitt
+  zurücksetzen“ lässt sie aus). Muster wie Pakete/Weiterleitungen (`ownerAction` in `ConfigRow.tsx`). Daten-seitig
+  bleiben beide normale Optionen (sonst könnte das Panel sie nicht über `config:change` schreiben). Der Rest von `i18n`
+  (Routing, Fallback, Domains) bleibt in Config.
+- **Erste Sprache:** Weil Config die Sprachen nicht mehr ändert, richtet das Panel eine Website ohne Sprachen selbst
+  ein: „Primärsprache wählen“ (dieselbe Auswahl wie Hinzufügen), Bestätigung, schreibt `locales: [code]` und
+  `defaultLocale: code` in einem Schritt (neuer `i18n`-Block; Astro liefert die Sprache an der Wurzel aus).
 - **Entfernen** (nicht für die Primärsprache): Bestätigung, die sagt, dass **nur die astro.config** sich ändert und
   nichts gelöscht wird (Übersetzungen in Wörterbüchern und CMS, Seitendateien im Sprachordner bleiben). Schreibt nur
   `i18n.locales`.
@@ -768,10 +782,12 @@ kurzer Hinweis und kopierbare Zeilen für den Kopf eines Layouts mit `getAbsolut
 und `base` der Website werden aus dem Pfad entfernt). Es wird **keine** Datei der Website geändert.
 
 **Bewusst nicht gebaut** (Entscheid des Eigentümers, 2026-12-20): Weiterleitung nach Browsersprache, Schalter
-„Sprache veröffentlichen“. Ausserdem nicht: Einrichten von i18n auf einer einsprachigen Website (Hinweis auf Config),
+„Sprache veröffentlichen“. Ausserdem nicht:
 Reihenfolge der Sprachen ändern, Domains pro Sprache (`i18n.domains`, steht in Config).
 
 **Tests:** `test/electron/project/astroConfig/configListEdit.test.ts` (ODA-ähnliche Config mit Kommentaren,
-hinzufügen/entfernen/Primärsprache, Code abgelehnt), `test/renderer/features/languagesConfig.test.ts`,
-`languagesPanel.test.js` (jsdom: Tabelle, Bestätigungen, Abbrechen sendet nichts, Hinzufügen, gesperrt),
+hinzufügen/entfernen/Primärsprache, Code abgelehnt, erste Sprache ohne `i18n`-Block), `test/renderer/features/languagesConfig.test.ts`,
+`languagesPanel.test.js` (jsdom: Tabelle, Bestätigungen inkl. Hinzufügen mit Routen-Hinweis, Abbrechen sendet nichts,
+erste Sprache, gesperrt), `test/renderer/configOptions/configModel.test.js` (Sprachen in Config nur lesend),
+`test/shared/properties/settingHomes.test.ts` (ein Zuhause),
 `translationStatus.test.ts` (übersetzt/leer/fehlt, neue Sprache erbt alles, CMS-Felder), `hreflang.test.ts`.

@@ -24,6 +24,7 @@ import {
   languageCodeOf,
   languageInUse,
   languagesTableOf,
+  withFirstLanguage,
   withLanguageAdded,
   withLanguageRemoved,
   withPrimary,
@@ -129,15 +130,29 @@ function LanguagesTableView({
 }) {
   const translate = useTranslate();
   switch (table.kind) {
-    case 'none':
+    case 'none': {
+      // The panel is where a site's languages are set, so it is also where the first one is: its primary language.
+      const setUp = async (code: string): Promise<void> => {
+        const answer = await confirmDialog({
+          title: translate('languages.primaryTitle', { name: localeName(code) }),
+          body: translate('languages.setUpBody', { code }),
+          confirmLabel: translate('languages.primaryConfirm'),
+        });
+        if (answer === true) {
+          await change(withFirstLanguage(table, code));
+        }
+      };
       return (
         <div className="languages-note" data-languages-state="none">
           <p>{translate('languages.none')}</p>
-          <button type="button" className="languages-link" onClick={openConfig}>
-            {translate('languages.openConfig')}
-          </button>
+          {canChange ? (
+            <AddLanguage taken={[]} label={translate('languages.setUp')} add={setUp} />
+          ) : (
+            <p className="languages-quiet">{translate('languages.needsCode')}</p>
+          )}
         </div>
       );
+    }
     case 'locked':
       return (
         <>
@@ -201,6 +216,16 @@ function LanguagesTableView({
             <AddLanguage
               taken={table.codes}
               add={async (code) => {
+                // Asked first, as the other two changes are: what Stacki writes is the config, and whether the site
+                // then has pages in the new language is up to the site's own routes.
+                const answer = await confirmDialog({
+                  title: translate('languages.addTitle', { name: localeName(code) }),
+                  body: translate('languages.addBody', { code, folder: `/${code}/`, primary: primary?.name ?? '' }),
+                  confirmLabel: translate('languages.addConfirm'),
+                });
+                if (answer !== true) {
+                  return;
+                }
                 if (await change(withLanguageAdded(table, code))) {
                   notify(translate('languages.added', { name: localeName(code), primary: primary?.name ?? '' }));
                 }
@@ -260,7 +285,16 @@ function LanguageRows({
 }
 
 // The add picker: a search over common languages by code or name, and any other valid code typed in.
-function AddLanguage({ taken, add }: { readonly taken: readonly string[]; readonly add: (code: string) => Promise<void> }) {
+function AddLanguage({
+  taken,
+  label,
+  add,
+}: {
+  readonly taken: readonly string[];
+  /** The button's words: "Add language", or "Choose the primary language" for a site with none yet. */
+  readonly label?: string;
+  readonly add: (code: string) => Promise<void>;
+}) {
   const translate = useTranslate();
   const { locale } = useLocale();
   const [open, setOpen] = useState(false);
@@ -268,7 +302,7 @@ function AddLanguage({ taken, add }: { readonly taken: readonly string[]; readon
   if (!open) {
     return (
       <button type="button" className="primary languages-add" onClick={() => setOpen(true)}>
-        {translate('languages.add')}
+        {label ?? translate('languages.add')}
       </button>
     );
   }
@@ -281,7 +315,7 @@ function AddLanguage({ taken, add }: { readonly taken: readonly string[]; readon
   return (
     <div className="languages-picker" data-languages-picker="">
       <SearchField label={translate('languages.add.search')} value={query} clearLabel={translate('languages.add.cancel')} onChange={setQuery} />
-      <ul className="languages-choices" aria-label={translate('languages.add')}>
+      <ul className="languages-choices" aria-label={label ?? translate('languages.add')}>
         {choices.map((choice) => (
           <li key={choice.code}>
             <button

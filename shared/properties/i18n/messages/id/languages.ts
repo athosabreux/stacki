@@ -10,6 +10,10 @@ export const messages = {
   'languages.add.search': 'Cari bahasa atau ketik kode',
   'languages.add.taken': '{code} sudah menjadi salah satu bahasa situs.',
   'languages.add.typed': 'Tambah “{code}”',
+  'languages.addBody':
+    'Hanya astro.config yang berubah: {code} ditambahkan ke bahasa situs. Ada atau tidaknya halaman di {folder} bergantung pada rute situs itu sendiri: jika getStaticPaths-nya membangun bahasa dari daftar tetap, tambahkan {code} di sana juga. Sampai diterjemahkan, bahasa ini menampilkan teks {primary}.',
+  'languages.addConfirm': 'Tambah bahasa',
+  'languages.addTitle': 'Tambah {name}?',
   'languages.added': '{name} ditambahkan. Sampai diterjemahkan, bahasa ini menampilkan teks {primary}.',
   'languages.column.code': 'Kode',
   'languages.column.folder': 'Subfolder', // same
@@ -37,7 +41,7 @@ export const messages = {
   'languages.locked.paths': 'Beberapa bahasa ditulis dengan jalur dan kode sendiri, jadi Stacki menampilkannya di sini tetapi tidak mengubahnya.',
   'languages.makePrimary': 'Jadikan utama',
   'languages.needsCode': 'Mengubah bahasa memerlukan izin untuk mengedit kode.',
-  'languages.none': 'Situs ini belum punya bahasa di astro.config. Atur bahasa dan bahasa bawaannya di Konfigurasi agar situs menjadi multibahasa.',
+  'languages.none': 'Situs ini belum punya bahasa di astro.config. Pilih bahasa utamanya agar situs menjadi multibahasa, lalu tambahkan yang lain.',
   'languages.openConfig': 'Buka Konfigurasi',
   'languages.primaryBodyPrefixed': 'Setiap bahasa mempertahankan foldernya. Di Stacki, teks yang belum diterjemahkan lalu mewarisi dari {name}.',
   'languages.primaryBodyRoot':
@@ -49,6 +53,9 @@ export const messages = {
     'Hanya astro.config yang berubah: {code} dikeluarkan dari bahasa situs. Tidak ada yang dihapus: terjemahan di kamus dan CMS tetap ada, begitu juga file halaman di {folder}, yang Anda hapus sendiri jika tidak diperlukan lagi.',
   'languages.removeConfirm': 'Hapus bahasa',
   'languages.removeTitle': 'Hapus {name}?',
+  'languages.setUp': 'Pilih bahasa utama',
+  'languages.setUpBody':
+    'Hanya astro.config yang berubah: blok i18n ditambahkan dengan {code} sebagai satu-satunya bahasa situs dan bahasa utamanya. Astro menyajikannya di akar (/), jadi tidak ada alamat yang berubah. Tambahkan bahasa lainnya di sini setelahnya.',
   'languages.status.cmsCount': 'Hitung kolom CMS',
   'languages.status.cmsFailed': 'Tidak dapat membaca CMS.',
   'languages.status.cmsLoading': 'Membaca dokumen CMS…',

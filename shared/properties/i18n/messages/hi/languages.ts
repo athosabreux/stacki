@@ -10,6 +10,10 @@ export const messages = {
   'languages.add.search': 'भाषा खोजें या कोड लिखें',
   'languages.add.taken': '{code} पहले से साइट की भाषाओं में है।',
   'languages.add.typed': '“{code}” जोड़ें',
+  'languages.addBody':
+    'सिर्फ़ astro.config बदलता है: {code} साइट की भाषाओं में जुड़ती है। {folder} के अंतर्गत पेज होंगे या नहीं, यह साइट के अपने रूट तय करते हैं: अगर उसका getStaticPaths भाषाएँ किसी तय सूची से बनाता है, तो {code} वहाँ भी जोड़ें। अनुवाद होने तक यह {primary} टेक्स्ट दिखाती है।',
+  'languages.addConfirm': 'भाषा जोड़ें',
+  'languages.addTitle': '{name} जोड़ें?',
   'languages.added': '{name} जोड़ी गई। अनुवाद होने तक यह {primary} टेक्स्ट दिखाती है।',
   'languages.column.code': 'कोड',
   'languages.column.folder': 'सबफ़ोल्डर',
@@ -36,7 +40,7 @@ export const messages = {
   'languages.locked.paths': 'कुछ भाषाएँ अपने पाथ और कोड के साथ लिखी हैं, इसलिए Stacki उन्हें यहाँ दिखाता है पर बदलता नहीं।',
   'languages.makePrimary': 'मुख्य बनाएँ',
   'languages.needsCode': 'भाषाएँ बदलने के लिए कोड संपादित करने की अनुमति चाहिए।',
-  'languages.none': 'इस साइट की astro.config में अभी कोई भाषा नहीं है। इसे बहुभाषी बनाने के लिए कॉन्फ़िग में इसकी भाषाएँ और डिफ़ॉल्ट भाषा सेट करें।',
+  'languages.none': 'इस साइट की astro.config में अभी कोई भाषा नहीं है। इसे बहुभाषी बनाने के लिए इसकी मुख्य भाषा चुनें, फिर बाकी भाषाएँ जोड़ें।',
   'languages.openConfig': 'कॉन्फ़िग खोलें',
   'languages.primaryBodyPrefixed': 'हर भाषा अपना फ़ोल्डर रखती है। Stacki में बिना अनुवाद का टेक्स्ट फिर {name} से लिया जाता है।',
   'languages.primaryBodyRoot':
@@ -48,6 +52,9 @@ export const messages = {
     'सिर्फ़ astro.config बदलता है: {code} साइट की भाषाओं से हटाई जाती है। कुछ भी डिलीट नहीं होता: डिक्शनरी और CMS के अनुवाद बने रहते हैं, और {folder} के अंतर्गत पेज फ़ाइलें भी; ज़रूरत न हो तो उन्हें आप खुद हटाएँ।',
   'languages.removeConfirm': 'भाषा हटाएँ',
   'languages.removeTitle': '{name} हटाएँ?',
+  'languages.setUp': 'मुख्य भाषा चुनें',
+  'languages.setUpBody':
+    'सिर्फ़ astro.config बदलता है: एक i18n ब्लॉक जुड़ता है, जिसमें {code} साइट की इकलौती और मुख्य भाषा है। Astro इसे रूट (/) पर दिखाता है, इसलिए कोई पता नहीं बदलता। बाकी भाषाएँ इसके बाद यहीं जोड़ें।',
   'languages.status.cmsCount': 'CMS फ़ील्ड गिनें',
   'languages.status.cmsFailed': 'CMS पढ़ा नहीं जा सका।',
   'languages.status.cmsLoading': 'CMS दस्तावेज़ पढ़े जा रहे हैं…',

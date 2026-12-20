@@ -4,6 +4,10 @@
 // screen's reply (`config:read`) is what it is given, and what it returns are Config changes (`config:change`), so the
 // edit itself is the Config screen's, which writes astro.config surgically, reads the result back and refuses code.
 //
+// A site without languages starts here too: its primary language is chosen in the panel, which writes the first
+// `i18n` keys. The panel is the one home of `i18n.locales` and `i18n.defaultLocale` (shared/properties/settingHomes.ts);
+// Config shows them read-only with a link here.
+//
 // Removing a language changes only the config. Translated words stay where they are (dictionaries, CMS fields): the
 // panel says so before it asks, and nothing here touches them.
 import { assert } from '../../../shared/core/assert';
@@ -62,6 +66,19 @@ export function languagesTableOf(state: Pick<ConfigOptionsState, 'options' | 'bl
     return { kind: 'locked', reason: 'code', rows };
   }
   return { kind: 'editable', rows, codes, primary: written };
+}
+
+/**
+ * The change that makes a site without languages multilingual: `code` as its one language and its primary language.
+ * Both keys at once, since Astro refuses a primary language the list does not hold. Other languages are added after.
+ */
+export function withFirstLanguage(table: Extract<LanguagesTable, { kind: 'none' }>, code: string): readonly ConfigChange[] {
+  assert(table.kind === 'none', 'The first language is set only where there is none');
+  assert(code.trim() === code, 'A language code is written without spaces around it');
+  return [
+    { id: 'i18n.locales', value: [code] },
+    { id: 'i18n.defaultLocale', value: code },
+  ];
 }
 
 /** The change that adds `code` after the last language. */

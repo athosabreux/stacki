@@ -10,6 +10,10 @@ export const messages = {
   'languages.add.search': 'Szukaj języków lub wpisz kod',
   'languages.add.taken': '{code} jest już jednym z języków witryny.',
   'languages.add.typed': 'Dodaj „{code}”',
+  'languages.addBody':
+    'Zmienia się tylko astro.config: {code} dochodzi do języków witryny. To, czy witryna ma strony w {folder}, zależy od jej własnych tras: jeśli jej getStaticPaths buduje języki ze stałej listy, dodaj tam również {code}. Do czasu tłumaczenia pokazuje tekst w języku {primary}.',
+  'languages.addConfirm': 'Dodaj język',
+  'languages.addTitle': 'Dodać {name}?',
   'languages.added': 'Dodano: {name}. Do czasu tłumaczenia pokazuje tekst w języku {primary}.',
   'languages.column.code': 'Kod',
   'languages.column.folder': 'Podfolder',
@@ -37,7 +41,7 @@ export const messages = {
   'languages.locked.paths': 'Niektóre języki mają własną ścieżkę i kody, więc Stacki pokazuje je tutaj, ale ich nie zmienia.',
   'languages.makePrimary': 'Ustaw jako główny',
   'languages.needsCode': 'Zmiana języków wymaga uprawnienia do edycji kodu.',
-  'languages.none': 'Ta witryna nie ma jeszcze języków w astro.config. Ustaw jej języki i język domyślny w sekcji Konfiguracja, aby była wielojęzyczna.',
+  'languages.none': 'Ta witryna nie ma jeszcze języków w astro.config. Wybierz jej język główny, aby była wielojęzyczna, a potem dodaj pozostałe.',
   'languages.openConfig': 'Otwórz Konfigurację',
   'languages.primaryBodyPrefixed': 'Każdy język zachowuje swój folder. W Stacki nieprzetłumaczony tekst dziedziczy potem z języka {name}.',
   'languages.primaryBodyRoot':
@@ -49,6 +53,9 @@ export const messages = {
     'Zmienia się tylko astro.config: {code} znika z języków witryny. Nic nie jest usuwane: tłumaczenia w słownikach i w CMS zostają, podobnie jak pliki stron w {folder}, które usuwasz sam, jeśli już ich nie chcesz.',
   'languages.removeConfirm': 'Usuń język',
   'languages.removeTitle': 'Usunąć {name}?',
+  'languages.setUp': 'Wybierz język główny',
+  'languages.setUpBody':
+    'Zmienia się tylko astro.config: dochodzi blok i18n z {code} jako jedynym językiem witryny i jej językiem głównym. Astro podaje go w katalogu głównym (/), więc żaden adres się nie zmienia. Pozostałe języki dodasz potem tutaj.',
   'languages.status.cmsCount': 'Policz pola CMS',
   'languages.status.cmsFailed': 'Nie udało się odczytać CMS.',
   'languages.status.cmsLoading': 'Czytanie dokumentów CMS…',

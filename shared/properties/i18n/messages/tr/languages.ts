@@ -10,6 +10,10 @@ export const messages = {
   'languages.add.search': 'Dil arayın veya bir kod yazın',
   'languages.add.taken': '{code} zaten sitenin dillerinden biri.',
   'languages.add.typed': '“{code}” ekle',
+  'languages.addBody':
+    'Yalnızca astro.config değişir: {code} sitenin dillerine eklenir. {folder} altında sayfa olup olmayacağı sitenin kendi rotalarına bağlıdır: getStaticPaths dilleri sabit bir listeden oluşturuyorsa {code} kodunu oraya da ekleyin. Çevrilene kadar {primary} metni gösterir.',
+  'languages.addConfirm': 'Dil ekle',
+  'languages.addTitle': '{name} eklensin mi?',
   'languages.added': '{name} eklendi. Çevrilene kadar {primary} metni gösterir.',
   'languages.column.code': 'Kod',
   'languages.column.folder': 'Alt klasör',
@@ -37,8 +41,7 @@ export const messages = {
   'languages.locked.paths': 'Bazı diller kendi yolu ve kodlarıyla yazılmış; Stacki onları burada gösterir ama değiştirmez.',
   'languages.makePrimary': 'Ana dil yap',
   'languages.needsCode': 'Dilleri değiştirmek için kod düzenleme izni gerekir.',
-  'languages.none':
-    'Bu sitenin astro.config dosyasında henüz dil yok. Siteyi çok dilli yapmak için Yapılandırma bölümünde dillerini ve varsayılan dilini ayarlayın.',
+  'languages.none': 'Bu sitenin astro.config dosyasında henüz dil yok. Siteyi çok dilli yapmak için ana dilini seçin, ardından diğerlerini ekleyin.',
   'languages.openConfig': 'Yapılandırmayı aç',
   'languages.primaryBodyPrefixed': 'Her dil kendi klasörünü korur. Stacki’de çevrilmemiş metin bundan sonra {name} dilinden devralır.',
   'languages.primaryBodyRoot':
@@ -50,6 +53,9 @@ export const messages = {
     'Yalnızca astro.config değişir: {code} sitenin dillerinden çıkarılır. Hiçbir şey silinmez: sözlüklerdeki ve CMS’teki çeviriler kalır, {folder} altındaki sayfa dosyaları da kalır; artık istemiyorsanız onları kendiniz kaldırırsınız.',
   'languages.removeConfirm': 'Dili kaldır',
   'languages.removeTitle': '{name} kaldırılsın mı?',
+  'languages.setUp': 'Ana dili seç',
+  'languages.setUpBody':
+    'Yalnızca astro.config değişir: {code} sitenin tek dili ve ana dili olarak bir i18n bloğu eklenir. Astro onu kökte (/) sunar, hiçbir adres değişmez. Diğer dilleri ardından buradan ekleyin.',
   'languages.status.cmsCount': 'CMS alanlarını say',
   'languages.status.cmsFailed': 'CMS okunamadı.',
   'languages.status.cmsLoading': 'CMS belgeleri okunuyor…',

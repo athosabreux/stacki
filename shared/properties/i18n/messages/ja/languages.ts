@@ -10,6 +10,10 @@ export const messages = {
   'languages.add.search': '言語を検索、またはコードを入力',
   'languages.add.taken': '{code} はすでにサイトの言語です。',
   'languages.add.typed': '「{code}」を追加',
+  'languages.addBody':
+    '変わるのは astro.config だけです。{code} がサイトの言語に加わります。{folder} 以下にページがあるかどうかはサイト自身のルート次第です。getStaticPaths が固定のリストから言語を作っている場合は、そこにも {code} を追加してください。翻訳されるまで{primary}のテキストを表示します。',
+  'languages.addConfirm': '言語を追加',
+  'languages.addTitle': '{name}を追加しますか？',
   'languages.added': '{name}を追加しました。翻訳されるまで{primary}のテキストを表示します。',
   'languages.column.code': 'コード',
   'languages.column.folder': 'サブフォルダー',
@@ -37,7 +41,7 @@ export const messages = {
   'languages.locked.paths': '独自のパスとコードで書かれた言語があるため、Stacki はここに表示しますが変更はしません。',
   'languages.makePrimary': 'メインにする',
   'languages.needsCode': '言語を変更するには、コードを編集する権限が必要です。',
-  'languages.none': 'このサイトの astro.config にはまだ言語がありません。多言語にするには、設定で言語とデフォルト言語を指定してください。',
+  'languages.none': 'このサイトの astro.config にはまだ言語がありません。多言語にするにはメイン言語を選び、そのあとでほかの言語を追加してください。',
   'languages.openConfig': '設定を開く',
   'languages.primaryBodyPrefixed': '各言語は自分のフォルダーを保ちます。Stacki では、未翻訳のテキストはその後{name}から継承されます。',
   'languages.primaryBodyRoot':
@@ -49,6 +53,9 @@ export const messages = {
     '変わるのは astro.config だけです。{code} はサイトの言語から外れます。削除されるものはありません。辞書や CMS の翻訳は残り、{folder} 以下のページファイルも残ります。不要なら自分で削除してください。',
   'languages.removeConfirm': '言語を削除',
   'languages.removeTitle': '{name}を削除しますか？',
+  'languages.setUp': 'メイン言語を選ぶ',
+  'languages.setUpBody':
+    '変わるのは astro.config だけです。{code} をサイト唯一の言語かつメイン言語とする i18n ブロックが追加されます。Astro はこの言語をルート (/) で配信するので、アドレスは変わりません。ほかの言語はその後ここで追加してください。',
   'languages.status.cmsCount': 'CMS フィールドを数える',
   'languages.status.cmsFailed': 'CMS を読み込めませんでした。',
   'languages.status.cmsLoading': 'CMS のドキュメントを読み込んでいます…',

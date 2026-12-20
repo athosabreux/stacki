@@ -1,7 +1,8 @@
 // Goal: every setting has exactly one home across the settings-type panels (owner decision, 2026-12-03;
 // docs/settings-duplicates.md). The registry (shared/properties/settingHomes.ts) must report a setting two panels
 // expose, a setting a panel exposes away from its home, and a setting with no home; Config must draw no option
-// another panel owns (fonts, redirects) and every option it is home to exactly once; prerequisite writes (the
+// another panel owns (fonts, redirects) and every option it is home to exactly once, and the languages, which
+// Settings > Languages owns, only read-only (CONFIG_SHOWS: drawn, never exposed); prerequisite writes (the
 // sitemap's web address, Page settings' adapter) must stay with a panel that is not the setting's home; Config's
 // "More options" folds must hide at least four settings unless a reason is written down; every setting Config draws
 // must have a tip (curated words in English) or be marked as deliberately raw with a reason. The migration of the old
@@ -12,6 +13,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  CONFIG_SHOWS,
   homeOf,
   homeOfAstroOption,
   PANEL_EXPOSURES,
@@ -24,6 +26,7 @@ import {
 } from '#dist/shared/properties/settingHomes.js';
 import { CONFIG_OPTIONS, configOption, helpSourceOf, UNCURATED_HELP_REASON } from '#dist/shared/properties/configOptions/configCatalog.js';
 import {
+  CONFIG_EDITED_OPTIONS,
   CONFIG_SCREEN_OPTIONS,
   CONFIG_SECTIONS,
   foldProblem,
@@ -32,7 +35,8 @@ import {
 } from '#dist/shared/properties/configOptions/configSections.js';
 import { messages as english } from '#dist/shared/properties/i18n/messages/en/index.js';
 
-const configExposure = (): PanelExposure => ({ panel: 'config', settings: CONFIG_SCREEN_OPTIONS.map((id): SettingId => `astro:${id}`) });
+// What Config edits: the options it only shows (the languages) are another panel's exposure.
+const configExposure = (): PanelExposure => ({ panel: 'config', settings: CONFIG_EDITED_OPTIONS.map((id): SettingId => `astro:${id}`) });
 
 const allExposures = (): readonly PanelExposure[] => [
   configExposure(),
@@ -72,8 +76,19 @@ test('Config draws every option it is home to exactly once, and none another pan
   assert.equal(new Set(CONFIG_SCREEN_OPTIONS).size, CONFIG_SCREEN_OPTIONS.length, 'no option is drawn twice');
   for (const option of CONFIG_OPTIONS) {
     const home = homeOfAstroOption(option.id);
-    assert.equal(CONFIG_SCREEN_OPTIONS.includes(option.id), home === 'config', `${option.id} is drawn by Config only when Config is its home (${home})`);
+    const drawn = home === 'config' || CONFIG_SHOWS.has(option.id);
+    assert.equal(CONFIG_SCREEN_OPTIONS.includes(option.id), drawn, `${option.id} is drawn by Config only when Config is its home or shows it (${home})`);
+    assert.equal(CONFIG_EDITED_OPTIONS.includes(option.id), home === 'config', `${option.id} is edited by Config only when Config is its home`);
   }
+  // The languages: one home (Languages), shown read-only in Config's Languages section with a link there.
+  for (const id of ['i18n.locales', 'i18n.defaultLocale']) {
+    assert.equal(homeOfAstroOption(id), 'languages');
+    assert.ok(CONFIG_SHOWS.has(id) && CONFIG_SCREEN_OPTIONS.includes(id) && !CONFIG_EDITED_OPTIONS.includes(id), id);
+    // Still a plain option of the catalog: Settings > Languages writes it through the Config service.
+    assert.equal(configOption(id)?.readOnly, undefined, id);
+    assert.notEqual(configOption(id)?.control, 'code', id);
+  }
+  assert.ok(CONFIG_EDITED_OPTIONS.includes('i18n.routing.prefixDefaultLocale'), 'the rest of i18n stays Config’s');
   assert.ok(!CONFIG_SCREEN_OPTIONS.includes('fonts'), 'fonts live in the Fonts panel only');
   assert.ok(!CONFIG_SCREEN_OPTIONS.includes('redirects'), 'redirects live in the Redirects panel only');
   assert.ok(CONFIG_SCREEN_OPTIONS.includes('site'), 'the web address lives in Config');

@@ -1,9 +1,11 @@
 // Goal: Settings > Languages shows astro.config's languages as Webflow's Localize panel does (name, code, subfolder,
 // the Primary mark) and makes its three changes only through the Config screen's requests: adding a language picked by
-// name or typed as a code, removing one only after a confirmation that says only the config changes and no translation
+// name or typed as a code, after a confirmation that says only astro.config changes and that pages under the new
+// folder depend on the site's own routes (a fixed list in getStaticPaths must be updated by hand), removing one only after a confirmation that says only the config changes and no translation
 // is deleted, and making another the primary one only after a confirmation that says what happens to the addresses.
 // Cancel sends nothing; the primary language offers neither change; a look-only role offers none; a config written as
-// code is shown locked with its reason. Method: bundle the real panel with esbuild, mount it in jsdom over a stand-in
+// code is shown locked with its reason. A site with no languages chooses its primary language here (Languages is the
+// one home of `i18n.locales` and `i18n.defaultLocale`; Config only shows them), after a confirmation. Method: bundle the real panel with esbuild, mount it in jsdom over a stand-in
 // Config host that records every request and answers with the next state, and drive it with real clicks.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -197,6 +199,18 @@ test('a language is added by name or by a typed code, after the last one', async
   const french = document.querySelector('.languages-choice[data-code="fr"]');
   assert.ok(french, 'French is found by its English name');
   await click(french);
+  assert.match(dialog().textContent, /Add Français\?/);
+  assert.match(dialog().textContent, /Only astro\.config changes: fr is added to the site’s languages\./);
+  assert.match(
+    dialog().textContent,
+    /Whether the site has pages under \/fr\/ depends on its own routes: if its getStaticPaths builds the languages from a fixed list, add fr there too\./,
+  );
+  await click(dialogButton('Cancel'));
+  assert.deepEqual(requests, [], 'Cancel sends nothing');
+  await click(add());
+  await type('Fren');
+  await click(document.querySelector('.languages-choice[data-code="fr"]'));
+  await click(dialogButton('Add language'));
   assert.deepEqual(requests.at(-1).changes, [{ id: 'i18n.locales', value: ['de', 'en', 'fr'] }]);
   assert.match(notes.at(-1), /Français added\. Until it is translated, it shows the Deutsch text\./);
   await click(add());
@@ -209,6 +223,7 @@ test('a language is added by name or by a typed code, after the last one', async
   const typed = document.querySelector('.languages-choice[data-code="rm"]');
   assert.match(typed.textContent, /Add “rm”/);
   await click(typed);
+  await click(dialogButton('Add language'));
   assert.deepEqual(requests.at(-1).changes, [{ id: 'i18n.locales', value: ['de', 'en', 'fr', 'rm'] }]);
   await unmount();
 });
@@ -226,5 +241,39 @@ test('a look-only role sees the table without changes; a config written as code 
     [...document.querySelectorAll('button')].some((button) => button.textContent === 'Add language'),
     false,
   );
+  await unmount();
+});
+
+test('a site without languages chooses its primary language here, which writes both keys at once', async () => {
+  const none = {
+    ...stateOf(['de'], 'de'),
+    options: [
+      { id: 'i18n.locales', state: 'unset' },
+      { id: 'i18n.defaultLocale', state: 'unset' },
+    ],
+  };
+  await mount(host({ kind: 'change' }, none));
+  assert.equal(document.querySelector('[data-languages-state="none"]') !== null, true);
+  assert.match(document.querySelector('.languages').textContent, /Choose its primary language to make it multilingual, then add the others\./);
+  const choose = [...document.querySelectorAll('button')].find((button) => button.textContent === 'Choose the primary language');
+  assert.ok(choose, 'the panel offers the first language itself');
+  await click(choose);
+  await click(document.querySelector('.languages-choice[data-code="de"]'));
+  assert.match(dialog().textContent, /Make Deutsch the primary language\?/);
+  assert.match(dialog().textContent, /an i18n block is added with de as the site’s one language and its primary language/);
+  await click(dialogButton('Make primary'));
+  assert.deepEqual(requests.at(-1).changes, [
+    { id: 'i18n.locales', value: ['de'] },
+    { id: 'i18n.defaultLocale', value: 'de' },
+  ]);
+  assert.deepEqual(rows(), [['DeutschPrimary', 'de', '/']]);
+  await unmount();
+  // A look-only role is told why it cannot.
+  await mount(host({ kind: 'look', missing: 'code' }, none));
+  assert.equal(
+    [...document.querySelectorAll('button')].some((button) => button.textContent === 'Choose the primary language'),
+    false,
+  );
+  assert.match(document.querySelector('.languages').textContent, /Changing languages needs permission to edit code\./);
   await unmount();
 });

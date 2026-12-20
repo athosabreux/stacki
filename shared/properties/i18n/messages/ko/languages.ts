@@ -10,6 +10,10 @@ export const messages = {
   'languages.add.search': '언어를 검색하거나 코드 입력',
   'languages.add.taken': '{code}은(는) 이미 사이트의 언어입니다.',
   'languages.add.typed': '“{code}” 추가',
+  'languages.addBody':
+    'astro.config만 바뀝니다. {code}이(가) 사이트 언어에 추가됩니다. {folder} 아래에 페이지가 있는지는 사이트 자체의 라우트에 달려 있습니다. getStaticPaths가 고정된 목록으로 언어를 만든다면 그곳에도 {code}을(를) 추가하세요. 번역될 때까지 {primary} 텍스트를 보여 줍니다.',
+  'languages.addConfirm': '언어 추가',
+  'languages.addTitle': '{name}을(를) 추가할까요?',
   'languages.added': '{name}을(를) 추가했습니다. 번역될 때까지 {primary} 텍스트를 보여 줍니다.',
   'languages.column.code': '코드',
   'languages.column.folder': '하위 폴더',
@@ -36,7 +40,7 @@ export const messages = {
   'languages.locked.paths': '일부 언어가 자체 경로와 코드로 작성되어 있어 Stacki는 여기에 표시만 하고 변경하지 않습니다.',
   'languages.makePrimary': '기본 언어로 지정',
   'languages.needsCode': '언어를 변경하려면 코드 편집 권한이 필요합니다.',
-  'languages.none': '이 사이트의 astro.config에는 아직 언어가 없습니다. 다국어로 만들려면 구성에서 언어와 기본 언어를 설정하세요.',
+  'languages.none': '이 사이트의 astro.config에는 아직 언어가 없습니다. 다국어로 만들려면 기본 언어를 선택한 다음 다른 언어를 추가하세요.',
   'languages.openConfig': '구성 열기',
   'languages.primaryBodyPrefixed': '모든 언어가 자기 폴더를 유지합니다. Stacki에서는 이후 번역되지 않은 텍스트가 {name}에서 상속됩니다.',
   'languages.primaryBodyRoot':
@@ -48,6 +52,9 @@ export const messages = {
     'astro.config만 바뀝니다. {code}은(는) 사이트 언어에서 빠집니다. 삭제되는 것은 없습니다. 사전과 CMS의 번역이 남고 {folder} 아래의 페이지 파일도 남으며, 필요 없으면 직접 지우면 됩니다.',
   'languages.removeConfirm': '언어 제거',
   'languages.removeTitle': '{name}을(를) 제거할까요?',
+  'languages.setUp': '기본 언어 선택',
+  'languages.setUpBody':
+    'astro.config만 바뀝니다. {code}을(를) 사이트의 유일한 언어이자 기본 언어로 하는 i18n 블록이 추가됩니다. Astro는 이 언어를 루트(/)에서 제공하므로 주소는 바뀌지 않습니다. 다른 언어는 그다음에 여기서 추가하세요.',
   'languages.status.cmsCount': 'CMS 필드 세기',
   'languages.status.cmsFailed': 'CMS를 읽을 수 없습니다.',
   'languages.status.cmsLoading': 'CMS 문서를 읽는 중…',

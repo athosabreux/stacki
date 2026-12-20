@@ -10,6 +10,10 @@ export const messages = {
   'languages.add.search': 'ابحث عن لغة أو اكتب رمزًا',
   'languages.add.taken': '{code} من لغات الموقع بالفعل.',
   'languages.add.typed': 'إضافة «{code}»',
+  'languages.addBody':
+    'يتغيّر astro.config فقط: تُضاف {code} إلى لغات الموقع. وجود صفحات ضمن {folder} يعتمد على مسارات الموقع نفسه: إذا كانت getStaticPaths فيه تبني اللغات من قائمة ثابتة، فأضف {code} هناك أيضًا. إلى أن تُترجم، تعرض النص باللغة {primary}.',
+  'languages.addConfirm': 'إضافة لغة',
+  'languages.addTitle': 'إضافة {name}؟',
   'languages.added': 'أُضيفت {name}. إلى أن تُترجم، تعرض النص باللغة {primary}.',
   'languages.column.code': 'الرمز',
   'languages.column.folder': 'المجلد الفرعي',
@@ -36,7 +40,7 @@ export const messages = {
   'languages.locked.paths': 'بعض اللغات مكتوبة بمسار ورموز خاصة بها، لذا يعرضها Stacki هنا ولا يغيّرها.',
   'languages.makePrimary': 'جعلها أساسية',
   'languages.needsCode': 'يتطلّب تغيير اللغات إذنًا بتحرير الشيفرة.',
-  'languages.none': 'لا توجد لغات لهذا الموقع في astro.config بعد. حدّد لغاته ولغته الافتراضية في الإعداد لجعله متعدد اللغات.',
+  'languages.none': 'لا توجد لغات لهذا الموقع في astro.config بعد. اختر لغته الأساسية لجعله متعدد اللغات، ثم أضف اللغات الأخرى.',
   'languages.openConfig': 'فتح الإعداد',
   'languages.primaryBodyPrefixed': 'تحتفظ كل لغة بمجلدها. في Stacki يرث النص غير المترجم بعد ذلك من {name}.',
   'languages.primaryBodyRoot':
@@ -48,6 +52,9 @@ export const messages = {
     'يتغيّر astro.config فقط: تُزال {code} من لغات الموقع. لا يُحذف شيء: تبقى الترجمات في القواميس وفي CMS، وتبقى ملفات الصفحات ضمن {folder}، وتحذفها بنفسك إن لم تعد تريدها.',
   'languages.removeConfirm': 'إزالة اللغة',
   'languages.removeTitle': 'إزالة {name}؟',
+  'languages.setUp': 'اختيار اللغة الأساسية',
+  'languages.setUpBody':
+    'يتغيّر astro.config فقط: تُضاف كتلة i18n تكون فيها {code} اللغة الوحيدة للموقع ولغته الأساسية. يقدّمها Astro في الجذر (/)، فلا يتغيّر أي عنوان. أضف اللغات الأخرى هنا بعد ذلك.',
   'languages.status.cmsCount': 'عدّ حقول CMS',
   'languages.status.cmsFailed': 'تعذّرت قراءة CMS.',
   'languages.status.cmsLoading': 'جارٍ قراءة مستندات CMS…',

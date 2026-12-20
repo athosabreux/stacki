@@ -29,14 +29,14 @@ esbuild.buildSync({
       "export * from './src/features/configOptions/configSummary';",
       "export * from './src/features/configOptions/configDraft';",
       "export * from './src/features/configOptions/configAddress';",
-      "export { choiceText } from './src/features/configOptions/configText';",
+      "export { choiceText, optionHelp } from './src/features/configOptions/configText';",
       "export { configOption } from './shared/properties/configOptions/configCatalog';",
       "export * from './shared/properties/configOptions/configSections';",
       "export { CONFIG_OPTIONS, isEditable } from './shared/properties/configOptions/configCatalog';",
       "export { CONFIG_OPTIONS_LIMITS } from './shared/properties/configOptions/configOptionsLimits';",
       "export { settingsQueryOf, SETTINGS_QUERY_CHARS_MAX } from './src/ui/settingsList/settingsQuery';",
       "export { CONFIG_GROUPS } from './shared/properties/configOptions/configGroups';",
-      "export { isConfigHomed } from './shared/properties/settingHomes';",
+      "export { isConfigHomed, isDrawnByConfig } from './shared/properties/settingHomes';",
       "export { createTranslator } from './shared/core/i18n/catalog';",
       "export { messages } from './shared/properties/i18n/messages/en/index';",
     ].join('\n'),
@@ -91,9 +91,10 @@ test('every option is reachable exactly once, from its own section', () => {
   const reached = model.CONFIG_SECTIONS.flatMap((section) =>
     [...section.primary, ...section.more].flatMap((cluster) => cluster.options.map((id) => [section.group, id])),
   );
-  const homed = model.CONFIG_OPTIONS.filter((option) => model.isConfigHomed(option.id));
+  // Config's own options, and the languages it shows for Settings > Languages (settingHomes.ts CONFIG_SHOWS).
+  const homed = model.CONFIG_OPTIONS.filter((option) => model.isDrawnByConfig(option.id));
   assert.ok(homed.length < model.CONFIG_OPTIONS.length, 'some options are another panel’s');
-  assert.equal(reached.length, homed.length, 'one place per option Config is home to');
+  assert.equal(reached.length, homed.length, 'one place per option Config draws');
   assert.equal(new Set(reached.map(([, id]) => id)).size, homed.length, 'no option twice');
   assert.ok(!reached.some(([, id]) => id === 'fonts' || id === 'redirects'), 'fonts and redirects are not rows here');
   for (const option of homed) {
@@ -199,6 +200,37 @@ test('Reset section drafts only options set plainly that the screen writes', () 
     [],
     'an option another screen owns is never reset here',
   );
+});
+
+// Goal (fork): the site's languages and primary language have one home, Settings > Languages. Config still draws them
+// at the head of its Languages section, read-only, with the reason in the tip and a button to that panel; it never
+// drafts or resets them, and its search finds them as its own rows (they are drawn here), not as another panel's.
+test('the languages are shown in Config, edited in Settings > Languages', () => {
+  const languages = {
+    ...STATE,
+    options: [
+      { id: 'i18n.locales', state: 'value', value: ['de', 'en'], code: "['de', 'en']" },
+      { id: 'i18n.defaultLocale', state: 'value', value: 'de', code: "'de'" },
+    ],
+  };
+  const byId = model.allRowsById(languages);
+  for (const id of ['i18n.locales', 'i18n.defaultLocale']) {
+    assert.equal(model.shownHome(byId.get(id).option), 'languages', id);
+    assert.equal(model.isEditable(byId.get(id).option), true, `${id} stays writable for Settings > Languages`);
+  }
+  assert.equal(model.shownHome(byId.get('i18n.routing.prefixDefaultLocale').option), undefined, 'the rest of i18n is Config’s');
+  const section = model.sectionRows(byId, model.configSection('i18n'));
+  assert.deepEqual(
+    section.slice(0, 2).map((row) => row.option.id),
+    ['i18n.locales', 'i18n.defaultLocale'],
+  );
+  assert.deepEqual(model.sectionResets(section), [], 'Reset section leaves the languages to their panel');
+  assert.ok(find('translate').includes('i18n.locales'), 'found as a row of Config');
+  assert.ok(
+    !model.findElsewhere(translate, { query: model.settingsQueryOf('language'), changedOnly: false }).some((result) => result.option.id.startsWith('i18n.')),
+  );
+  assert.equal(model.viewOfHome('languages'), 'languages');
+  assert.match(model.optionHelp(translate, byId.get('i18n.locales').option), /Edited in Settings > Languages\.$/);
 });
 
 test('Find a setting: by label, key, group or synonym, bounded and lower-cased, in section order', () => {

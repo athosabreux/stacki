@@ -10,6 +10,10 @@ export const messages = {
   'languages.add.search': 'חפש שפה או הקלד קוד',
   'languages.add.taken': '{code} כבר אחת משפות האתר.',
   'languages.add.typed': 'הוסף „{code}”',
+  'languages.addBody':
+    'רק astro.config משתנה: {code} נוספת לשפות האתר. האם יהיו דפים תחת {folder} תלוי בנתיבים של האתר עצמו: אם getStaticPaths שלו בונה את השפות מרשימה קבועה, הוסף שם גם את {code}. עד שתתורגם, היא מציגה את הטקסט ב{primary}.',
+  'languages.addConfirm': 'הוסף שפה',
+  'languages.addTitle': 'להוסיף את {name}?',
   'languages.added': '{name} נוספה. עד שתתורגם, היא מציגה את הטקסט ב{primary}.',
   'languages.column.code': 'קוד',
   'languages.column.folder': 'תיקיית משנה',
@@ -36,7 +40,7 @@ export const messages = {
   'languages.locked.paths': 'חלק מהשפות כתובות עם נתיב וקודים משלהן, ולכן Stacki מציג אותן כאן אבל לא משנה אותן.',
   'languages.makePrimary': 'הפוך לראשית',
   'languages.needsCode': 'כדי לשנות שפות צריך הרשאה לערוך קוד.',
-  'languages.none': 'לאתר הזה עדיין אין שפות ב-astro.config. הגדר את השפות ואת שפת ברירת המחדל בתצורה כדי להפוך אותו לרב-לשוני.',
+  'languages.none': 'לאתר הזה עדיין אין שפות ב-astro.config. בחר את השפה הראשית שלו כדי להפוך אותו לרב-לשוני, ואז הוסף את השאר.',
   'languages.openConfig': 'פתח תצורה',
   'languages.primaryBodyPrefixed': 'כל שפה שומרת על התיקייה שלה. ב-Stacki טקסט לא מתורגם יורש אחר כך מ{name}.',
   'languages.primaryBodyRoot':
@@ -48,6 +52,9 @@ export const messages = {
     'רק astro.config משתנה: {code} יוצאת משפות האתר. שום דבר לא נמחק: התרגומים במילונים וב-CMS נשארים, וגם קובצי דפים תחת {folder}, שאותם תסיר בעצמך אם אינך צריך אותם.',
   'languages.removeConfirm': 'הסר שפה',
   'languages.removeTitle': 'להסיר את {name}?',
+  'languages.setUp': 'בחר את השפה הראשית',
+  'languages.setUpBody':
+    'רק astro.config משתנה: נוסף בלוק i18n שבו {code} היא השפה היחידה של האתר והשפה הראשית שלו. Astro מגיש אותה בשורש (/), כך שאף כתובת לא משתנה. את שאר השפות הוסף כאן לאחר מכן.',
   'languages.status.cmsCount': 'ספור שדות CMS',
   'languages.status.cmsFailed': 'לא ניתן היה לקרוא את ה-CMS.',
   'languages.status.cmsLoading': 'קורא מסמכי CMS…',

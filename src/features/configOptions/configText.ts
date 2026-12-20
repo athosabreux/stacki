@@ -6,6 +6,8 @@ import type { ConfigErrorCode } from '../../../shared/properties/configOptions/c
 import { BOOLEAN_CHOICE_LABELS, type ReadOnlyReason } from '../../../shared/properties/configOptions/curatedOption';
 import { typeShape, type ConfigLiteral } from '../../../shared/properties/configOptions/optionTypes';
 import { BOUNDARY_LIMITS } from '../../../shared/core/boundary';
+import { assert } from '../../../shared/core/assert';
+import { CONFIG_SHOWS, homeOfAstroOption } from '../../../shared/properties/settingHomes';
 import type { MessageKey, Translator } from '../../lib/i18n/localeContext';
 
 export const CONFIG_ERROR_KEYS: Readonly<Record<ConfigErrorCode, MessageKey>> = {
@@ -44,8 +46,17 @@ export function optionHelp(translate: Translator, option: ConfigOption): string 
     return translate('config.rawHelp', { key: option.id, type: typeShape(option.type) });
   }
   const help = translate(option.curated.help);
-  const reason = option.readOnly === undefined ? undefined : READ_ONLY_KEYS[option.readOnly];
+  const reason = option.readOnly === undefined ? shownReason(option) : READ_ONLY_KEYS[option.readOnly];
   return reason === undefined ? help : `${help} ${translate(reason)}`;
+}
+
+// Where a row Config only shows is edited (settingHomes.ts CONFIG_SHOWS): the languages, in Settings > Languages.
+function shownReason(option: ConfigOption): MessageKey | undefined {
+  if (!CONFIG_SHOWS.has(option.id)) {
+    return undefined;
+  }
+  assert(homeOfAstroOption(option.id) === 'languages', 'Config only shows the languages, which Settings > Languages edits');
+  return 'config.readOnly.languages';
 }
 
 /** A value as code, in the config's usual quoting: `'safari15.4'`, `['en', 'fr']`, `{ prefetchAll: true }`. */

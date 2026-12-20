@@ -1,5 +1,5 @@
 // One home per setting. Owner decision (2026-12-03): no setting is editable in more than one place across the
-// settings-type panels (Config, Fonts, Packages, Secrets, robots.txt, Sitemap, Redirects, Publish settings, Page
+// settings-type panels (Config, Languages, Fonts, Packages, Secrets, robots.txt, Sitemap, Redirects, Publish settings, Page
 // settings, the app's Settings), so a designer never meets the same choice twice and two screens can never disagree.
 // The audit that led here is docs/settings-duplicates.md.
 //
@@ -17,6 +17,7 @@ import { assert } from '../core/assert';
 /** Every settings-type panel that edits something. Ids are code, never shown. */
 export const SETTING_PANELS = [
   'config',
+  'languages',
   'fonts',
   'redirects',
   'packages',
@@ -52,6 +53,11 @@ export const SETTING_HOMES = {
   'astro:env.validateSecrets': 'secrets',
   // The sitemap add-on's own options (filter, customPages, changefreq, priority); Config's Add-ons row shows them read-only.
   'astro:integrations.@astrojs/sitemap': 'sitemap',
+  // The site's languages and its primary language: Settings > Languages adds, removes and promotes them (and sets up the
+  // first one), with what each change means for the site's addresses. Config shows them read-only beside the rest of
+  // `i18n` (CONFIG_SHOWS), which it still edits.
+  'astro:i18n.locales': 'languages',
+  'astro:i18n.defaultLocale': 'languages',
   // Project files.
   'file:package.json#dependencies': 'packages',
   'file:package.json#devDependencies': 'packages',
@@ -93,6 +99,7 @@ export const SETTING_PREREQUISITES: readonly SettingPrerequisite[] = [
 
 /** What every panel other than Config edits; Config's exposures are its sections' options (configSections.ts). */
 export const PANEL_EXPOSURES: Readonly<Record<Exclude<SettingPanel, 'config'>, readonly SettingId[]>> = {
+  languages: ['astro:i18n.locales', 'astro:i18n.defaultLocale'],
   fonts: ['astro:fonts', 'astro:experimental.fonts'],
   redirects: ['astro:redirects', 'file:public/_redirects'],
   packages: ['file:package.json#dependencies', 'file:package.json#devDependencies'],
@@ -127,9 +134,25 @@ export function homeOfAstroOption(path: string): SettingPanel {
   return home;
 }
 
-/** Whether Config draws an astro.config option itself (the rest are another panel's, linked from its search). */
+/** Whether Config edits an astro.config option itself (the rest are another panel's, linked from its search). */
 export function isConfigHomed(path: string): boolean {
   return homeOfAstroOption(path) === 'config';
+}
+
+/**
+ * astro.config options another panel edits that Config still draws, read-only, among the settings they belong with,
+ * with a button to their home: the languages sit at the head of Config's Languages section, whose routing, fallback
+ * and domain settings read them. Shown is not exposed: Config's exposures (`settingHomeProblems`) leave these out.
+ */
+export const CONFIG_SHOWS: ReadonlySet<string> = new Set(['i18n.locales', 'i18n.defaultLocale']);
+
+/** Whether Config draws an option: one it edits, or one it only shows (CONFIG_SHOWS). */
+export function isDrawnByConfig(path: string): boolean {
+  if (CONFIG_SHOWS.has(path)) {
+    assert(!isConfigHomed(path), 'An option Config only shows has a home of its own');
+    return true;
+  }
+  return isConfigHomed(path);
 }
 
 /** What one panel says it edits. */

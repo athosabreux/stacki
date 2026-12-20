@@ -11,7 +11,7 @@ import { CONFIG_GROUP_WORDS } from '../../../shared/properties/configOptions/con
 import { CONFIG_SCREEN_OPTIONS, CONFIG_SECTIONS } from '../../../shared/properties/configOptions/configSections';
 import { CONFIG_OPTIONS, supportedOn, type ConfigOption } from '../../../shared/properties/configOptions/configCatalog';
 import type { ConfigOptionsState, OptionView } from '../../../shared/properties/configOptions/configOptionsContract';
-import { homeOfAstroOption, isConfigHomed, type SettingPanel } from '../../../shared/properties/settingHomes';
+import { CONFIG_SHOWS, homeOfAstroOption, isDrawnByConfig, type SettingPanel } from '../../../shared/properties/settingHomes';
 import type { ConfigOtherView } from '../../lib/configOptionsHost';
 import type { Translator } from '../../lib/i18n/localeContext';
 import { settingsMatch } from '../../ui/settingsList/settingsQuery';
@@ -47,10 +47,10 @@ function matches(translate: Translator, option: ConfigOption, query: string): bo
 }
 
 /** The catalog options Config draws: every one it is home to, in catalog order. */
-const SCREEN_OPTIONS: readonly ConfigOption[] = CONFIG_OPTIONS.filter((option) => isConfigHomed(option.id));
+const SCREEN_OPTIONS: readonly ConfigOption[] = CONFIG_OPTIONS.filter((option) => isDrawnByConfig(option.id));
 
 /** The options another panel owns, which the search links to instead of drawing. */
-const ELSEWHERE_OPTIONS: readonly ConfigOption[] = CONFIG_OPTIONS.filter((option) => !isConfigHomed(option.id));
+const ELSEWHERE_OPTIONS: readonly ConfigOption[] = CONFIG_OPTIONS.filter((option) => !isDrawnByConfig(option.id));
 
 /**
  * The view of a row of its own (hosting mode, adapter, add-ons) in plain words: what the config reader found about it
@@ -88,8 +88,8 @@ export function allRows(state: ConfigOptionsState): readonly ConfigRowModel[] {
   assert(rows.length === CONFIG_SCREEN_OPTIONS.length, 'allRows: one row per option the sections draw');
 
   assert(
-    rows.every((row) => isConfigHomed(row.option.id)),
-    'allRows: no row for an option another panel owns',
+    rows.every((row) => isDrawnByConfig(row.option.id)),
+    'allRows: no row for an option another panel owns, unless Config only shows it',
   );
   return rows;
 }
@@ -110,6 +110,7 @@ export interface ConfigElsewhereResult {
 /** The Settings view of a panel that owns astro.config options. */
 export function viewOfHome(panel: SettingPanel): ConfigOtherView {
   switch (panel) {
+    case 'languages':
     case 'fonts':
     case 'redirects':
     case 'packages':
@@ -130,6 +131,14 @@ export function viewOfHome(panel: SettingPanel): ConfigOtherView {
       return exhaustive;
     }
   }
+}
+
+/**
+ * The panel that edits an option Config only shows (settingHomes.ts CONFIG_SHOWS: the site's languages and primary
+ * language, edited in Settings > Languages); undefined for an option Config edits or shows for its own reasons.
+ */
+export function shownHome(option: Pick<ConfigOption, 'id'>): ConfigOtherView | undefined {
+  return CONFIG_SHOWS.has(option.id) ? viewOfHome(homeOfAstroOption(option.id)) : undefined;
 }
 
 /** What "Find a setting" finds among the options other panels own; "Changed" lists only Config's own. */

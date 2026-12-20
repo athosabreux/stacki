@@ -10,6 +10,10 @@ export const messages = {
   'languages.add.search': 'Cerca lingue o digita un codice',
   'languages.add.taken': '{code} è già una delle lingue del sito.',
   'languages.add.typed': 'Aggiungi «{code}»',
+  'languages.addBody':
+    'Cambia solo astro.config: {code} viene aggiunto alle lingue del sito. Se il sito avrà pagine in {folder} dipende dalle sue route: se il suo getStaticPaths genera le lingue da un elenco fisso, aggiungi {code} anche lì. Finché non è tradotta, mostra il testo in {primary}.',
+  'languages.addConfirm': 'Aggiungi lingua',
+  'languages.addTitle': 'Aggiungere {name}?',
   'languages.added': '{name} aggiunta. Finché non è tradotta, mostra il testo in {primary}.',
   'languages.column.code': 'Codice',
   'languages.column.folder': 'Sottocartella',
@@ -37,7 +41,7 @@ export const messages = {
   'languages.locked.paths': 'Alcune lingue sono scritte con un proprio percorso e propri codici, quindi Stacki le mostra qui ma non le modifica.',
   'languages.makePrimary': 'Rendi principale',
   'languages.needsCode': 'Per modificare le lingue serve il permesso di modificare il codice.',
-  'languages.none': 'Questo sito non ha ancora lingue in astro.config. Imposta le lingue e la lingua predefinita in Configurazione per renderlo multilingue.',
+  'languages.none': 'Questo sito non ha ancora lingue in astro.config. Scegli la lingua principale per renderlo multilingue, poi aggiungi le altre.',
   'languages.openConfig': 'Apri Configurazione',
   'languages.primaryBodyPrefixed': 'Ogni lingua mantiene la sua cartella. In Stacki il testo non tradotto eredita poi da {name}.',
   'languages.primaryBodyRoot':
@@ -49,6 +53,9 @@ export const messages = {
     'Cambia solo astro.config: {code} viene tolto dalle lingue del sito. Non si elimina nulla: le traduzioni nei dizionari e nel CMS restano, così come i file delle pagine in {folder}, che puoi rimuovere tu se non ti servono più.',
   'languages.removeConfirm': 'Rimuovi lingua',
   'languages.removeTitle': 'Rimuovere {name}?',
+  'languages.setUp': 'Scegli la lingua principale',
+  'languages.setUpBody':
+    'Cambia solo astro.config: viene aggiunto un blocco i18n con {code} come unica lingua del sito e lingua principale. Astro la serve alla radice (/), quindi nessun indirizzo cambia. Aggiungi poi qui le altre lingue.',
   'languages.status.cmsCount': 'Conta i campi del CMS',
   'languages.status.cmsFailed': 'Impossibile leggere il CMS.',
   'languages.status.cmsLoading': 'Lettura dei documenti del CMS…',

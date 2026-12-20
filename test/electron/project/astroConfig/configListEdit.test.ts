@@ -52,6 +52,20 @@ test('the primary language is replaced in place, and a primary outside the list 
   assert.deepEqual(refused, { ok: false, error: { code: 'invalid' } });
 });
 
+// A site without languages sets its first one in the Languages panel: both keys in one change, in a new `i18n` block.
+test('the first language of a site without i18n writes its locales and primary language together', () => {
+  const plain = ODA_LIKE.replace(/ {2}\/\* Two languages[\s\S]*?\n {2}\},\n/, '');
+  assert.ok(!plain.includes('i18n'), 'the fixture has no i18n block');
+  const after = planned(plain, [
+    { id: 'i18n.locales', value: ['de'] },
+    { id: 'i18n.defaultLocale', value: 'de' },
+  ]);
+  assert.ok(after.includes('  i18n: { defaultLocale: "de", locales: ["de"] },\n'), after);
+  assert.ok(after.includes('// Pages stay static.') && after.includes('site: "https://www.example.com"'), 'the rest is kept');
+  // Alone, the primary language is refused: the list does not hold it.
+  assert.equal(plannedOptions(plain, [{ id: 'i18n.defaultLocale', value: 'de' }]).ok, false);
+});
+
 test('languages written as code are refused, and the text is not touched', () => {
   const coded = ODA_LIKE.replace('locales: ["de", "en"],', 'locales: LOCALES,').replace('// @ts-check', '// @ts-check\nconst LOCALES = ["de", "en"];');
   assert.deepEqual(plannedOptions(coded, [{ id: 'i18n.locales', value: ['de', 'en', 'fr'] }]), { ok: false, error: { code: 'set-in-code' } });

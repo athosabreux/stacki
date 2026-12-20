@@ -7,7 +7,7 @@
 // its own, so no option can be hidden by this list. The one exception is an option another panel owns (fonts,
 // redirects: settingHomes.ts): no section draws it, because a setting is edited in one place only.
 import { assert } from '../../core/assert';
-import { isConfigHomed } from '../settingHomes';
+import { isConfigHomed, isDrawnByConfig } from '../settingHomes';
 import { CONFIG_OPTIONS } from './configCatalog';
 import { CONFIG_GROUPS, type ConfigGroupId } from './configGroups';
 
@@ -133,11 +133,11 @@ function present(clusters: readonly ConfigCluster[], inGroup: ReadonlySet<string
 function buildSection(group: ConfigGroupId): ConfigSection {
   const spec = SPECS[group];
   // Options another panel owns are left out whole (settingHomes.ts); naming one in a spec is a mistake.
-  const ids = CONFIG_OPTIONS.filter((option) => option.group === group && isConfigHomed(option.id)).map((option) => option.id);
+  const ids = CONFIG_OPTIONS.filter((option) => option.group === group && isDrawnByConfig(option.id)).map((option) => option.id);
   const named = [...spec.primary, ...spec.more].flatMap((each) => each.options);
   assert(
-    named.every((id) => isConfigHomed(id)),
-    `configSections: ${group} names no option another panel owns`,
+    named.every((id) => isDrawnByConfig(id)),
+    `configSections: ${group} names no option another panel owns, unless Config only shows it`,
   );
   const inGroup = new Set(ids);
   const leading = present(spec.primary, inGroup);
@@ -173,10 +173,13 @@ export function foldProblem(section: ConfigSection): 'too-few' | undefined {
 /** Every section, in the groups' order; built once from the catalog. */
 export const CONFIG_SECTIONS: readonly ConfigSection[] = CONFIG_GROUPS.map(buildSection);
 
-/** Every option Config draws, in the order the index and the dialogs show them: the settings Config is home to. */
+/** Every option Config draws, in the order the index and the dialogs show them: the settings Config is home to, and those it only shows. */
 export const CONFIG_SCREEN_OPTIONS: readonly string[] = CONFIG_SECTIONS.flatMap((section) =>
   [...section.primary, ...section.more].flatMap((each) => each.options),
 );
+
+/** The options Config edits: those it draws, without the ones it only shows (settingHomes.ts CONFIG_SHOWS). */
+export const CONFIG_EDITED_OPTIONS: readonly string[] = CONFIG_SCREEN_OPTIONS.filter((id) => isConfigHomed(id));
 
 export function configSection(group: ConfigGroupId): ConfigSection {
   const section = CONFIG_SECTIONS.find((each) => each.group === group);

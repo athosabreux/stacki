@@ -5,6 +5,7 @@
 // keeps the draft in state and draws the rows through `draftedView`.
 import { assert } from '../../../shared/core/assert';
 import { isEditable } from '../../../shared/properties/configOptions/configCatalog';
+import { CONFIG_SHOWS } from '../../../shared/properties/settingHomes';
 import type { ConfigChange, OptionView } from '../../../shared/properties/configOptions/configOptionsContract';
 import type { ConfigLiteral } from '../../../shared/properties/configOptions/optionTypes';
 import type { ConfigRowModel } from './configModel';
@@ -66,10 +67,13 @@ export function draftChanges(draft: ConfigDraft): readonly ConfigChange[] {
   return changes;
 }
 
-/** "Reset section": every option of the rows the config sets plainly and the screen may write, back to Astro's default. */
+/**
+ * "Reset section": every option of the rows the config sets plainly and the screen may write, back to Astro's default.
+ * A row Config only shows for another panel (the languages, settingHomes.ts CONFIG_SHOWS) is that panel's to change.
+ */
 export function sectionResets(rows: readonly ConfigRowModel[]): readonly ConfigChange[] {
   const resets = rows
-    .filter((row) => row.supported && isEditable(row.option) && row.view.state === 'value')
+    .filter((row) => row.supported && isEditable(row.option) && row.view.state === 'value' && !CONFIG_SHOWS.has(row.option.id))
     .map((row) => ({ id: row.option.id, value: undefined }));
   assert(resets.length <= rows.length, 'sectionResets: at most one reset per row');
   return resets;
