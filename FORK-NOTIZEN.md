@@ -69,10 +69,14 @@ Siehe Abschnitt „Fortschritt“ unten; wird bei jedem Schritt nachgeführt.
 - [x] Seitennamen unabhängig vom SEO-Titel (Webflow: „Name“ der Seite), Sprachordner im Seiten-Panel unsichtbar,
       siehe „Entwurf: Seitennamen und Sprachordner“
 - [x] Sprachumschalter findet `/` und `/about` einer Website mit `[...lang]/`-Ordner (Rest-Parameter darf leer sein)
+- [x] Eigenschaften einer Komponenten-Instanz nach Webflow: `@label:<sprache>`/`@group:<sprache>`, aufklappbare
+      Abschnitte, `@hidden`, Sprach-Prop aus der Anfrage versteckt, Link-Feld mit Typ/Seite/„Öffnen in“,
+      `localizedPath("/pfad", locale)` als Seite, Schalter „Sichtbar | Versteckt“ / „Ja | Nein“
+      (siehe docs/component-properties.md, „How an instance shows the props“)
 - [ ] Später (Webflow kann es, hier noch nicht gebaut): Sichtbarkeit eines Elements pro Sprache und
       Klassen-/Style-Overrides pro Sprache.
 - [ ] Später: Übersicht „übersetzt / erbt noch / fehlt“ über alle Schlüssel einer Sprache.
-- [ ] Später: Panel „Sprachen“ nach Webflow Localize (Locales-Tabelle, Routing, hreflang), KI-Übersetzung (Ton, Ausschlüsse, Glossar), `@label:<sprache>`/`@group:<sprache>` für Prop-Beschriftungen.
+- [ ] Später: Panel „Sprachen“ nach Webflow Localize (Locales-Tabelle, Routing, hreflang), KI-Übersetzung (Ton, Ausschlüsse, Glossar).
 
 ## Entwurf: Übersetzte Sanity-Felder („localized“)
 
@@ -307,6 +311,10 @@ einem Rebase auf `upstream/main` sind das die Stellen, an denen Konflikte oder g
 | `PagesPanel.onCreateFolder(parent)` und `createPageFolder(parent)` nehmen den Zielordner; `NewPageModal` hat `languageFolder`; `page:create` schreibt `getStaticPaths` für Seiten unter dem Sprachordner; `newPageText` nimmt `frontmatter` | `src/features/pages/PagesPanel.tsx`, `PageDialogs.tsx`, `src/app/state/appPageOps.ts`, `electron/handlers/pageHandlers.ts`, `electron/documents/componentFile.ts` | Neue Seiten in allen Sprachen. |
 | `siteSettingsOf` liest die Sprachen über `siteLanguagesOf` (Ergebnis unverändert) | `electron/handlers/pageSettingsPlan.ts` | Genaue Sprachliste für `getStaticPaths`. |
 | `canvasSiteLocales` neu exportiert | `src/features/siteLocales/canvasLocales.ts` | Sprachen ohne Leinwand-Adresse lesen. |
+| Schalter (boolean) heissen „Ja | Nein“ statt „True | False“, `show…`-Props „Sichtbar | Versteckt“ | `BooleanControl` in `src/features/props/PropControls.tsx`; Tests `defaultsPropLabels`, `spreadPanel`, `newPropListImagePicker`, `forwardedProps`, `ai/componentMentions` | Webflow-Wortlaut. Die Auswahl eines gebundenen Felds (`choices`) sagt weiter „True/False“. |
+| Props einer Komponenten-Instanz heissen nach `@label`, sonst nach dem Code-Namen in Wörtern („Button Href“); Abschnitte nach `@group`; Link-Feld in Zeilen | `ElementSchemaFields` → neues `ComponentPropFields.tsx`, `PropFieldLabel.tsx`, `LinkField.tsx` (`layout`, `openIn`, `localized`, `fallbackPath`) | Webflow-Panel. Tests, die ein Feld über den Code-Namen suchen, finden es jetzt auch über `label[data-prop-name]` (`propInstanceUX`, `normalFieldMenu`, `propBoundsPreview`, `richPreviewRows`, `forwardedProps`, `computedDefaultPlaceholder`, `variantOptions`, `mixedListItems`, `listTranslationRows`, `spreadPanel`, `defaultsPropLabels`, `structure/dynamicBlockSettings`, `structure/dynamicFieldStates`). |
+| `PropTags` hat `groups`, `label`, `labels`, `hidden`; `SETTING_TAG` und `settingTags.TAG_LINE` kennen `@label`, `@label:<sprache>`, `@group:<sprache>`, `@hidden` | `shared/properties/propTags.ts`, `src/features/componentProperties/settingTags.ts` | Neue Tags, aus dem Tooltip herausgehalten. Test `propertySettings` prüft „keine Art-Einstellungen“ jetzt ohne den neuen Block Beschriftung/Abschnitt. |
+| `readsRequestLanguage(expression)` neu exportiert | `src/editor/translationText.ts` | Sprach-Prop aus der Anfrage verstecken. |
 
 
 ## Entwurf: Übersetzungstexte bearbeiten (Astro-Seiten-i18n)

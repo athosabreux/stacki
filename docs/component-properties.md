@@ -90,6 +90,61 @@ batch, and restore written files if an operating error occurs. The renderer flus
 and code saves before making a request, then refreshes the model and schemas.
 File, byte, field, and AST limits cap project traversal and refactoring work.
 
+## How an instance shows the props
+
+On a component instance, the Settings panel lists the props the way Webflow's
+component properties panel does. Everything is read from the component's own JSDoc,
+so it works for any site:
+
+```ts
+interface Props {
+  /**
+   * Where the button goes.
+   * @label Button link
+   * @label:de Knopf-Ziel
+   * @group Link
+   * @group:de Link
+   * @format link
+   */
+  buttonHref?: string;
+  /** Internal tracking id. @hidden */
+  trackingId?: string;
+}
+```
+
+- **Label.** `@label:<lang> Text` names the prop in one interface language (BCP 47:
+  `de`, `pt-BR`; `de-CH` falls back to `de`). The untagged `@label` is the fallback;
+  without either, the code name is shown in words (`buttonHref` → "Button Href").
+  The code name stays the label's tooltip.
+- **Sections.** `@group Name` puts the prop in a collapsible section; `@group:<lang>`
+  names it per language. Sections appear in the order the interface first names
+  them; props without a group come last under "Other". A component that names no
+  group is listed as before, without headings. Which sections are closed is
+  remembered per component (per viewer, in local storage), keyed by the untagged
+  group name, so switching the interface language keeps it.
+- **Hidden.** `@hidden` leaves a prop off the instance panel. A prop named `locale` or
+  `lang` whose default is read from the request (`getLocaleFromUrl(Astro.url)`,
+  `Astro.currentLocale`, `Astro.params.lang`) is hidden too, until an instance sets it.
+- **Switches.** A boolean named `show…` is a "Visible | Hidden" switch, any other
+  boolean "Yes | No".
+- **Links.** A `@format link` prop (or one named `href`, `…Href`, `…Url`, `…Link`) is
+  drawn as rows: Type (URL, Page, Email, Phone, …), then the URL field or the page
+  menu. "Open in: This tab | New tab" appears only when the component has a sibling
+  prop for it: `<link>Target` / `<stem>Target` (writes `_blank`), `<link>NewTab` /
+  `<stem>NewTab` (writes `true`), or, for a component's only link, `target`/`newTab`.
+  A link written as the site's helper call for a page in the request's language
+  (`buttonHref={localizedPath("/apartments", locale)}`) is shown as Type Page with
+  the page by name; picking another page rewrites only the path literal, picking URL
+  writes a plain string. The `{}` button shows the code; the link button beside it
+  goes back.
+- **Look.** Labels are regular weight without a chip; the `{}` toggle appears on
+  hover or focus, and stays while a field shows code.
+
+The Properties panel (K) edits the Label and Section of the language the interface
+is in (`@label:<lang>`, `@group:<lang>`); every other language's tag, `@hidden` and
+the untagged fallbacks are kept as written, and none of them appear in the tooltip.
+Fields inside a list item keep their own names and the plain link field.
+
 ## A class list prop
 
 In a component, the purple dot on an element's Class field, and on a `class:list`
