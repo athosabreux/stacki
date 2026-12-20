@@ -82,10 +82,6 @@ export const suite = defineType({
         { name: "en", type: "string" },
       ],
     }),
-    defineField({ name: "plain", type: "string" }),
-  ],
-  preview: { select: { title: "title.0.value", subtitle: "summary", media: "photos.0" } },
-});
     defineField({
       name: "features", type: "array",
       of: [
@@ -94,6 +90,10 @@ export const suite = defineType({
         { type: "localeString" },
       ],
     }),
+    defineField({ name: "plain", type: "string" }),
+  ],
+  preview: { select: { title: "title.0.value", subtitle: "summary", media: "photos.0" } },
+});
 `;
 
 function project(files) {
@@ -216,6 +216,15 @@ test('an answer is kept while the files it was read from are unchanged, and read
     fs.rmSync(path.join(root, 'studio/sanity.config.ts'));
     assert.deepEqual(sanityLocalization(root), NO_LOCALIZATION, 'and a config that is gone');
   });
+  // The answer came from a helper file; a real config added later must win, though nothing it was read from changed.
+  withProject({ 'lib/plugins.ts': CONFIG }, (root) => {
+    assert.deepEqual(sanityLocalization(root).languages, LANGUAGES);
+    fs.mkdirSync(path.join(root, 'studio'));
+    fs.writeFileSync(path.join(root, 'studio/sanity.config.ts'), CONFIG.replace('{ id: "de", title: "Deutsch" },', '{ id: "nl", title: "Nederlands" },'));
+    assert.equal(sanityLocalization(root).languages[0].id, 'nl', 'a config that appears where a Studio’s config lives is seen');
+    fs.writeFileSync(path.join(root, 'sanity.config.mjs'), CONFIG.replace('{ id: "de", title: "Deutsch" },', '{ id: "es", title: "Español" },'));
+    assert.equal(sanityLocalization(root).languages[0].id, 'es', 'and one at the root, nearer still');
+  });
   withProject({ 'sanity.config.ts': 'export default defineConfig({ plugins: [] });' }, (root) => {
     assert.deepEqual(sanityLocalization(root), NO_LOCALIZATION);
     fs.writeFileSync(path.join(root, 'sanity.config.ts'), CONFIG);
@@ -310,6 +319,16 @@ test('schema: a group of nothing but languages is a translated field; any other 
     );
     assert.equal(types.claim.languageChecks, undefined, 'no language asked anything, nothing carried');
     assert.equal(types.title.languageChecks, undefined, 'a check on the plugin’s list is on the list, and stays on the field');
+    assert.deepEqual(
+      types.features.of.map((member) => [member.kind, member.storage]),
+      [
+        ['localized', { shape: 'object', typeName: 'feature' }],
+        ['localized', { shape: 'object', typeName: 'object' }],
+        ['localized', { shape: 'object', typeName: 'localeString' }],
+      ],
+      'a translated group declared in a list is stored under its own name, as any group declared there is',
+    );
+    assert.deepEqual(types.claim.storage, { shape: 'object' }, 'one that is a field of its own carries no type name');
     // With the site's languages known, no other key is ever guessed to be one.
     for (const name of ['place', 'mixed', 'single', 'labelled', 'distance', 'link', 'other', 'titled', 'mistitled', 'corners', 'inside', 'turkish']) {
       assert.equal(types[name].kind, 'object', name);
@@ -323,16 +342,6 @@ test('schema: a group of nothing but languages is a translated field; any other 
       { id: 'en', title: '' },
       { id: 'de', title: '' },
     ]);
-    assert.deepEqual(
-      types.features.of.map((member) => [member.kind, member.storage]),
-      [
-        ['localized', { shape: 'object', typeName: 'feature' }],
-        ['localized', { shape: 'object', typeName: 'object' }],
-        ['localized', { shape: 'object', typeName: 'localeString' }],
-      ],
-      'a translated group declared in a list is stored under its own name, as any group declared there is',
-    );
-    assert.deepEqual(types.claim.storage, { shape: 'object' }, 'one that is a field of its own carries no type name');
     assert.deepEqual(types.title.languages, [], 'the plugin’s type is known by name; its languages come from the value');
     assert.equal(types.place.kind, 'object');
     assert.equal(types.price.kind, 'object', 'with no config, short keys over numbers are not taken for languages');
@@ -345,6 +354,10 @@ test('schema: a group of nothing but languages is a translated field; any other 
       { id: 'no', title: '' },
     ]);
     assert.equal(types.mistitled.kind, 'object', 'titles that name no language');
+    assert.equal(types.german.kind, 'localized', 'titles in the language of the key beside them: a German site calls `en` Englisch');
+    assert.equal(types.corners.kind, 'object', 'top-left and top-right, not Filipino and Turkish');
+    assert.equal(types.inside.kind, 'object', '`in` is a word, though the platform still reads it as Indonesian');
+    assert.equal(types.turkish.kind, 'localized', 'titled as the languages they are, a code that is also an abbreviation is one');
   });
 });
 
@@ -354,10 +367,6 @@ test('schema: the preview keeps a path into a translated title, and a picture’
     assert.deepEqual(schema.preview, { title: 'title.0.value', media: 'photos.0', parts: [{ key: 'subtitle', path: 'summary' }] });
     assert.deepEqual(schema.languages, LANGUAGES);
   });
-    assert.equal(types.german.kind, 'localized', 'titles in the language of the key beside them: a German site calls `en` Englisch');
-    assert.equal(types.corners.kind, 'object', 'top-left and top-right, not Filipino and Turkish');
-    assert.equal(types.inside.kind, 'object', '`in` is a word, though the platform still reads it as Indonesian');
-    assert.equal(types.turkish.kind, 'localized', 'titled as the languages they are, a code that is also an abbreviation is one');
 });
 
 test('documents: values sit in their translated fields; an unsettled inner type takes the value’s', () => {
@@ -435,6 +444,9 @@ test('values alone: a group keyed by nothing but languages is a translated field
   assert.equal(inferType({ to: '/a', as: 'button' }).kind, 'object', 'a link');
   assert.equal(inferType({ _type: 'link', to: '/a', as: 'button' }).kind, 'object');
   assert.equal(inferType({ id: 'x', no: 'y' }).kind, 'object');
+  assert.equal(inferType({ tl: 'a', tr: 'b' }).kind, 'object', 'corners');
+  assert.equal(inferType({ in: 'a', fr: 'b' }).kind, 'object');
+  assert.equal(inferType({ km: 'zwölf', mi: 'seven' }).kind, 'object', 'units, even over words');
   assert.equal(inferType({ de: 'Hallo', fr: 'Salut' }, LANGUAGES).kind, 'object', 'a key the site does not list is not guessed');
   assert.equal(inferType({ de: 'Hallo' }, LANGUAGES).kind, 'object', 'one key alone');
   assert.equal(inferType({ de: 'Hallo', en: 12 }, LANGUAGES).kind, 'object', 'two kinds of value');
@@ -444,9 +456,6 @@ test('values alone: a group keyed by nothing but languages is a translated field
   assert.equal(inferType({ de: 12, en: 14 }, LANGUAGES).kind, 'localized', 'the site’s own languages are believed for numbers too');
   assert.equal(inferType({ de: 'Kurz', en: 'A long text\nover two lines' }, LANGUAGES).kind, 'localized', 'a short line and a long text are both text');
   assert.equal(inferType({ _type: 'slug', current: 'a' }).kind, 'slug');
-  assert.equal(inferType({ tl: 'a', tr: 'b' }).kind, 'object', 'corners');
-  assert.equal(inferType({ in: 'a', fr: 'b' }).kind, 'object');
-  assert.equal(inferType({ km: 'zwölf', mi: 'seven' }).kind, 'object', 'units, even over words');
   assert.equal(inferType({ _type: 'reference', _ref: 'x' }).kind, 'reference');
   const nested = inferType({ items: [{ _key: 'i', _type: 'card', title: [entry('k', 'de', 'Karte')] }] }, LANGUAGES);
   assert.equal(nested.fields[0].type.of[0].fields[0].type.kind, 'localized', 'a translated field inside a list item is found too');

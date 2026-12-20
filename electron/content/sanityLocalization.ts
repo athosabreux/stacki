@@ -65,20 +65,20 @@ const LANGUAGE_FIELD_MAJOR = 5;
  *
  * The read walks the project's source, and lists and reference pickers ask for it on every load, so an answer
  * is kept for as long as the files it was read from are unchanged (their time and size, as contentConfig.ts
- * stamps its inputs). A project where nothing was found has no file to watch, and is read afresh each time, as
- * the schema itself is.
+ * stamps its inputs) and no `sanity.config.*` has appeared, moved or gone where a Studio's config lives. A
+ * project where nothing was found has no file to watch, and is read afresh each time, as the schema itself is.
  */
 export function sanityLocalization(projectRoot: string): SanityLocalization {
   const root = path.resolve(projectRoot);
   const kept = KEPT.get(root);
-  if (kept !== undefined && stampOf(kept.inputs) === kept.stamp) {
+  if (kept !== undefined && stampOf(root, kept.inputs) === kept.stamp) {
     return kept.localization;
   }
   const inputs: string[] = [];
   const localization = readLocalization(root, inputs);
   KEPT.delete(root);
   if (inputs.length > 0) {
-    KEPT.set(root, { localization, inputs, stamp: stampOf(inputs) });
+    KEPT.set(root, { localization, inputs, stamp: stampOf(root, inputs) });
     // The oldest answer goes first: a map keeps its keys in the order they were set.
     for (const oldest of KEPT.keys()) {
       if (KEPT.size <= KEPT_PROJECTS_MAX) {
@@ -102,9 +102,11 @@ interface Kept {
 const KEPT_PROJECTS_MAX = 32;
 const KEPT = new Map<string, Kept>();
 
-// Each file's time and size: any edit, or its removal, changes the stamp.
-function stampOf(files: readonly string[]): string {
-  return files
+// Each file's time and size, so any edit or removal changes the stamp; and with them every `sanity.config.*`
+// where a Studio's config lives (the project's root, or one folder down), so a config that appears, moves or
+// goes changes it too, even though the kept answer was never read from it.
+function stampOf(root: string, files: readonly string[]): string {
+  return [...new Set([...files, ...configCandidates(root)])]
     .map((file) => {
       try {
         const stat = fs.statSync(file);
@@ -114,6 +116,34 @@ function stampOf(files: readonly string[]): string {
       }
     })
     .join('|');
+}
+
+const CONFIG_FILE = /^sanity\.config\.[cm]?[jt]sx?$/;
+const UNREAD_FOLDERS: ReadonlySet<string> = new Set(['node_modules', 'dist']);
+
+// Every `sanity.config.*` at the root and one folder down, in a fixed order: two listings deep, never a walk.
+function configCandidates(root: string): string[] {
+  const found: string[] = [];
+  for (const entry of listed(root)) {
+    if (entry.isFile() && CONFIG_FILE.test(entry.name)) {
+      found.push(path.join(root, entry.name));
+    } else if (entry.isDirectory() && !entry.name.startsWith('.') && !UNREAD_FOLDERS.has(entry.name)) {
+      for (const inner of listed(path.join(root, entry.name))) {
+        if (inner.isFile() && CONFIG_FILE.test(inner.name)) {
+          found.push(path.join(root, entry.name, inner.name));
+        }
+      }
+    }
+  }
+  return found.sort();
+}
+
+function listed(directory: string): fs.Dirent[] {
+  try {
+    return fs.readdirSync(directory, { withFileTypes: true });
+  } catch {
+    return [];
+  }
 }
 
 // Reads the one file that configures translation; every file the answer depends on is added to `inputs`.
@@ -170,7 +200,7 @@ function configuring(root: string, call: string): Configuring | undefined {
     }
   }
   const rank = (entry: Configuring): readonly [number, number, string] => [
-    /^sanity\.config\.[cm]?[jt]sx?$/.test(path.basename(entry.file)) ? 0 : 1,
+    CONFIG_FILE.test(path.basename(entry.file)) ? 0 : 1,
     entry.file.split(path.sep).length,
     entry.file,
   ];
