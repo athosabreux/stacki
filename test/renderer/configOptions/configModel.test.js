@@ -230,6 +230,11 @@ test('the languages are shown in Config, edited in Settings > Languages', () => 
     !model.findElsewhere(translate, { query: model.settingsQueryOf('language'), changedOnly: false }).some((result) => result.option.id.startsWith('i18n.')),
   );
   assert.equal(model.viewOfHome('languages'), 'languages');
+  assert.equal(model.handedOff(byId.get('i18n.locales')), true, 'a plain list is left to Languages');
+  // Written as code, the Languages panel is locked: the row stays as any code row, its constant editable where written.
+  const coded = model.allRowsById({ ...STATE, options: [{ id: 'i18n.locales', state: 'code', code: 'LOCALES' }] });
+  assert.equal(model.handedOff(coded.get('i18n.locales')), false);
+  assert.equal(model.handedOff(coded.get('i18n.routing.prefixDefaultLocale')), false, 'Config’s own rows are never handed off');
   assert.match(model.optionHelp(translate, byId.get('i18n.locales').option), /Edited in Settings > Languages\.$/);
 });
 

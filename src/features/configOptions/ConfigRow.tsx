@@ -22,7 +22,7 @@ import { SettingsAction, SettingsChip, SettingsReadOnly, SettingsValue } from '.
 import { ChipsControl } from './ConfigChips';
 import { ChoiceControl, SuggestedTextControl, SwitchControl, TextControl, type ControlProps } from './ConfigControls';
 import { MapControl } from './ConfigMap';
-import { shownHome, type ConfigRowModel } from './configModel';
+import { handedOff, shownHome, type ConfigRowModel } from './configModel';
 import { LocaleChoiceControl, LocaleListControl } from './ConfigLocales';
 import { ConfigOwnRow, type ConfigOwnRows } from './ConfigOwnRow';
 import { PrefetchControl } from './ConfigPrefetch';
@@ -101,7 +101,7 @@ function ownerAction(translate: Translator, props: ConfigRowProps): ReactNode {
     return <SettingsAction label={translate('config.openPackages')} onClick={() => props.openView('packages')} />;
   }
   // The languages are edited in Settings > Languages, their one home; Config shows them beside the rest of `i18n`.
-  if (shownHome(props.row.option) === 'languages') {
+  if (handedOff(props.row) && shownHome(props.row.option) === 'languages') {
     return <SettingsAction label={translate('config.openLanguages')} onClick={() => props.openView('languages')} />;
   }
   return undefined;
@@ -174,7 +174,7 @@ function shownValue(
 ): ReactNode {
   const { view, option } = row;
   // Shown for another screen (`readOnly`) or for another panel (the languages): never written from this row.
-  const elsewhere = option.readOnly !== undefined || shownHome(option) !== undefined;
+  const elsewhere = option.readOnly !== undefined || handedOff(row);
   if (view.state === 'unset') {
     // Not a dimmed empty box, which reads as a disabled field: words that say why there is no field, and `{}` to write it.
     const why = elsewhere ? translate('config.notSet') : translate('config.codeOnlyUnset');
@@ -282,7 +282,7 @@ function isTraceLiteral(value: unknown): value is TraceLiteral {
 function setLabel(translate: Translator, props: ConfigRowProps, writer: LiteralWriter | undefined): ((label: ReactNode) => ReactNode) | undefined {
   const { option, view, supported } = props.row;
   // A row another panel edits has no reset here: its label stays plain.
-  if (view.state === 'unset' || shownHome(option) !== undefined) {
+  if (view.state === 'unset' || handedOff(props.row)) {
     return undefined;
   }
   const fallback = option.fallback;
@@ -323,7 +323,7 @@ function OptionRow(props: ConfigRowProps) {
   const onWriter = useCallback((write: LiteralWriter | undefined) => setWriter(() => write), []);
   const { option, view, supported } = props.row;
   const label = optionLabel(translate, option);
-  const shownOnly = option.control === 'code' || view.state === 'code' || view.state === 'unsupported' || shownHome(option) !== undefined;
+  const shownOnly = option.control === 'code' || view.state === 'code' || view.state === 'unsupported' || handedOff(props.row);
   // A row only shown already is its code; `{}` swaps an editable control for the code it writes.
   const actions = (
     <>

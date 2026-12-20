@@ -27,6 +27,10 @@ because Config still writes the sixteen settings through it.
 | Server and preview | `server.port`, `server.host` (on/off), `devToolbar.enabled` |
 | Security | `security.checkOrigin` |
 
+`i18n.locales` and `i18n.defaultLocale` are edited in Settings > Languages, their one home (2026-12-20); Config shows
+them read-only with "Edit in Languages" while they are plain values, and as code when they are written as code. The
+rules below hold for the writes the Languages panel sends through the same service.
+
 Languages change together: listing languages for the first time names the first as the default; a list that drops
 the default moves it to the first; taking both out takes `i18n` out whole (Astro refuses an `i18n` without both).
 Locale objects (`{ path, codes }`), `routing: 'manual'` and domains are shown as code. Pages are never created,

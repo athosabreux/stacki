@@ -728,7 +728,10 @@ das Abzeichen „Primärsprache“. Gelesen aus der Antwort von `config:read` (d
   werden (`SETTING_HOMES` in `shared/properties/settingHomes.ts`, Panel `languages`). Config zeigt beide weiter oben
   in seinem Abschnitt „Sprachen“, aber nur lesend, mit Tooltip „Bearbeitet unter Einstellungen > Sprachen.“ und Knopf
   „In ‚Sprachen‘ bearbeiten“ (`CONFIG_SHOWS`: gezeichnet, nicht „exponiert“; kein Zurücksetzen, „Abschnitt
-  zurücksetzen“ lässt sie aus). Muster wie Pakete/Weiterleitungen (`ownerAction` in `ConfigRow.tsx`). Daten-seitig
+  zurücksetzen“ lässt sie aus). Muster wie Pakete/Weiterleitungen (`ownerAction` in `ConfigRow.tsx`). Nur solange
+  das Panel sie ändern kann (`handedOff` in `configModel.ts`: Wert oder nicht gesetzt): Als Code geschrieben
+  (`locales: LOCALES`) ist das Panel gesperrt, und Config zeigt die Zeile wie jede Code-Zeile, die Konstante dort
+  bearbeitbar, wo sie steht, sonst kämen die Sprachen nirgends mehr zu ändern. Daten-seitig
   bleiben beide normale Optionen (sonst könnte das Panel sie nicht über `config:change` schreiben). Der Rest von `i18n`
   (Routing, Fallback, Domains) bleibt in Config.
 - **Erste Sprache:** Weil Config die Sprachen nicht mehr ändert, richtet das Panel eine Website ohne Sprachen selbst

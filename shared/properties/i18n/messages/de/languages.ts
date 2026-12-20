@@ -11,7 +11,7 @@ export const messages = {
   'languages.add.taken': '{code} ist bereits eine Sprache der Website.',
   'languages.add.typed': '„{code}“ hinzufügen',
   'languages.addBody':
-    'Nur die astro.config ändert sich: {code} kommt zu den Sprachen der Website hinzu. Ob es unter {folder} Seiten gibt, entscheiden die Routen deiner Website: Baut ihr getStaticPaths die Sprachen aus einer festen Liste, ergänze {code} auch dort. Bis zur Übersetzung zeigt sie den Text auf {primary}.',
+    'Nur die astro.config ändert sich: {code} kommt zu den Sprachen der Website hinzu. Ob es unter {folder} Seiten gibt, entscheiden die Routen deiner Website: Erzeugt getStaticPaths deiner Website die Sprachen aus einer festen Liste, ergänze {code} auch dort. Bis zur Übersetzung zeigt sie den Text auf {primary}.',
   'languages.addConfirm': 'Sprache hinzufügen',
   'languages.addTitle': '{name} hinzufügen?',
   'languages.added': '{name} hinzugefügt. Bis zur Übersetzung zeigt sie den Text auf {primary}.',

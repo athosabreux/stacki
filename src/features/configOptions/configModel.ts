@@ -141,6 +141,18 @@ export function shownHome(option: Pick<ConfigOption, 'id'>): ConfigOtherView | u
   return CONFIG_SHOWS.has(option.id) ? viewOfHome(homeOfAstroOption(option.id)) : undefined;
 }
 
+/**
+ * Whether the row is left to the panel that edits it (settingHomes.ts CONFIG_SHOWS: the languages). Only while that
+ * panel can: a value written as code (`locales: LOCALES`) or another way locks the Languages panel, so the row stays as
+ * any row written so is here, its constant editable where it is written and its code a `{}` away.
+ */
+export function handedOff(row: ConfigRowModel): boolean {
+  if (shownHome(row.option) === undefined) {
+    return false;
+  }
+  return row.view.state === 'value' || row.view.state === 'unset';
+}
+
 /** What "Find a setting" finds among the options other panels own; "Changed" lists only Config's own. */
 export function findElsewhere(translate: Translator, filter: ConfigFilter): readonly ConfigElsewhereResult[] {
   if (filter.query.length === 0 || filter.changedOnly) {
