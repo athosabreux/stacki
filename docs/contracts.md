@@ -104,6 +104,12 @@ panel and names nothing: the parameter a site routes its languages through (`[la
 the top level, ordered among the rows around them; `[...lang]/index.astro` is `Home`. Files and
 routes are untouched: every key, drag and move uses the real path, and a page dropped on the
 top level stays inside that folder (`pageDropDirectory`, `src/features/pages/pageTree.ts`).
+The homepage (`homePagesOf`, `shared/properties/pageSettings.ts`) is the index that serves the
+site's root: the root `index`, and where there is none, the index directly inside the language
+parameter folder (`[...lang]/index.astro`). It carries the house icon and is never deleted; a
+homepage swap is refused there (`language-home`), because its links are per language. New pages
+and folders go into that folder by default (`newPageFolder`); `page:create` writes such a page
+with a `getStaticPaths` listing the site's languages (`electron/project/localePagePaths.ts`).
 Page and folder rows show the URL path beneath the label, with centered icons; search highlights
 literal path matches.
 Ordering, dragging and renaming continue to use source paths, including `.stacki/pages.json` keys.

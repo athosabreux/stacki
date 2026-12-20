@@ -212,15 +212,33 @@ Astro die Sprache an den Anfang der Adresse stellt.
 - Bei einer Website mit einem Ordner je Sprache (`about.astro` und `en/about.astro`) stehen dadurch zwei Zeilen „About“
   untereinander, unterscheidbar an der Adresse darunter. Das folgt aus dem Entscheid; siehe „Offen“.
 
+**Die Startseite** (`homePagesOf` in `shared/properties/pageSettings.ts`) ist die Index-Seite, die die Wurzel bedient:
+`index.*` an der Wurzel, und wo es keine gibt, die `index.*` direkt im Sprach-Parameter-Ordner (`[...lang]/index.astro`,
+auch `[lang]`, `[locale]`, `[...locale]`). Sie trägt das Haus-Icon, zeigt in den Seiteneinstellungen das Abzeichen
+„Startseite“, lässt sich weder einzeln noch im Auswahlmodus noch mit ihrem Ordner löschen, und nach dem Löschen der
+offenen Seite springt die Leinwand auf sie. Ein Ordner, der nur wie eine Sprache heisst (`en/index.astro`), bedient
+die Wurzel nicht und ist keine Startseite. `isHomePage(name, pages)` braucht deshalb die Seitenliste.
+
+**Neue Seiten und Ordner** landen auf einer Website mit genau einem Sprach-Parameter-Ordner standardmässig in diesem
+Ordner (`newPageFolder`), damit sie wie die Seiten daneben in allen Sprachen existieren. Das Fenster „Neue Seite“ zeigt
+dann das Feld „Sprachen“ mit „In allen Sprachen“ (Vorgabe) und „Nur an der Wurzel, in einer Sprache“; ein getippter
+Unterordner (`blog/post-1`) kommt in den gewählten Ort. Weil eine Seite unter `[...lang]/` eine dynamische Route ist,
+schreibt Stacki ihr das nötige `getStaticPaths` aus `astro.config` → `i18n` in den Kopf
+(`electron/project/localePagePaths.ts`): die Primärsprache ohne Wert (Wurzel), jede weitere mit ihrem Ordner; mit
+`prefixDefaultLocale: true` alle mit Ordner. Bei `[lang]` (genau ein Segment) ohne lesbare Sprachen wird die Seite
+nicht angelegt und der Grund gemeldet. Die Seite ist danach leer wie jede neue Seite: Sprachlogik der Website
+(eigene Helfer, übersetzte Navigation) trägt der Nutzer wie bei seinen anderen Seiten nach. Ein Ordner, der nur wie
+eine Sprache heisst (`en/`), ist nie Vorgabe. Seitenvorlagen (`+` → Vorlage) fragen ihre Route weiterhin selbst ab.
+
 **Ein Speicher für alle Listen.** `src/lib/pageNamingStore.ts` hält die Namen und die Sprachordner des offenen Projekts.
 Gefüllt von `usePageNamesSource` (liest `pages.json` beim Öffnen, nach Umbenennen und bei Rückkehr ins Fenster; das
 Seiten-Panel meldet jede Änderung sofort) und von `setCanvasSite` (Sprachen aus der Config). Komponenten lesen mit
 `usePageNaming()`, reine Funktionen bekommen den Wert als Parameter (`pageDisplayLabel(page, translate, naming)`).
 
 **Offen / bewusst nicht in diesem Schritt:**
-- Das Hausicon und „Startseite kann nicht gelöscht werden“ gelten weiterhin nur für `index.*` an der Wurzel
-  (`isHomePage`), nicht für `[...lang]/index.astro`.
-- „Neue Seite“ legt weiterhin an der Wurzel an; in den Sprachordner kommt sie über Seiteneinstellungen → Ordner.
+- Startseiten-Tausch („Diese Seite zur Startseite machen“) gibt es nicht, wenn die Startseite im Sprach-Parameter-Ordner
+  liegt: Der Tausch schreibt Links nach Route um, und dort hat jede Seite eine Adresse pro Sprache, die nur der Code der
+  Website kennt. Statt halb umzuschreiben, sagt der Knopf warum nicht (`language-home`).
 - Studio zeigt die Namen (Seiten und Ordner), blendet Sprachordner aber nicht aus und hat kein Namensfeld.
 - Die Sitemap benennt eine Ordnerzeile nach dem Namen des Seitenordners an dieser Adresse (`blog/` → `/blog`); ein
   Ordner mit Parameter im Pfad steht für keine einzelne Adresse und behält den Namen aus der Adresse.
@@ -282,9 +300,12 @@ einem Rebase auf `upstream/main` sind das die Stellen, an denen Konflikte oder g
 | `routeMatchesTemplate` ist entfernt; `isTemplateAddress` und `canvasLandingFor` nutzen `routeFitsPattern` (Rest-Parameter überall, auch leer; Schrägstrich am Ende egal) | `src/features/props/linkType.ts`, `src/app/model/previewPage.ts`, Test `test/renderer/props/linkEntries.test.js` | Sprachumschalter-Fehler; `/posts/a/` gilt jetzt als Adresse von `/posts/[slug]`. |
 | `shell.localeSwitcher.noPage` hat keinen Platzhalter `{route}` mehr | 18 Kataloge `shell.ts` | Natürlicher Satz. |
 | `pageFolderDisplayName('[bereich]')` ist „Bereich“ (Klammern weg), Unterstriche trennen Wörter | `src/lib/pageName.ts` | Lesbare Ordnernamen. |
-| Neue Dateien in `studio/scripts/shared-source.json` | `src/lib/pageNamingStore.ts`, `src/lib/routePattern.ts`, `src/features/pages/PageNameField.tsx` | Sonst baut Stacki Studio nicht. |
+| Neue Dateien in `studio/scripts/shared-source.json` | `src/lib/pageNamingStore.ts`, `src/lib/routePattern.ts`, `src/features/pages/PageNameField.tsx`, `shared/properties/localeParameter.ts` | Sonst baut Stacki Studio nicht. |
 | Löschen (einzeln und mehrfach) schreibt `.stacki/pages.json`, wenn die gelöschte Seite oder der Ordner einen Namen hatte (`step.texts` ist dann nicht mehr leer) | `electron/handlers/pageSettingsPlan.ts` (`planRemove`, `forgottenNames`), `pageBulkRemovePlan.ts` | Kein geerbter Name für eine neue Seite am selben Pfad. |
 | `PageFacts` hat `folders`; `pageFacts` braucht `naming` | `src/features/sitemap/sitemapFacts.ts`, `PageRows.tsx` | Ordnernamen in der Sitemap. |
+| `isHomePage(name, pages)` braucht die Seitenliste; `homePagesOf` kennt die Index-Seite im Sprach-Parameter-Ordner; neue Ablehnung `language-home` beim Startseiten-Tausch | `shared/properties/pageSettings.ts` und Aufrufer (`PageSettingsDialog`, `PageTreeView` mit `homes`, `pageSelection`, `pageSettingsPlan`, `pageBulkRemovePlan`, Desktop-Hosts) | Startseite einer Website mit `[...lang]/`. |
+| `PagesPanel.onCreateFolder(parent)` und `createPageFolder(parent)` nehmen den Zielordner; `NewPageModal` hat `languageFolder`; `page:create` schreibt `getStaticPaths` für Seiten unter dem Sprachordner; `newPageText` nimmt `frontmatter` | `src/features/pages/PagesPanel.tsx`, `PageDialogs.tsx`, `src/app/state/appPageOps.ts`, `electron/handlers/pageHandlers.ts`, `electron/documents/componentFile.ts` | Neue Seiten in allen Sprachen. |
+| `siteSettingsOf` liest die Sprachen über `siteLanguagesOf` (Ergebnis unverändert) | `electron/handlers/pageSettingsPlan.ts` | Genaue Sprachliste für `getStaticPaths`. |
 | `canvasSiteLocales` neu exportiert | `src/features/siteLocales/canvasLocales.ts` | Sprachen ohne Leinwand-Adresse lesen. |
 
 
