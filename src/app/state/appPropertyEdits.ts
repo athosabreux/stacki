@@ -42,6 +42,8 @@ import { reportActionToast } from '../../ui/errorNotices';
 import { attributeCodeRange } from '../../features/code/codePanelModel';
 import { cleanError } from '../../lib/cleanError';
 import type { AssetReference, PickedAsset } from '../../ui/AssetField';
+import { itemAssetGesture } from '../model/itemAssetPick';
+import type { ItemAssetWrite } from '../../features/props/itemAssetTarget';
 import type { InlineNode } from '../../features/props/RichContent';
 import type { TextPiece } from '../../features/props/textConnect';
 import { textPiecesGesture } from '../model/textPieces';
@@ -478,7 +480,32 @@ export function useAssetProp(coreState: ReturnType<typeof useCoreState>, classEd
     },
     [commitEdit, setProp, setProps, pageStateRef, projectRef],
   );
-  return { setAssetProp };
+  // An image inside a list or object prop (`slides={[{ image: hero2 }]}`): the same two forms, written into the
+  // field the target names (itemAssetTarget.ts). A public/ file is a URL the list editor writes itself; this takes
+  // the src/ one, whose literal and import are one undo step (itemAssetPick.ts).
+  const setItemAssetProp = useCallback(
+    async (nodeId: string, propName: string, write: ItemAssetWrite, picked: PickedAsset & { readonly abs?: string }, placements?: PropPlacements) => {
+      assert(picked.root === 'src', 'setItemAssetProp: the list editor writes a public/ file itself');
+      const { pageState: state, currentPage: page } = pageStateRef.current;
+      const projectPath = projectRef.current?.path;
+      if (!state?.editable || !page?.path || !picked.rel || !projectPath) {
+        return;
+      }
+      const abs = picked.abs || `${projectPath}/${picked.rel}`;
+      const paths = await findImportPath(projectPath, page.path, abs);
+      const latest = pageStateRef.current.pageState;
+      if (!latest?.editable) {
+        return;
+      }
+      const spec = chooseImportPath(latest.model, paths);
+      const gesture = itemAssetGesture(latest.model, { nodeId, propName, ...write, spec, rel: picked.rel, placements });
+      if (gesture !== undefined) {
+        commitEdit(gesture);
+      }
+    },
+    [commitEdit, pageStateRef, projectRef],
+  );
+  return { setAssetProp, setItemAssetProp };
 }
 
 // Renaming an attribute.

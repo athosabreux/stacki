@@ -10,6 +10,8 @@ import type { RichInsertAPI } from './RichContent';
 import type { AssetDimensions } from '../../ui/AssetThumb';
 import type { AltPick, AssetReference, PickedAsset } from '../../ui/AssetField';
 import { createPropRules } from './propRules';
+import { itemAssetReference } from './itemAssetTarget';
+import type { AssetContext } from './propFieldModel';
 import type { SpreadReading } from '../../editor/spread/spreadFields';
 import { useSpreadReading } from './spread/useSpreadReading';
 import { effectiveProps } from './spread/effectiveProps';
@@ -87,6 +89,7 @@ export function useElementProps(given: ElementPropsPanelProps) {
     onPickAsset: props.onSetAssetProp
       ? (name: string, picked: PickedAsset) => props.onSetAssetProp?.(props.node.id, name, picked, assetReferenceFor(props.node.kind, schema, name))
       : undefined,
+    onPickItemAsset: itemAssetWriter(props, schema),
   };
   return {
     ...props,
@@ -106,6 +109,20 @@ export type ElementState = ReturnType<typeof useElementProps>;
 
 function definedProps(values: PropValues): Readonly<Record<string, Attr>> {
   return Object.fromEntries(Object.entries(values).flatMap(([name, value]) => (value === undefined ? [] : [[name, value] as const])));
+}
+
+// An image inside a list or object prop: the target the list editor names, written in the form the field's declared
+// type asks for (itemAssetReference: `hero` for `ImageMetadata`, `hero.src` for `string`).
+function itemAssetWriter(props: ElementPropsPanelProps, schema: readonly FieldDefinition[]): AssetContext['onPickItemAsset'] {
+  const { node, onSetItemAssetProp } = props;
+  if (onSetItemAssetProp === undefined) {
+    return undefined;
+  }
+  return (name, target, picked) => {
+    const shape = schema.find((field) => field.name === name)?.shape;
+    const reference = itemAssetReference(shape, target.path, target.held);
+    onSetItemAssetProp(node.id, name, { base: target.base, path: target.path, reference }, picked);
+  };
 }
 
 // A plain <img> needs the URL out of an imported asset, and so does a

@@ -21,6 +21,7 @@ import type { PropFieldProvenance } from './propFieldExtras';
 import type { TextPiece } from './textConnect';
 import type { AssetDimensions } from '../../ui/AssetThumb';
 import type { AssetReference, PickedAsset } from '../../ui/AssetField';
+import type { ItemAssetWrite } from './itemAssetTarget';
 import React from 'react';
 import LinkField from './LinkField';
 import type { FrontmatterManagerHost } from './frontmatter/managerHost';
@@ -81,6 +82,11 @@ export interface PropsPanelProps {
     also?: PropValues,
     placements?: PropPlacements,
   ) => void;
+  /**
+   * Writes a src/ file picked for an image inside a list or object prop: the field in the prop's literal and the
+   * frontmatter import, as one edit (itemAssetTarget.ts). Without it such a pick is refused, as before.
+   */
+  readonly onSetItemAssetProp?: (nodeId: string, name: string, write: ItemAssetWrite, picked: PickedAsset, placements?: PropPlacements) => void;
   readonly onRenameProp: (previous: string, next: string) => void;
   readonly onChangeTag?: TagFieldProps['onChangeTag'];
   readonly onSetText: SetText;

@@ -9,8 +9,9 @@
 // call (`value: txt("about.title")`) reads as those words in the language the
 // canvas shows (listItemTranslations.ts). A text row leads with the text icon and a
 // link or other object with its own. Every row keeps the row's one height.
-// Only lists with two or more kinds of item draw a look (listItemVariants.ts),
-// so a list of one kind is drawn exactly as before.
+// Lists with two or more kinds of item draw a look (listItemVariants.ts); a list
+// of one kind of object leads its rows with the picture of its image field, if it
+// has one (RowImage), and is otherwise drawn as before.
 
 import { useMemo } from 'react';
 import DataChip from '../../ui/DataChip';
@@ -68,6 +69,14 @@ export function RowLeading({ item, variant, assets }: { readonly item: Item; rea
     return <RowThumb source={imageSourceOf(item, variant)} assets={assets} />;
   }
   return <VariantIcon variant={variant} />;
+}
+
+/**
+ * The start of a row of objects with an image field (`{ image: hero1, alt: "…" }`): that field's picture, as a mixed
+ * list's image row shows it. A file from public/, an address, or an imported picture found through its import.
+ */
+export function RowImage({ source, assets }: { readonly source: ItemField | undefined; readonly assets: RowAssetContext }) {
+  return <RowThumb source={source} assets={assets} />;
 }
 
 /** The words of a mixed list's row: an image's alt text, or "No alt text", muted, explained by a tooltip. */

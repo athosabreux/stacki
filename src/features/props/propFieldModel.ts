@@ -18,6 +18,7 @@ import type { ClassListOffer } from './classListProp';
 import type { SourceContext, ValueChange, FieldPosition, FieldPickerAt, InsertAPI } from './propBindings';
 import type { AssetDimensions } from '../../ui/AssetThumb';
 import type { AltPick, PickedAsset } from '../../ui/AssetField';
+import type { ItemAssetTarget } from './itemAssetTarget';
 import { assert } from '../../../shared/core/assert';
 import { LIMITS } from '../../../shared/core/limits';
 import { findImportOf } from '../../editor/dataSuggest';
@@ -45,6 +46,11 @@ export interface AssetContext {
   readonly siblingProps?: PropValues | undefined;
   readonly srcKind?: 'svg' | 'public' | 'asset' | 'remote' | undefined;
   readonly onPickAsset?: ((name: string, picked: PickedAsset) => void) | false | undefined;
+  /**
+   * Writes a src/ file picked for an image inside the list or object prop `name` (its literal and the import, one
+   * edit; itemAssetTarget.ts). Absent where the host cannot, and then such a pick is refused.
+   */
+  readonly onPickItemAsset?: ((name: string, target: ItemAssetTarget, picked: PickedAsset) => void) | undefined;
   readonly onPickDimensions?: ((name: string, dimensions: AssetDimensions) => void) | undefined;
   readonly onSrcDimensions?: ((dimensions: AssetDimensions) => void) | undefined;
   /** The element the fields edit, which an app answering an asset pick is told. */

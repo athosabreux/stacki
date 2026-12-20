@@ -2422,6 +2422,7 @@
     "src/features/props/objectGroupField.css",
     "src/features/props/ObjectGroupField.tsx",
     "src/features/props/objectGroupValue.ts",
+    "src/features/props/itemAssetTarget.ts",
     "src/features/props/PropControls.tsx",
     "src/features/props/PropField.tsx",
     "src/features/props/PropFieldLabel.tsx",

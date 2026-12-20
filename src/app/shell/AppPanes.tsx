@@ -53,6 +53,7 @@ import SaveConflictNotice from '../SaveConflictNotice';
 import { nodeAtPath } from '../../editor/editorTree';
 import type { CanvasCopy } from '../appTypes';
 import type { AssetReference, PickedAsset } from '../../ui/AssetField';
+import type { ItemAssetWrite } from '../../features/props/itemAssetTarget';
 import type { InlineNode } from '../../features/props/RichContent';
 import type { TextPiece } from '../../features/props/textConnect';
 import type { Rename } from '../../features/props/propNodeEditors';
@@ -981,7 +982,8 @@ function settingsOf(
   };
 }
 
-const PAGE_WRITERS = ['onSetFrontmatter', 'onEditLoopProperty', 'onSetLoopSource'] as const;
+// An image picked inside a list writes the page's literal and its import; a data file holds neither.
+const PAGE_WRITERS = ['onSetFrontmatter', 'onEditLoopProperty', 'onSetLoopSource', 'onSetItemAssetProp'] as const;
 
 function withoutPageWriters<T extends object>(handlers: T): Omit<T, (typeof PAGE_WRITERS)[number]> {
   const kept = { ...handlers };
@@ -1072,6 +1074,9 @@ export function settingsHandlers(app: ShellView, translate: Translator) {
     onReplaceProps: (nodeId: string, props: Readonly<Record<string, Attr>>) => app.replaceProps(nodeId, props),
     onSetAssetProp: (nodeId: string, propName: string, picked: PickedAsset, reference: AssetReference, also?: PropValues, placements?: PropPlacements) => {
       void app.setAssetProp(nodeId, propName, picked, reference, also, placements).catch(app.reportFailure);
+    },
+    onSetItemAssetProp: (nodeId: string, propName: string, write: ItemAssetWrite, picked: PickedAsset, placements?: PropPlacements) => {
+      void app.setItemAssetProp(nodeId, propName, write, picked, placements).catch(app.reportFailure);
     },
     onRenameProp: (oldName: string, newName: string) => {
       if (selectedId) {

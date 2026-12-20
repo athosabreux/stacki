@@ -86,6 +86,8 @@ Siehe Abschnitt „Fortschritt“ unten; wird bei jedem Schritt nachgeführt.
 - [x] Assets: Bild-Stapel aus Größenvarianten (wie Lightroom) und Hochladen mit Breiten, Format und Qualität,
       siehe „Entwurf: Bild-Stapel und Hochladen mit Größen“
 - [x] Panel „Sprachen“ nach Webflow Localize (Sprachen-Tabelle, Übersetzungsstand, hreflang-Prüfung), siehe „Entwurf: Panel Sprachen“
+- [x] Bilder in Listen- und Objekt-Props wählen und hochladen wie ein einzelnes Bild-Prop (Import im Frontmatter),
+      Vorschaubild in jeder Listenzeile, siehe „Entwurf: Bilder in Listen und Objekt-Props“
 - Entschieden (2026-12-20): **keine Weiterleitung nach Browsersprache** und **kein Schalter „Sprache veröffentlichen“**
   (Webflow hat beides). Die Website entscheidet selbst, welche Sprache ein Besucher sieht; jede Sprache in der
   astro.config ist veröffentlicht.
@@ -359,6 +361,45 @@ lesbaren Titel, wie Sanity Studio, statt fünfmal „Bild“ ohne Bild.
   Der Untertitel ist die Vorschau-Zeile ohne Wiederholung des Titels.
 - **Einzelnes Bildfeld:** war schon immer als Bild-Kachel sichtbar (kein Zuklappen im CMS-Panel); keine Änderung.
 
+## Entwurf: Bilder in Listen und Objekt-Props
+
+**Ziel.** Ein Bildfeld in einer Listenzeile (`slides?: { image: ImageMetadata; alt: string }[]`, geschrieben als
+`slides={[{ image: hero1, alt: … }, …]}` mit den Importen oben) oder in einem Objekt-Prop (`scene={{ src: hero }}`)
+nimmt eine Datei genau wie ein einzelnes `ImageMetadata`-Prop: vorhandenes Asset, einzelne Datei oder Bild-Stapel (der
+Picker gibt beim zugeklappten Stapel den Stellvertreter), oder neu hochladen (im Assets-Panel). Vorher lehnte die Liste
+jede Datei aus `src/` ab („A list item’s image is a URL“); der einzige Weg war Code.
+
+- **`public/`** bleibt eine Adresse (`"/images/a.jpg"`), die die Liste selbst schreibt (wie bisher).
+- **`src/`**: Die Liste gibt dem Host ein Ziel (`src/features/props/itemAssetTarget.ts`): `base` = das Literal, wie die
+  Liste es jetzt schreiben würde (mit einer neuen, noch nicht hinzugefügten Zeile am Ende oder den Standard-Zeilen der
+  Komponente), `path` = `[index, "feld"]`, tiefer für verschachtelte Listen/Gruppen, bei einem Objekt-Prop ab dessen
+  Feldern (`["src"]`). Der Host (`app.setItemAssetProp`, Kern `src/app/model/itemAssetPick.ts`) schreibt Literal und
+  Import als **einen** Undo-Schritt, wie `app.setAssetProp`:
+  - Import wiederverwenden, wenn die Seite die Datei schon (als Default-Import, gleicher Pfad) importiert.
+  - Neuer Import heisst nach der Datei (`assetBindingName`), frei von **allen** Namen, die das Frontmatter deklariert
+    oder importiert (`const terrasse` → `terrasse2`). Einzelne Props prüfen nur die Importe; hier strenger, weil ein
+    Zusammenstoss mit einer `const` die Seite bricht.
+  - Ein Import, auf den nach dem Ersetzen nichts mehr zeigt, wird entfernt (`withPrunedImports`, wie bei einem einzelnen
+    Prop): nur Bild-/Komponenten-Importe und nur, wenn kein Tag, Prop oder Code den Namen als ganzes Wort nennt. Folge:
+    Auf der ODA-Startseite bleibt `hero2` importiert, solange `txt("alt.hero2")` das Wort enthält (bewusst lose Prüfung
+    des Originals: lieber ein überflüssiger Import als ein fehlender).
+  - Form: `hero` für ein Feld, dessen Typ kein `string` ist (`ImageMetadata`), `hero.src` für `string`; ohne
+    deklarierten Typ wie das, was das Feld schon hält, leer `hero.src` (`itemAssetReference`).
+  - Eine neue Zeile, in der zuerst ein Bild gewählt wird, wird damit hinzugefügt; das Fenster bleibt auf ihr offen.
+- **Typ statt Namensraten:** `shapeFieldOf` (`shared/properties/propModelSchema.ts`) gibt einem `ImageMetadata`-Feld
+  zusätzlich `format: "image"`; `type` bleibt `other`. So ist `backdrop: ImageMetadata` ein Bildfeld, obwohl der Name
+  nichts sagt. Der Namens-Fallback (`image`, `src`, `photo` …) bleibt für Felder ohne Format.
+- **Vorschaubild:** Eine Liste aus Objekten mit Bildfeld (deklariert, sonst nach dem Namen) zeigt in jeder Zeile das
+  Bild (`RowImage` = dieselbe `RowThumb` wie die gemischten Listen; Import wird über `resolveSourcePath` aufgelöst).
+- **Nicht gebaut:** Leinwand-Rahmen (Bearbeiten in der Vorschau) und Daten-Dateien von Schleifen nehmen weiter nur
+  `public/` (dort gibt es kein Frontmatter); eine Liste aus reinen Bildern (`ImageMetadata[]`) ohne Objekt ebenfalls.
+
+**Tests:** `test/renderer/props/itemAssetPick.test.ts` (ODA-ähnliche Seite: Bild 2 durch ein importiertes ersetzen,
+dann durch ein neues; Namen ohne Zusammenstoss; Import wiederverwendet; alter Import entfernt bzw. behalten, wenn noch
+genannt; ein Gesture; Literal-Umschreibung inkl. verschachtelt/Objekt/ungültig; Typ → Bildfeld und Form),
+`test/renderer/props/listImagePick.test.js` (jsdom: Vorschaubilder, Wahl über den echten Picker-Weg geht an den Host,
+`public/` schreibt die Liste, ohne Host keine Änderung).
+
 ## Entwurf: Variablen als Collections
 
 **Ziel.** Das Variablen-Panel zeigt die Token-Dateien einer Website wie Webflow seine Variablen-Collections: lesbare
@@ -519,6 +560,9 @@ einem Rebase auf `upstream/main` sind das die Stellen, an denen Konflikte oder g
 | Sprachumschalter eines CMS-Formulars nimmt eine Anfrage von aussen an | `src/features/cms/RemoteLanguageScope.tsx` (neues optionales Prop `document`, von `RemoteFieldList.tsx` gesetzt) liest `src/ui/cmsLanguageRequest.ts` | Ein Text aus „Sprachen“ öffnet das Dokument in der zu übersetzenden Sprache. |
 | `prefixesDefault` heisst jetzt `prefixesDefaultLocale` und ist exportiert | `src/features/siteLocales/siteLocales.ts` | Die Sprachen-Tabelle braucht es. |
 | Neue Dateien in `studio/scripts/shared-source.json` | 18 Kataloge `messages/<sprache>/languages.ts`, `src/ui/cmsLanguageRequest.ts` | Sonst baut Stacki Studio nicht. |
+| Eine Datei aus `src/` für ein Bild in einer Liste oder einem Objekt-Prop geht an den Host statt abgelehnt zu werden; Listen aus Objekten mit Bildfeld zeigen ein Vorschaubild in jeder Zeile | `ItemFieldControl.pickAsset` und `ListRow` in `src/features/props/ListField.tsx`; neue optionale Props `onPickItemAsset` (ListField), `onPickAsset` (GroupFields), `AssetContext.onPickItemAsset`, `ElementPropsPanelProps.onSetItemAssetProp`, `useAssetProp` liefert zusätzlich `setItemAssetProp`; `PAGE_WRITERS` in `AppPanes.tsx` nennt es | Bilder in Listen. |
+| Ein `ImageMetadata`-Feld einer Form trägt `format: "image"` | `shapeFieldOf` in `shared/properties/propModelSchema.ts` | Bildfeld nach Typ statt nach Namen. |
+| Neue Datei in `studio/scripts/shared-source.json` | `src/features/props/itemAssetTarget.ts` | Sonst baut Stacki Studio nicht. |
 
 ## Entwurf: Übersetzungstexte bearbeiten (Astro-Seiten-i18n)
 

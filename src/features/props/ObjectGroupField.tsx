@@ -12,6 +12,7 @@
 import type { Attr } from '../../../shared/page/pageNode';
 import { assert } from '../../../shared/core/assert';
 import ListField from './ListField';
+import { itemAssetPicker, type PickItemAsset } from './itemAssetTarget';
 import { arrayItems, arrayText, type ItemField } from './arrayValue';
 import { conformedItem, type ItemShapeField } from './listItemShape';
 import { objectGroupFieldsOf, objectGroupText, requiredMembers } from './objectGroupValue';
@@ -52,6 +53,7 @@ export default function ObjectGroupField({ state, shape, original }: ObjectGroup
           bindContext={state.bindContext}
           dataContext={state.dataContext}
           linkContext={state.linkContext}
+          onPickItemAsset={objectPicker(state, original, shape, required, quote)}
           onChange={(text, immediate) => {
             const next = literalOf(text);
             // Closing the item writes it back as it is; the same value is no edit, and no step to undo.
@@ -64,6 +66,32 @@ export default function ObjectGroupField({ state, shape, original }: ObjectGroup
       </div>
     </div>
   );
+}
+
+// A pick in the one item, as the object prop's: the item's array (`[{ … }]`, path `[0, …]`) becomes the object literal
+// this field writes (objectGroupText), and the path starts at its own fields.
+function objectPicker(
+  state: PropControlState,
+  original: readonly ItemField[],
+  shape: readonly ItemShapeField[],
+  required: ReadonlySet<string>,
+  quote: string,
+): PickItemAsset | undefined {
+  const pick = itemAssetPicker(state.assetContext?.onPickItemAsset, state.field.name);
+  if (pick === undefined) {
+    return undefined;
+  }
+  return (target, picked) => {
+    const [index, ...path] = target.path;
+    assert(index === 0, 'objectPicker: an object prop is a list of one item');
+    const fields = arrayItems(target.base, 0, 'bindable')?.[0]?.fields;
+    if (fields === undefined || path.length === 0) {
+      return;
+    }
+    // Nothing given yet: the picture is the object's first field.
+    const base = objectGroupText(fields, original, shape, required, quote) ?? '{}';
+    pick({ base, path, held: target.held }, picked);
+  };
 }
 
 /** Whether an object prop is drawn as its fields: its type names them and its value, if any, is one object literal. */

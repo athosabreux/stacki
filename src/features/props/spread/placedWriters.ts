@@ -19,13 +19,13 @@ export function placementsFor(reading: SpreadReading, values: PropValues): PropP
   return placed.length === 0 ? undefined : Object.fromEntries(placed);
 }
 
-type Writers = Pick<ElementPropsPanelProps, 'onSetProp' | 'onSetProps' | 'onSetAssetProp'>;
+type Writers = Pick<ElementPropsPanelProps, 'onSetProp' | 'onSetProps' | 'onSetAssetProp' | 'onSetItemAssetProp'>;
 
 export function placedWriters(props: Writers, reading: SpreadReading): Writers {
   if (!reading.spreads) {
     return props;
   }
-  const { onSetProp, onSetProps, onSetAssetProp } = props;
+  const { onSetProp, onSetProps, onSetAssetProp, onSetItemAssetProp } = props;
   return {
     onSetProp: (name, value, immediate) => {
       const placements = placementsFor(reading, { [name]: value });
@@ -46,6 +46,12 @@ export function placedWriters(props: Writers, reading: SpreadReading): Writers {
           onSetAssetProp: (nodeId, name, picked, reference, also) =>
             // The picked value is not known yet, so it is placed as any value for this prop is.
             onSetAssetProp(nodeId, name, picked, reference, also, placementsFor(reading, { ...also, [name]: { type: 'string', value: '' } })),
+        }),
+    ...(onSetItemAssetProp === undefined
+      ? {}
+      : {
+          onSetItemAssetProp: (nodeId, name, write, picked) =>
+            onSetItemAssetProp(nodeId, name, write, picked, placementsFor(reading, { [name]: { type: 'expr', value: write.base } })),
         }),
   };
 }

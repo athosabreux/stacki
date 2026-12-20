@@ -20,6 +20,7 @@ import { looksLikeAssetPath, mediaKindFor } from '../../ui/AssetThumb';
 import AssetField, { type AssetFieldProps } from '../../ui/AssetField';
 import LinkField from './LinkField';
 import ListField from './ListField';
+import { itemAssetPicker } from './itemAssetTarget';
 import ObjectGroupField, { objectGroupOriginal } from './ObjectGroupField';
 import { objectGroupShape } from './objectGroupValue';
 import ObjectField from './ObjectField';
@@ -636,6 +637,7 @@ export function ListControl({ state }: { readonly state: PropControlState }) {
         filePath={state.assetContext?.filePath}
         bindContext={state.bindContext}
         dataContext={state.dataContext}
+        onPickItemAsset={itemAssetPicker(state.assetContext?.onPickItemAsset, field.name)}
         onChange={(text, immediate) => onChange({ type: 'expr', value: text }, immediate)}
       />
     </div>

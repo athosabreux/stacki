@@ -349,6 +349,9 @@ function shapeOf(control: PropControl, depth: number): { readonly fields: readon
   return { fields: group.fields.map((field) => shapeFieldOf(field, depth)), list: control.kind === 'list' };
 }
 
+// The `@format` word an image member carries (the list editor's FORMAT_WORDS.image, src/editor/itemFields.ts).
+const IMAGE_FORMAT = 'image';
+
 // One member of a shape: its type, and what the type cannot say on its own.
 function shapeFieldOf(field: PropMember, depth: number): PropShapeField {
   const control = field.control;
@@ -362,6 +365,9 @@ function shapeFieldOf(field: PropMember, depth: number): PropShapeField {
     name: field.name,
     type: schemaTypeOf(control).type,
     ...(control.kind === 'text' && control.format !== undefined ? { format: control.format } : {}),
+    // An imported picture (`image: ImageMetadata`) is an image by its type, whatever its name: the list editor gives it
+    // the image picker, and the type `other` (not `string`) tells it to write the import itself, not its `.src`.
+    ...(control.kind === 'image' ? { format: IMAGE_FORMAT } : {}),
     ...(options === undefined ? {} : { options }),
     ...(nested === undefined ? {} : { shape: nested.fields, shapeIsList: nested.list }),
     ...(field.presence === 'optional' ? { optional: true } : {}),

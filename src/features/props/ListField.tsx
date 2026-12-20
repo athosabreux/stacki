@@ -28,10 +28,11 @@ import type { WireAssetEntry } from '../../../shared/ipc/ipcResults';
 import { useAssetEntries } from '../../ui/AssetField';
 import ListAddButton from './ListAddButton';
 import ItemKindSwitch from './ItemKindSwitch';
-import { RowLabel, RowLeading, RowWords, rowLabelPlain, type RowAssetContext } from './ListRowLook';
+import { RowImage, RowLabel, RowLeading, RowWords, rowLabelPlain, type RowAssetContext } from './ListRowLook';
 import { blankItemOfVariant, editableShape, listVariantsOf, richTextItems, variantOfItem, type ItemVariant } from './listItemVariants';
 import { PropFieldExtrasContext } from './propFieldExtras';
 import { translatedItemLabel, useItemFieldExtras, useTranslatedWords } from './listItemTranslations';
+import { heldReference, outerTarget, type ItemAssetTarget, type PickItemAsset } from './itemAssetTarget';
 
 // A prop that takes a list, edited as a list.
 //
@@ -63,6 +64,25 @@ import { translatedItemLabel, useItemFieldExtras, useTranslatedWords } from './l
 // Where a link field finds the site's pages: given to every item field, so an item's `href` is the link setter an `<a>`'s is.
 type LinkContext = NonNullable<PropFieldProps['linkContext']>;
 
+// What a field of an object says when a src/ file is picked in it: the field itself takes the file, or a field of a
+// list or group it holds does (its target relative to the field's literal).
+type FieldPick = { readonly kind: 'self'; readonly held: ItemAssetTarget['held'] } | { readonly kind: 'inside'; readonly target: ItemAssetTarget };
+
+// The target of a field's pick, seen from the object that holds the field (`{ image: …, alt: … }`).
+function objectTarget(fields: readonly ItemField[], key: string, pick: FieldPick): ItemAssetTarget | undefined {
+  const base = arrayText([{ fields }]).slice(1, -1);
+  switch (pick.kind) {
+    case 'self':
+      return { base, path: [key], held: pick.held };
+    case 'inside':
+      return outerTarget({ base, path: [key] }, pick.target);
+    default: {
+      const exhaustive: never = pick;
+      return exhaustive;
+    }
+  }
+}
+
 // The fields of one item, in a box anchored to its row.
 interface Position {
   readonly top: number;
@@ -91,6 +111,8 @@ interface ItemEditorProps {
   readonly trigger: HTMLElement;
   /** `immediate` for a change that is a step of its own (switching the item's kind), so Undo brings the old item back. */
   readonly onChange: (item: Item, immediate?: boolean) => void;
+  /** A src/ file picked for one of the item's images, relative to the item's object; absent, such a pick is refused. */
+  readonly onPickAsset?: PickItemAsset | undefined;
   readonly onClose: () => void;
 }
 function ItemEditor({
@@ -109,6 +131,7 @@ function ItemEditor({
   required,
   trigger,
   onChange,
+  onPickAsset,
   onClose,
 }: ItemEditorProps) {
   const translate = useTranslate();
@@ -178,12 +201,26 @@ function ItemEditor({
             bindContext={bindContext}
             dataContext={dataContext}
             linkContext={linkContext}
+            onPickAsset={pickerOf(onPickAsset, item.fields ?? [], field.key)}
             onSet={(next) => setFields(fields.map((own, index) => (index === at ? next : own)))}
           />
         ))
       )}
     </div>
   );
+}
+
+// A field's pick handed on as the object's: undefined where the host takes none, so the field refuses it as before.
+function pickerOf(pick: PickItemAsset | undefined, fields: readonly ItemField[], key: string): ((field: FieldPick, picked: PickedAsset) => void) | undefined {
+  if (pick === undefined) {
+    return undefined;
+  }
+  return (field, picked) => {
+    const target = objectTarget(fields, key, field);
+    if (target !== undefined) {
+      pick(target, picked);
+    }
+  };
 }
 
 // Enter closes the popup from a one-line field. Not from a code editor, where it
@@ -213,9 +250,11 @@ function ItemFieldControl(props: {
   readonly required?: boolean;
   /** The file the value is written in, so an imported image shows as its file. */
   readonly filePath?: string | undefined;
+  /** A src/ file picked here goes to the host through this, with its import; absent, it is refused. */
+  readonly onPickAsset?: ((pick: FieldPick, picked: PickedAsset) => void) | undefined;
   readonly onSet: (field: ItemField) => void;
 }) {
-  const { field, declaration, projectPath, onSet } = props;
+  const { field, declaration, projectPath, onSet, onPickAsset } = props;
   // Code the list cannot hold yet stays on screen here, because the number box
   // shows only what it is given and `-` has to survive on the way to `-2`.
   const [draft, setDraft] = useState<Attr | undefined>(undefined);
@@ -229,6 +268,8 @@ function ItemFieldControl(props: {
         bindContext={props.bindContext}
         dataContext={props.dataContext}
         linkContext={props.linkContext}
+        filePath={props.filePath}
+        onPickAsset={onPickAsset === undefined ? undefined : (target, picked) => onPickAsset({ kind: 'inside', target }, picked)}
         onSet={onSet}
       />
     );
@@ -240,12 +281,15 @@ function ItemFieldControl(props: {
       onSet(next);
     }
   };
-  // An image in a list is a URL: the array literal can name a file in public/
-  // or one hosted elsewhere, but not import one from src/, which needs an import
-  // statement of its own.
+  // A file in public/ is served as it is, so the literal names its URL. One from src/ is built and needs an import
+  // statement of its own, which only the host can add: it writes the field and the import as one edit, as it does
+  // for a single image prop (itemAssetTarget.ts). A host that cannot (a data file) leaves the URL as the only way.
   const pickAsset = (_name: string, picked: PickedAsset): void => {
     if (picked.root === 'public') {
       write({ type: 'string', value: `/${picked.rel.split('/').slice(1).join('/')}` });
+    } else if (picked.root === 'src' && onPickAsset !== undefined) {
+      setDraft(undefined);
+      onPickAsset({ kind: 'self', held: heldReference(field) }, picked);
     } else {
       reportActionToast('A list item’s image is a URL: choose one from public/, or enter its address.', 'warning', []);
     }
@@ -282,6 +326,9 @@ function NestedFieldEditor(props: {
   readonly bindContext: RichContext | undefined;
   readonly dataContext: SourceContext | undefined;
   readonly linkContext?: LinkContext | undefined;
+  readonly filePath?: string | undefined;
+  /** A src/ file picked inside, relative to the nested literal. */
+  readonly onPickAsset?: PickItemAsset | undefined;
   readonly onSet: (field: ItemField) => void;
 }) {
   const translate = useTranslate();
@@ -313,6 +360,8 @@ function NestedFieldEditor(props: {
           bindContext={props.bindContext}
           dataContext={props.dataContext}
           linkContext={props.linkContext}
+          filePath={props.filePath}
+          onPickItemAsset={props.onPickAsset}
           onChange={(text) => onSet({ ...field, text })}
         />
       )}
@@ -324,6 +373,8 @@ function NestedFieldEditor(props: {
           bindContext={props.bindContext}
           dataContext={props.dataContext}
           linkContext={props.linkContext}
+          filePath={props.filePath}
+          onPickAsset={props.onPickAsset}
           onChange={(fields) => onSet({ ...field, text: arrayText([{ fields }]).slice(1, -1) })}
         />
       )}
@@ -342,6 +393,8 @@ export function GroupFields(props: {
   readonly linkContext?: LinkContext | undefined;
   readonly required?: ReadonlySet<string>;
   readonly filePath?: string | undefined;
+  /** A src/ file picked for one of the fields' images, relative to the object; absent, such a pick is refused. */
+  readonly onPickAsset?: PickItemAsset | undefined;
   readonly onChange: (fields: readonly ItemField[]) => void;
 }) {
   const fields = conformedItem({ fields: props.fields }, props.shape, '"').fields ?? [];
@@ -358,6 +411,7 @@ export function GroupFields(props: {
           linkContext={props.linkContext}
           required={props.required?.has(field.key) === true}
           filePath={props.filePath}
+          onPickAsset={pickerOf(props.onPickAsset, fields, field.key)}
           onSet={(next) => props.onChange(fields.map((own, index) => (index === at ? next : own)))}
         />
       ))}
@@ -457,6 +511,8 @@ interface ListFieldProps {
   readonly layout?: ListLayout;
   /** The fields the type declares without `?`, marked required in the item's editor (an object prop's). */
   readonly requiredFields?: ReadonlySet<string> | undefined;
+  /** A src/ file picked for an item's image, relative to the list's array; absent, such a pick is refused. */
+  readonly onPickItemAsset?: PickItemAsset | undefined;
 }
 export type ListLayout = 'list' | 'one-item';
 type Editor =
@@ -610,7 +666,9 @@ function useListField(props: ListFieldProps) {
   // A list of a union holds kinds of item a designer chooses between; a list of one kind has none.
   const variants = itemShape === undefined || itemShape.length === 0 ? listVariantsOf(props.itemVariants, items) : [];
   const kind = variants.length > 0 ? 'mixed' : listItemKindOf(props.itemType, items, itemShape);
-  const showsImages = variants.some((variant) => variant.look === 'image');
+  // A list of one kind of object shows each row's picture when its items have an image field (declared, or implied by its name).
+  const imageKey = variants.length > 0 ? undefined : imageFieldKey(items, itemShape);
+  const showsImages = imageKey !== undefined || variants.some((variant) => variant.look === 'image');
   const entries = useAssetEntries(showsImages ? props.projectPath : undefined);
   const assets: RowAssetContext = {
     projectPath: props.projectPath,
@@ -633,6 +691,7 @@ function useListField(props: ListFieldProps) {
     kind,
     variants,
     assets,
+    imageKey,
     itemType: props.itemType,
     quote,
     itemShape,
@@ -642,6 +701,7 @@ function useListField(props: ListFieldProps) {
     linkContext: props.linkContext,
     layout: props.layout ?? 'list',
     requiredFields: props.requiredFields,
+    onPickItemAsset: props.onPickItemAsset,
     editor,
     setEditor,
     drag,
@@ -759,13 +819,40 @@ function ListRow({ item, index, state }: { readonly item: Item; readonly index: 
       disabled={state.disabled}
       removeDisabled={state.disabled || state.items.length <= state.itemsMin}
       removeLabel={translate('props.list.removeItem', { item: spoken || translate('props.list.item') })}
-      icon={variant === undefined ? undefined : <RowLeading item={item} variant={variant} assets={state.assets} />}
+      icon={rowIcon(item, variant, state)}
       onOpen={(event) => toggleListRow(event, state, index, item)}
       onRemove={() => remove(index)}
     >
       {state.variants.length > 0 ? <RowWords item={item} variant={variant} /> : <RowLabel item={item} />}
     </ListFieldRow>
   );
+}
+
+// What a row leads with: a mixed list's look, a list of objects' picture, or nothing.
+function rowIcon(item: Item, variant: ItemVariant | undefined, state: ListState): React.ReactNode {
+  if (variant !== undefined) {
+    return <RowLeading item={item} variant={variant} assets={state.assets} />;
+  }
+  if (state.imageKey === undefined || item.fields === undefined) {
+    return undefined;
+  }
+  const key = state.imageKey;
+  return <RowImage source={item.fields.find((field) => field.key === key)} assets={state.assets} />;
+}
+
+// The image field a list of objects is pictured by: the first the component declares, else the first the items' own
+// fields imply (a name like `image` or `src`). Undefined for a list of plain values or one without an image.
+function imageFieldKey(items: readonly Item[], shape: readonly ItemShapeField[] | undefined): string | undefined {
+  if (shape !== undefined && shape.length > 0) {
+    return shape.find((field) => field.kind === 'image')?.name;
+  }
+  for (const item of items) {
+    const found = item.fields?.find((field) => itemFieldDeclaration(field, undefined).kind === 'image');
+    if (found !== undefined) {
+      return found.key;
+    }
+  }
+  return undefined;
 }
 
 function toggleListRow(event: React.MouseEvent<HTMLElement>, state: ListState, index: number, item: Item): void {
@@ -829,6 +916,7 @@ function ListEditor({ state }: { readonly state: ListState }) {
               },
             )
           }
+          onPickAsset={listPicker(state, items, editor.index)}
           onClose={() => closeListRowEditor(state)}
         />
       );
@@ -851,6 +939,7 @@ function ListEditor({ state }: { readonly state: ListState }) {
           required={state.requiredFields}
           trigger={editor.trigger}
           onChange={(item) => setEditor((current) => (current.kind === 'pending' ? { ...current, item } : current))}
+          onPickAsset={pendingPicker(state, editor)}
           onClose={closePending}
         />
       );
@@ -859,6 +948,35 @@ function ListEditor({ state }: { readonly state: ListState }) {
       return exhaustive;
     }
   }
+}
+
+// An item's pick as the list's: the array as it stands, with the field inside item `index`.
+function listPicker(state: ListState, items: readonly Item[], index: number): PickItemAsset | undefined {
+  const pick = state.onPickItemAsset;
+  if (pick === undefined || state.disabled) {
+    return undefined;
+  }
+  return (target, picked) => {
+    const outer = outerTarget({ base: arrayText(items), path: [index] }, target);
+    if (outer !== undefined) {
+      pick(outer, picked);
+    }
+  };
+}
+
+// A new item's pick adds it: the host writes the list with the item at its end, and the popup stays open on it as an
+// item of the list, so closing it does not add it a second time.
+function pendingPicker(state: ListState, editor: Extract<Editor, { readonly kind: 'pending' }>): PickItemAsset | undefined {
+  const appended = [...state.items, editor.item];
+  const index = state.items.length;
+  const onList = listPicker(state, appended, index);
+  if (onList === undefined) {
+    return undefined;
+  }
+  return (target, picked) => {
+    state.setEditor({ kind: 'existing', index, position: editor.position, trigger: editor.trigger });
+    onList(target, picked);
+  };
 }
 
 // The project's files once read. useAssetEntries starts empty, and a project with no files at all is the rare case
