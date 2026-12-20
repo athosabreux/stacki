@@ -649,8 +649,8 @@ export interface FallbackRead {
   readonly kind: FallbackKind;
 }
 
-// The name a chain of member reads starts from (`ui` in `ui[key]?.[lang]`), and whether any step is computed.
-function memberChain(unit: TranslationUnit, node: SyntaxNode): { readonly root: string; readonly computed: boolean } | undefined {
+/** The name a chain of member reads starts from (`ui` in `ui[key]?.[lang]`, `locale` in `locale`), and whether any step is computed. */
+export function memberChain(unit: TranslationUnit, node: SyntaxNode): { readonly root: string; readonly computed: boolean } | undefined {
   let current = unwrapped(node);
   let computed = false;
   // Each pass steps into the object a member is read from, so the walk ends with the chain.

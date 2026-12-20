@@ -12,12 +12,14 @@ import path from 'node:path';
 import { test } from 'node:test';
 import type * as TranslationTextModule from '../../../src/editor/translationText.ts';
 import type * as TranslationSettingsModule from '../../../src/editor/translationSettings.ts';
+import type * as TranslationSourceModule from '../../../src/editor/translationSource.ts';
 
 const loadRenderer: unknown = createRequire(import.meta.url)('../../helpers/rendererModule.js');
 const isLoader = (value: unknown): value is (file: string) => unknown => typeof value === 'function';
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 const isText = (value: unknown): value is typeof TranslationTextModule =>
   isRecord(value) && typeof value['createTranslationResolver'] === 'function' && typeof value['writeTranslationText'] === 'function';
+const isSource = (value: unknown): value is typeof TranslationSourceModule => isRecord(value) && typeof value['translationPageUnit'] === 'function';
 const isSettings = (value: unknown): value is typeof TranslationSettingsModule => isRecord(value) && typeof value['parseTranslationSettings'] === 'function';
 
 function load<T>(file: string, check: (value: unknown) => value is T): T {
@@ -27,10 +29,11 @@ function load<T>(file: string, check: (value: unknown) => value is T): T {
   return loaded;
 }
 
-const { createTranslationResolver, parseTranslationCall, writeTranslationText, removeTranslationText, shownWords } = load(
+const { createTranslationResolver, parseTranslationCall, translationCallsIn, requestNames, writeTranslationText, removeTranslationText, shownWords } = load(
   'src/editor/translationText.ts',
   isText,
 );
+const { translationPageUnit } = load('src/editor/translationSource.ts', isSource);
 const { parseTranslationSettings, readTranslationSettings } = load('src/editor/translationSettings.ts', isSettings);
 
 type Files = Readonly<Record<string, string>>;
@@ -115,13 +118,25 @@ const KEY_FIRST = [
 
 const keyFirst: Files = { 'src/pages/index.astro': FACTORY_PAGE, 'src/i18n/ui.ts': KEY_FIRST };
 
-test('a translation call is a plain name called with exactly one string literal', () => {
-  assert.deepEqual(parseTranslationCall('t("nav.home")'), { callee: 't', key: 'nav.home' });
-  assert.deepEqual(parseTranslationCall(" txt('a.b') "), { callee: 'txt', key: 'a.b' });
-  assert.deepEqual(parseTranslationCall('translate(`x`)'), { callee: 'translate', key: 'x' });
+test('a translation call is a plain name called with a string literal, alone or followed by a name for the language', () => {
+  assert.deepEqual(parseTranslationCall('t("nav.home")'), { callee: 't', key: 'nav.home', language: undefined });
+  assert.deepEqual(parseTranslationCall(" txt('a.b') "), { callee: 'txt', key: 'a.b', language: undefined });
+  // A template without a hole is a string like any other.
+  assert.deepEqual(parseTranslationCall('translate(`x`)'), { callee: 'translate', key: 'x', language: undefined });
+  assert.deepEqual(parseTranslationCall('t("features.karte1", locale)'), { callee: 't', key: 'features.karte1', language: 'locale' });
+  assert.deepEqual(parseTranslationCall('t("a", Astro.currentLocale)'), { callee: 't', key: 'a', language: 'Astro.currentLocale' });
+  assert.deepEqual(parseTranslationCall('t("a", (lang as Locale))'), { callee: 't', key: 'a', language: 'lang' });
   for (const code of [
     't(key)',
     't("a", 1)',
+    // A language written out fixes one language: not the text of the language the canvas shows.
+    't("a", "en")',
+    't("a", getLocale())',
+    't("a", locale, extra)',
+    't(locale, "a")',
+    // Joined strings are code: no one entry holds their words.
+    't("a") + " " + t("b")',
+    '`${t("a")} ${t("b")}`',
     't("a" + b)',
     't(`a${b}`)',
     'i18n.t("a")',
@@ -762,4 +777,181 @@ test('a dictionary of five hundred keys with comments and markup is edited one s
   );
   const commented = await resolved(files, 'en', 'txt("gruppe20.eintrag4")');
   assert.equal(removed(files, commented), large.text.replace('    en: "English text 20/4",\n', ''));
+});
+
+// The shapes of a real site (a hotel's, in two languages): one dictionary keyed by key, a `t(key, locale)` that falls
+// back to German with `||`, a factory that binds the language, pages that take the language as a prop of a
+// `[...lang]` route, and components that default their texts to `t("…", locale)` with the language read from the address.
+const SITE_UI = [
+  'import type { Locale } from "./utils";',
+  '',
+  'export const ui = {',
+  '  // ── About ─────────────────────────────────────────────',
+  '  "about.linien1": { de: "Klare Linien", en: "Clean lines" },',
+  '  "about.linien2": { de: "warme Materialien" },',
+  '  "alt.essbereich": { de: "Essbereich mit Holztisch", en: "Dining area with a wooden table" },',
+  '  "features.karte1": { de: "Zeitloses Interior", en: "Timeless interior" },',
+  '  "features.karte2": { de: "Mitten in der Altstadt" },',
+  '  "features.zeile1": { de: "Ein Ort", en: "A place" },',
+  '} as const;',
+  '',
+  'export type UiSchluessel = keyof typeof ui;',
+  '',
+  'export function t(schluessel: UiSchluessel, locale: Locale): string {',
+  '  const eintrag = ui[schluessel] as Record<Locale, string>;',
+  '  return eintrag[locale] || eintrag.de;',
+  '}',
+  '',
+  'export function uebersetzer(locale: Locale) {',
+  '  return (schluessel: UiSchluessel) => t(schluessel, locale);',
+  '}',
+  '',
+].join('\n');
+
+const SITE_PAGE = [
+  '---',
+  'import type { Locale } from "../../i18n/utils";',
+  'const { locale } = Astro.props as { locale: Locale };',
+  "import SectionHeadingFeatured from '../../components/SectionHeadingFeatured.astro';",
+  'import { bild } from "../../lib/bilder";',
+  'import { t, uebersetzer } from "../../i18n/ui";',
+  'const LOCALE = locale;',
+  'const txt = uebersetzer(locale);',
+  'const FIXED = "en";',
+  '---',
+  '<h1>{txt("about.linien1")}</h1>',
+  '<SectionHeadingFeatured segments={[{ type: "text", value: txt("about.linien1") }, { type: "image", value: bild("hero-2", txt("alt.essbereich")) }, { type: "muted", value: txt("about.linien2") }]} />',
+  '',
+].join('\n');
+
+const SITE_COMPONENT = [
+  '---',
+  'import { getLocaleFromUrl, type Locale } from "../i18n/utils";',
+  'import { t } from "../i18n/ui";',
+  'interface Props { headingTop?: string; cardHeadings?: string[]; locale?: Locale; }',
+  'const {',
+  '  locale = getLocaleFromUrl(Astro.url),',
+  '  headingTop = t("features.zeile1", locale),',
+  '  cardHeadings = [t("features.karte1", locale), t("features.karte2", locale)],',
+  '} = Astro.props;',
+  '---',
+  '<div>{headingTop}</div>',
+  '',
+].join('\n');
+
+const SITE_PAGE_FILE = 'src/pages/[...lang]/about.astro';
+const SITE_COMPONENT_FILE = 'src/components/SectionFeatures.astro';
+const site: Files = { [SITE_PAGE_FILE]: SITE_PAGE, [SITE_COMPONENT_FILE]: SITE_COMPONENT, 'src/i18n/ui.ts': SITE_UI };
+
+function requestNamesOf(file: string, text: string | undefined): string[] {
+  assert.ok(text !== undefined, 'the site has the file');
+  const unit = translationPageUnit({ file, text });
+  assert.ok(unit !== undefined, 'the file has a frontmatter');
+  return [...requestNames(unit, text)].sort();
+}
+
+test('the names a frontmatter reads from the request are the ones a call may be handed as its language', () => {
+  // The page takes its language as a prop and hands it on; the factory's result is a function, never a language.
+  assert.deepEqual(requestNamesOf(SITE_PAGE_FILE, site[SITE_PAGE_FILE]), ['LOCALE', 'locale']);
+  // The component reads it from the address where no prop gives it; its other defaults are bound by the same pattern.
+  assert.deepEqual(requestNamesOf(SITE_COMPONENT_FILE, site[SITE_COMPONENT_FILE]), ['cardHeadings', 'headingTop', 'locale']);
+  const recipe = [
+    '---',
+    'import { defaultLang, getLangFromUrl, useTranslations } from "../i18n/utils";',
+    'const lang = getLangFromUrl(Astro.url);',
+    'const current = Astro.currentLocale ?? defaultLang;',
+    'const { slug, lang: routeLang } = Astro.params;',
+    'const shown = (routeLang || defaultLang) as string;',
+    'const count = 3;',
+    'const label = String(count);',
+    'const t = useTranslations(lang);',
+    'const translate = useTranslations(Astro.currentLocale);',
+    '---',
+    '<h1>{t("nav.home")} {translate("nav.about")}</h1>',
+    '',
+  ].join('\n');
+  // The functions made from the language are called in the template, and so are no language themselves.
+  assert.deepEqual(requestNamesOf('src/pages/index.astro', recipe), ['current', 'lang', 'routeLang', 'shown', 'slug']);
+});
+
+test('`t(key, locale)`: the language handed on is the one the canvas shows, read through the real site\u2019s own `t`', async () => {
+  const options = { page: SITE_COMPONENT_FILE };
+  const german = await resolved(site, 'de', 't("features.karte1", locale)', options);
+  assert.deepEqual([german.state, german.value, german.key, german.file], ['primary', 'Zeitloses Interior', 'features.karte1', 'src/i18n/ui.ts']);
+  const english = await resolved(site, 'en', 't("features.karte1", locale)', options);
+  assert.deepEqual([english.state, english.value, english.inherited, english.fallback], ['own', 'Timeless interior', 'Zeitloses Interior', 'falsy']);
+  assert.ok(english.reset !== undefined, '`eintrag[locale] || eintrag.de` falls back, so the entry can be reset');
+  assert.equal(
+    written(site, english, 'Timeless interiors'),
+    SITE_UI.replace('en: "Timeless interior"', 'en: "Timeless interiors"'),
+    'only the English string changes',
+  );
+  const inherited = await resolved(site, 'en', 't("features.karte2", locale)', options);
+  assert.deepEqual([inherited.state, inherited.value], ['inherited', 'Mitten in der Altstadt']);
+  assert.equal(
+    written(site, inherited, 'In the old town'),
+    SITE_UI.replace('"features.karte2": { de: "Mitten in der Altstadt" }', '"features.karte2": { de: "Mitten in der Altstadt", en: "In the old town" }'),
+    'typing over inherited words adds the entry',
+  );
+  // On the page the same function is imported too, and the language is the page's prop or a const set to it.
+  const page = { page: SITE_PAGE_FILE };
+  assert.equal((await resolved(site, 'en', 't("about.linien1", locale)', page)).value, 'Clean lines');
+  assert.equal((await resolved(site, 'en', 't("about.linien1", LOCALE)', page)).value, 'Clean lines');
+  assert.equal((await resolved(site, 'en', 'txt("about.linien1")', page)).value, 'Clean lines');
+  assert.equal((await resolved(site, 'de', 't("about.linien1", Astro.currentLocale)', page)).value, 'Klare Linien');
+});
+
+test('a language that is not the request\u2019s stays code: a literal, a const of the file, an import, a function', async () => {
+  const page = resolver(site, 'en', { page: SITE_PAGE_FILE });
+  for (const code of [
+    't("about.linien1", "en")',
+    't("about.linien1", FIXED)',
+    't("about.linien1", txt)',
+    't("about.linien1", bild)',
+    't("about.linien1", item)',
+    't("about.linien1", item.locale)',
+    't("about.linien1", locale, LOCALE)',
+    // Joined texts are no one entry.
+    'txt("about.linien1") + " " + txt("about.linien2")',
+    '`${txt("about.linien1")}!`',
+    // The key must be written out.
+    't(key, locale)',
+    't(`about.${name}`, locale)',
+  ]) {
+    assert.equal(await page.resolve(code), undefined, code);
+  }
+});
+
+test('the calls inside a list, an object or another call are found as they are written, each once', () => {
+  const segments =
+    '[{ type: "text", value: txt("about.linien1") }, { type: "image", value: bild("hero-2", txt("alt.essbereich")), imgClass: "is-large" }, { type: "muted", value: txt("about.linien2") }, { type: "text", value: txt("about.linien1") }]';
+  assert.deepEqual(translationCallsIn(segments), ['txt("about.linien1")', 'txt("alt.essbereich")', 'txt("about.linien2")']);
+  assert.deepEqual(translationCallsIn('[t("features.karte1", locale), t("features.karte2", locale)]'), [
+    't("features.karte1", locale)',
+    't("features.karte2", locale)',
+  ]);
+  assert.deepEqual(translationCallsIn('{ label: t("btn.mehr", locale), href: "/x" }'), ['t("btn.mehr", locale)']);
+  // Every call that could be one is listed; whether it is one is the resolver's to say (`bild` reads no dictionary).
+  assert.deepEqual(translationCallsIn('[bild("hero-2"), 3, "words", lookup(key), fn()]'), ['bild("hero-2")']);
+  assert.deepEqual(translationCallsIn('not ( valid'), []);
+});
+
+test('each call of the real page\u2019s segments list reads its own entry; the picture\u2019s helper reads none', async () => {
+  const page = resolver(site, 'en', { page: SITE_PAGE_FILE });
+  const segments = SITE_PAGE.slice(SITE_PAGE.indexOf('segments={') + 'segments={'.length, SITE_PAGE.lastIndexOf('} />'));
+  const read = new Map<string, string | undefined>();
+  for (const call of translationCallsIn(segments)) {
+    const text = await page.resolve(call);
+    read.set(call, text === undefined ? undefined : `${text.state}:${shownWords(text)}`);
+  }
+  assert.deepEqual(
+    [...read],
+    [
+      ['txt("about.linien1")', 'own:Clean lines'],
+      ['txt("alt.essbereich")', 'own:Dining area with a wooden table'],
+      ['txt("about.linien2")', 'inherited:warme Materialien'],
+    ],
+  );
+  // The whole list is no translation, and neither is the object of one item.
+  assert.equal(await page.resolve(segments), undefined);
 });

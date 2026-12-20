@@ -9,9 +9,10 @@
 //   one file per language (`en.json`, `locales/de/common.json`), JSON, YAML or a script's default export
 // Keys are one property (`"nav.home"`) or nested ones (`nav: { home }`), as each file writes them.
 //
-// Which object is the dictionary is read from the translation function, which is never run. A call counts when it
-// has exactly one string literal as its argument and its name is bound in the file's frontmatter to an import or to
-// the result of a call (`const t = useTranslations(lang)`). The function that binding names is then read, with the
+// Which object is the dictionary is read from the translation function, which is never run. A call counts when its
+// first argument is a string literal, any argument after it is the language the file renders in (`t("nav.home",
+// locale)`, see `requestNames`), and its name is bound in the file's frontmatter to an import or to the result of a
+// call (`const t = useTranslations(lang)`). The function that binding names is then read, with the
 // functions it calls, for the objects and data files it reads: only those can be the dictionary, the ones it reads
 // into (`ui[lang][key]`) before the ones it merely names. An object the function never mentions (a table of routes
 // beside the dictionary, labels of some other helper) is not one, however much it looks like it. When two objects
@@ -40,6 +41,7 @@ import {
   importsOf,
   insertionInto,
   jsonDocument,
+  memberChain,
   namesUsedIn,
   partsOf,
   propertiesOf,
@@ -146,12 +148,21 @@ export interface TranslationResolver {
   readonly resolve: (expression: string) => Promise<TranslationText | undefined>;
 }
 
-interface Call {
+/** A call that may be a translation: `callee("key")`, or `callee("key", locale)` with what stands after the key as written. */
+export interface TranslationCall {
   readonly callee: string;
   readonly key: string;
+  /** The argument after the key (`locale`, `Astro.currentLocale`), or undefined when the key stands alone. */
+  readonly language: string | undefined;
 }
 
-/** `name("key")`: a call of a plain name with exactly one string literal. */
+type Call = TranslationCall;
+
+/**
+ * `name("key")` or `name("key", language)`: a call of a plain name whose first argument is a string literal and whose
+ * second, if any, is a name or a member read (`locale`, `Astro.currentLocale`). Whether that name is the language the
+ * file renders in is the resolver's to say, which reads the file's frontmatter.
+ */
 export function parseTranslationCall(expression: string): Call | undefined {
   const unit = translationExpressionUnit(expression.trim());
   const statements = partsOf(unit.root);
@@ -169,12 +180,136 @@ function callOf(unit: TranslationUnit, node: SyntaxNode): Call | undefined {
   }
   const [callee, list] = partsOf(node);
   const listed = list?.name === 'ArgList' ? partsOf(list).filter((part) => part.name !== '(' && part.name !== ')' && part.name !== ',') : [];
-  const [only] = listed;
-  if (callee?.name !== 'VariableName' || listed.length !== 1 || only === undefined) {
+  const [only, second] = listed;
+  if (callee?.name !== 'VariableName' || listed.length > 2 || only === undefined) {
     return undefined;
   }
+  // A template without holes is a string like any other; one with a hole decodes to nothing.
   const key = only.name === 'String' || only.name === 'TemplateString' ? decodeStringLiteral(sourceOf(unit, only)) : undefined;
-  return key === undefined || key === '' ? undefined : { callee: sourceOf(unit, callee), key };
+  if (key === undefined || key === '') {
+    return undefined;
+  }
+  if (second === undefined) {
+    return { callee: sourceOf(unit, callee), key, language: undefined };
+  }
+  // The language is passed as a name or a member read; a literal (`t("a", "en")`) fixes one language and stays code.
+  return memberChain(unit, second) === undefined ? undefined : { callee: sourceOf(unit, callee), key, language: sourceOf(unit, unwrapped(second)) };
+}
+
+/**
+ * Every call inside `code` that may be a translation, as written and in the order they stand, each once: the calls a
+ * list or an object holds (`[{ value: txt("a") }, t("b", locale)]`), and the ones handed to another call
+ * (`bild("hero", txt("alt.hero"))`). Whether each is one is the resolver's to say.
+ */
+export function translationCallsIn(code: string): string[] {
+  // In parentheses an object literal reads as the expression it is, not as a block.
+  const unit = translationExpressionUnit(`(${code})`);
+  const found = new Set<string>();
+  unit.root.cursor().iterate((entry) => {
+    if (entry.name === 'CallExpression' && callOf(unit, entry.node) !== undefined) {
+      found.add(sourceOf(unit, entry.node));
+    }
+  });
+  return [...found];
+}
+
+const REQUEST_ROOT = 'Astro';
+
+/**
+ * The names of a frontmatter that stand for something the request decides, the language among them: a `const` read
+ * from `Astro` (`const { locale = getLocaleFromUrl(Astro.url) } = Astro.props`, `const lang = Astro.currentLocale ??
+ * "de"`, `const { lang } = Astro.params`), from a call handed such a value (`getLocaleFromUrl(Astro.url)`), or from
+ * another such name (`const LOCALE = locale`). A name the file calls anywhere in `source`, its whole text (`const txt =
+ * uebersetzer(locale)` printed as `{txt("nav.home")}`), is a function and never a language. An import, a literal and a
+ * loop's variable are none of these.
+ */
+export function requestNames(page: TranslationUnit, source: string): ReadonlySet<string> {
+  const declared: { readonly names: readonly string[]; readonly value: SyntaxNode }[] = [];
+  for (const statement of partsOf(page.root)) {
+    const declaration = statement.name === 'ExportDeclaration' ? statement.getChild('VariableDeclaration') : statement;
+    if (declaration?.name !== 'VariableDeclaration') {
+      continue;
+    }
+    // `const a = 1, { b } = c`: each target is followed by its `=` and its value.
+    let target: SyntaxNode | undefined;
+    const parts = partsOf(declaration);
+    for (const [at, part] of parts.entries()) {
+      const value = parts[at + 1];
+      if (PATTERN_NODES.includes(part.name)) {
+        target = part;
+      } else if (part.name === 'Equals' && target !== undefined && value !== undefined) {
+        declared.push({ names: namesBoundBy(page, target), value });
+        target = undefined;
+      }
+    }
+  }
+  const known = new Set<string>();
+  // Each pass adds the names read from the ones already known, so it settles within as many passes as there are declarations.
+  for (let pass = 0; pass <= declared.length; pass++) {
+    const before = known.size;
+    for (const { names, value } of declared) {
+      if (readsRequest(page, value, known, 0)) {
+        names.forEach((name) => known.add(name));
+      }
+    }
+    if (known.size === before) {
+      break;
+    }
+  }
+  // A name the file calls, in its frontmatter or in its template (`{txt("nav.home")}`), is a function.
+  for (const name of [...known]) {
+    if (new RegExp(`(?<![\\w$.])${name.replaceAll('$', '\\$')}\\s*\\(`).test(source)) {
+      known.delete(name);
+    }
+  }
+  return known;
+}
+
+const PATTERN_NODES: readonly string[] = ['VariableDefinition', 'ObjectPattern', 'ArrayPattern'];
+// A call handed a call handed the request (`normalize(getLocaleFromUrl(Astro.url))`) is as deep as a language is read.
+const REQUEST_CALL_DEPTH_MAX = 3;
+
+// The names a declaration's target binds: itself, or the ones its pattern gives (`{ locale, lang: language, ...rest }`,
+// `[first, second]`). A pattern inside a pattern is not read.
+function namesBoundBy(unit: TranslationUnit, target: SyntaxNode): string[] {
+  if (target.name === 'VariableDefinition') {
+    return [sourceOf(unit, target)];
+  }
+  const names: string[] = [];
+  for (const entry of partsOf(target)) {
+    if (entry.name === 'VariableDefinition') {
+      names.push(sourceOf(unit, entry));
+    } else if (entry.name === 'PatternProperty') {
+      const bits = partsOf(entry);
+      const [first, second] = bits;
+      const renamed = bits.find((bit) => bit.name === 'VariableDefinition');
+      const local = renamed ?? (first?.name === 'PropertyName' && second?.name !== ':' ? first : undefined);
+      if (local !== undefined) {
+        names.push(sourceOf(unit, local));
+      }
+    }
+  }
+  return names;
+}
+
+// Whether a value is read from the request: `Astro.…`, a known name, either with a fallback behind it, or a call handed one.
+function readsRequest(unit: TranslationUnit, value: SyntaxNode, known: ReadonlySet<string>, depth: number): boolean {
+  assert(depth <= LIMITS.treeDepthMax, 'A value is read from the request within a few calls');
+  const node = unwrapped(value);
+  if (node.name === 'VariableName' || node.name === 'MemberExpression') {
+    const root = memberChain(unit, node)?.root;
+    return root !== undefined && (root === REQUEST_ROOT || known.has(root));
+  } else if (node.name === 'BinaryExpression') {
+    const [left, operator] = partsOf(node);
+    const word = operator?.name === 'LogicOp' ? sourceOf(unit, operator) : undefined;
+    return left !== undefined && (word === '||' || word === '??') && readsRequest(unit, left, known, depth);
+  } else if (node.name === 'CallExpression' && depth < REQUEST_CALL_DEPTH_MAX) {
+    const list = partsOf(node)[1];
+    const listed = list?.name === 'ArgList' ? partsOf(list).filter((part) => part.name !== '(' && part.name !== ')' && part.name !== ',') : [];
+    return listed.some((argument) => readsRequest(unit, argument, known, depth + 1));
+  } else {
+    return false;
+  }
 }
 
 const normalized = (name: string): string => name.toLowerCase().replaceAll('_', '-');
@@ -550,6 +685,17 @@ export function createTranslationResolver(environment: TranslationEnvironment): 
     return undefined;
   };
 
+  // The language a call is handed must be the one the file renders in: read from the request, never fixed in the file.
+  const requested = page === undefined ? new Set<string>() : requestNames(page, environment.page.text);
+  const rendersIn = (language: string | undefined): boolean => {
+    if (language === undefined) {
+      return true;
+    }
+    const unit = translationExpressionUnit(language);
+    const root = memberChain(unit, unit.root.firstChild?.firstChild ?? unit.root)?.root;
+    return root !== undefined && (root === REQUEST_ROOT || requested.has(root));
+  };
+
   const callFor = (expression: string): Call | undefined => {
     const direct = parseTranslationCall(expression);
     if (direct !== undefined || page === undefined || !IDENTIFIER.test(expression.trim())) {
@@ -564,7 +710,7 @@ export function createTranslationResolver(environment: TranslationEnvironment): 
   return {
     resolve: async (expression) => {
       const call = callFor(expression);
-      if (call === undefined) {
+      if (call === undefined || !rendersIn(call.language)) {
         return undefined;
       }
       const known = sources.get(call.callee) ?? sourceFor(call.callee);
