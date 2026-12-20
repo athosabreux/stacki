@@ -102,6 +102,7 @@ const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
           onPick: (i) => {
             picked = i;
           },
+          pattern: '/blog/[...id]',
         }),
       );
       await settle(20);

@@ -1,8 +1,13 @@
-import { templateEntryName } from '../features/props/linkEntries';
+import { templateItems } from '../features/pages/templateItems';
 import { useTranslate } from '../lib/i18n/useTranslate';
 import { ErrorToast } from '../ui/ErrorToast';
 interface DynamicPickerProps {
-  readonly entries: readonly { readonly route: string; readonly label: string; readonly props?: unknown }[];
+  readonly entries: readonly {
+    readonly route: string;
+    readonly label: string;
+    readonly params?: Readonly<Record<string, unknown>>;
+    readonly props?: unknown;
+  }[];
   readonly index: number;
   readonly onPick: (index: number) => void;
   readonly error?: string | undefined;
@@ -27,6 +32,9 @@ import { FileIcon } from '../ui/Icons';
 //
 // Live preview is off. Each option is a full page navigation, so skimming the
 // list would reload the canvas once per hover.
+//
+// Entries are named as the title bar's item list names them (templateItems.ts): the entry's title, else its slug
+// made readable, in the language the canvas shows; the title bar's page menu offers the same list.
 export default function DynamicPicker({ entries, index, onPick, error, pattern }: DynamicPickerProps) {
   const translate = useTranslate();
   if (error) {
@@ -45,9 +53,9 @@ export default function DynamicPicker({ entries, index, onPick, error, pattern }
         className="route-dd collection"
         menuClassName="route-menu collection"
         value={String(index)}
-        options={entries.map((entry, i) => ({
-          value: String(i),
-          label: templateEntryName(pattern, entry, translate),
+        options={templateItems(pattern, entries, index, translate).map((item) => ({
+          value: String(item.index),
+          label: item.name,
           icon: <FileIcon size={12} />,
         }))}
         onChange={(value: string) => onPick(Number(value))}

@@ -53,6 +53,7 @@ import { UpdatePopupHost } from '../../features/update/UpdatePopup';
 import LeftRail from '../LeftRail';
 import PageSwitcher from '../../features/pages/PageSwitcher';
 import DynamicPicker from '../DynamicPicker';
+import { requestPageSettings } from '../../lib/pageSettingsRequest';
 import { LocaleSwitcher } from '../../features/siteLocales/LocaleSwitcher';
 import { useCanvasLocalesSource } from '../../features/siteLocales/canvasLocales';
 import { localeName } from '../../features/siteLocales/siteLocales';
@@ -445,7 +446,29 @@ export function TitleBar({ app }: { readonly app: ShellView }) {
           <span className="page-switch-label">{app.currentPage?.name}</span>
         </button>
       ) : (
-        <PageSwitcher pages={app.scan.pages} currentPage={app.currentScanPage} onSelect={app.onSelectPage} />
+        <PageSwitcher
+          pages={app.scan.pages}
+          currentPage={app.currentScanPage}
+          onSelect={app.onSelectPage}
+          onOpenSettings={(page) => {
+            requestPageSettings(page.path);
+            app.setLeftTab('pages');
+          }}
+          items={
+            app.patternRoute?.includes('[') && app.dynamicPaths.length > 0
+              ? {
+                  pattern: app.patternRoute,
+                  entries: app.dynamicPaths,
+                  index: app.dynamicIndex,
+                  onPick: (index) => {
+                    // A pick is the person's: the entry a canvas link landed on stops standing in.
+                    app.setLinkedEntry(undefined);
+                    app.setDynamicIndex(index);
+                  },
+                }
+              : undefined
+          }
+        />
       )}
       <UrlGroup
         app={app}
