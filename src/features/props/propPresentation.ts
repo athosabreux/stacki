@@ -52,7 +52,10 @@ export function propLabel(field: Documented, language: string): string {
   return localizedTagName(tags.labels, language, tags.label) ?? humanizedPropName(field.name);
 }
 
-/** A section of an instance's props. `key` is what its open state is remembered by: the `@group` as written. */
+/**
+ * A section of an instance's props. `key` is what its open state is remembered by, the same in every language: the
+ * untagged `@group`, else its English name, else the first name a prop gives it.
+ */
 export interface PropSection {
   readonly key: string;
   /** The heading, in the interface's language; undefined for the section of the props no group names. */
@@ -63,26 +66,52 @@ export interface PropSection {
 /** The key of the section that holds the props no `@group` names. No group can be called this: a name is never empty. */
 export const UNGROUPED_SECTION = '';
 
+interface Grouped {
+  readonly field: FieldDefinition;
+  readonly group: string | undefined;
+  readonly groups: Readonly<Record<string, string>>;
+}
+
+// The language-free key a prop names its section by, or undefined when it names it in other languages only.
+const ownKey = ({ group, groups }: Grouped): string | undefined => group ?? groups['en'];
+
+/**
+ * The key of a prop's section. A prop that names it in other languages only (`@group:de Aufbau`) joins the section a
+ * prop with a key gives the same name in one of those languages; failing that, its first name is the key.
+ */
+function sectionKey(prop: Grouped, keyed: readonly Grouped[]): string | undefined {
+  const own = ownKey(prop);
+  if (own !== undefined) {
+    return own;
+  }
+  const names = Object.entries(prop.groups);
+  const match = keyed.find((other) => names.some(([language, name]) => other.groups[language] === name));
+  return match === undefined ? names[0]?.[1] : ownKey(match);
+}
+
 /**
  * The props in sections, each section where the interface first names it and its props in the interface's order; the
  * props without a group come last. A component that names no group at all is one untitled section, as it always was.
+ * A section is named by the first of its props that names it in `language`, else by its key.
  */
 export function propSections(fields: readonly FieldDefinition[], language: string): readonly PropSection[] {
   assert(fields.length <= LIMITS.propSchemaFieldsMax, 'propSections: the schema is bounded');
+  const props: Grouped[] = fields.map((field) => {
+    const tags = tagsOf(field);
+    return { field, group: tags.group, groups: tags.groups };
+  });
+  const keyed = props.filter((prop) => ownKey(prop) !== undefined);
   const sections = new Map<string, { heading: string | undefined; fields: FieldDefinition[] }>();
   const loose: FieldDefinition[] = [];
-  for (const field of fields) {
-    const tags = tagsOf(field);
-    // A prop that names its section in one language only is still in a section: that name is its identity.
-    const key = tags.group ?? Object.values(tags.groups)[0];
+  for (const prop of props) {
+    const key = sectionKey(prop, keyed);
     if (key === undefined) {
-      loose.push(field);
+      loose.push(prop.field);
       continue;
     }
     const section = sections.get(key) ?? { heading: undefined, fields: [] };
-    // The first prop that names the section in this language names it for all of them.
-    section.heading ??= localizedTagName(tags.groups, language, undefined);
-    section.fields.push(field);
+    section.heading ??= localizedTagName(prop.groups, language, undefined);
+    section.fields.push(prop.field);
     sections.set(key, section);
   }
   const out: PropSection[] = [...sections].map(([key, section]) => ({ key, title: section.heading ?? key, fields: section.fields }));
@@ -185,13 +214,33 @@ export function openInValue(prop: OpenInProp, { newTab }: { readonly newTab: boo
   return { type: 'string', value: newTab ? '_blank' : '_self' };
 }
 
-/** The props an instance's panel lists: not the hidden ones, and not one a link field already draws as its "Open in". */
-export function listedProps(schema: readonly FieldDefinition[], values: PropValues): readonly FieldDefinition[] {
+/**
+ * Whether a link prop is drawn as the link field (with its "Open in" row) rather than as code: it is listed, and unset or
+ * a plain string; the host may know more (a helper call it reads as a page, a spread that fills it) and says so.
+ */
+export type LinkDrawn = (field: FieldDefinition, value: Attr | undefined) => boolean;
+
+export const plainLinkDrawn: LinkDrawn = (field, value) => value === undefined || value.type === 'string';
+
+/** The prop drawn inside a link field as its "Open in", or undefined when the link has none or is not drawn as one. */
+export function drawnOpenIn(link: FieldDefinition, schema: readonly FieldDefinition[], values: PropValues, drawn: LinkDrawn): OpenInProp | undefined {
+  if (!isLinkProp(link) || isHiddenProp(link, values[link.name]) || !drawn(link, values[link.name])) {
+    return undefined;
+  }
+  const target = openInPropOf(link, schema);
+  // One whose value is code the link field cannot read stays a row of its own, where the code can be seen.
+  return target === undefined || opensInNewTab(target, values[target.name]) === undefined ? undefined : target;
+}
+
+/**
+ * The props an instance's panel lists: not the hidden ones, and not one a link field draws as its "Open in". A target
+ * whose link is drawn as code, is hidden, or that holds code itself stays a row of its own.
+ */
+export function listedProps(schema: readonly FieldDefinition[], values: PropValues, drawn: LinkDrawn = plainLinkDrawn): readonly FieldDefinition[] {
   const openIn = new Set<string>();
   for (const field of schema) {
-    const target = isLinkProp(field) ? openInPropOf(field, schema) : undefined;
-    // One whose value is code the link field cannot read stays a row of its own, where the code can be seen.
-    if (target !== undefined && opensInNewTab(target, values[target.name]) !== undefined) {
+    const target = drawnOpenIn(field, schema, values, drawn);
+    if (target !== undefined) {
       openIn.add(target.name);
     }
   }

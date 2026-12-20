@@ -12,7 +12,7 @@
 // as written. Pure: nothing here reads or writes the project.
 
 import { assert } from '../../../shared/core/assert';
-import { LIMITS } from '../../../shared/core/limits';
+import { LIMITS, PLATFORM_LIMITS } from '../../../shared/core/limits';
 import { ENGLISH_TRANSLATE } from '../../../shared/properties/i18n/englishTranslator';
 import type { Translator } from '../../../shared/properties/i18n/messageRef';
 import { isLocaleParameter } from '../../../shared/properties/localeParameter';
@@ -123,4 +123,18 @@ export async function requestLocalizedLinks(
   }
   assert(out.length <= expressions.length, 'requestLocalizedLinks: at most one link per prop');
   return out;
+}
+
+/**
+ * Whether a page's source has `helper` to call: imported by name (`import { localizedPath } from …`, or renamed to
+ * it) or declared in it. What the page writes in its own frontmatter is what it can call; a helper it lacks is not added.
+ */
+export function pageHasHelper(source: string, helper: string): boolean {
+  if (!/^[A-Za-z_$][\w$]*$/.test(helper) || source.length > PLATFORM_LIMITS.stringUnitsMax) {
+    return false;
+  }
+  const name = helper.replaceAll('$', '\\$');
+  const imported = new RegExp(String.raw`\bimport\s+(?:[A-Za-z_$][\w$]*\s*,\s*)?\{(?:[^}]*?[\s,])?(?:[A-Za-z_$][\w$]*\s+as\s+)?${name}\s*[,}]`);
+  const declared = new RegExp(String.raw`\b(?:function\s+${name}\s*\(|(?:const|let|var)\s+${name}\s*=)`);
+  return imported.test(source) || declared.test(source);
 }

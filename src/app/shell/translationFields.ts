@@ -21,7 +21,7 @@ import type {
   PropFieldTranslation,
   PropFieldTranslationOutcome,
 } from '../../features/props/propFieldExtras';
-import { requestLocalizedLinks } from '../../features/props/localizedLink';
+import { pageHasHelper, readLocalizedLink, requestLocalizedLinks } from '../../features/props/localizedLink';
 import { canvasLocales } from '../../features/siteLocales/canvasLocales';
 import type { Translator } from '../../lib/i18n/localeContext';
 import { projectRelativePath } from '../../lib/projectPath';
@@ -152,8 +152,12 @@ export function useTranslationFields(
           }
         }
         // A default is read in the component's file, where its language is the component's own name for it.
+        // A page picked on the unset link is written on the instance as the same call, when the page can make it: it
+        // renders in the language the call names and has the helper itself (localizedLink.ts pageMakesCall).
         for (const [name, link] of await requestLocalizedLinks(defaults, 'default', session.rendersIn)) {
-          linked.set(name, link);
+          const call = readLocalizedLink(link.expression);
+          const instanceCall = call !== undefined && source !== undefined && pageHasHelper(source, call.helper) && (await page.rendersIn(call.language));
+          linked.set(name, { ...link, instanceCall });
         }
       }
       if (current) {
@@ -171,7 +175,7 @@ export function useTranslationFields(
     return () => {
       current = false;
     };
-  }, [context, expressions, defaults, componentFile, props, refreshes, settingsIssue]);
+  }, [context, expressions, defaults, componentFile, props, refreshes, settingsIssue, source]);
   // Writes go one after another, each reading the files as the one before it left them: a second edit made before
   // the panel has read the first one's result is still written against what is on disk, never against what was shown.
   const queue = useRef<Promise<unknown>>(Promise.resolve());

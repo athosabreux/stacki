@@ -6,12 +6,25 @@
 //
 // The fields themselves are the host's (ElementFields.tsx ElementSchemaFields draws each): this only decides which
 // are listed, where, and what they are told about themselves (PropPresentationContext).
-import { useMemo, type ReactNode } from 'react';
+import { useContext, useMemo, type ReactNode } from 'react';
 import { useLocale } from '../../lib/i18n/useTranslate';
 import { ChevronRightIcon } from '../../ui/Icons';
 import type { ValueChange } from './bindingTypes';
-import { isLinkProp } from './propKinds';
-import { listedProps, openInPropOf, openInValue, opensInNewTab, propLabel, propSections, UNGROUPED_SECTION, type PropSection } from './propPresentation';
+import { readLocalizedLink } from './localizedLink';
+import { PropFieldExtrasContext } from './propFieldExtras';
+import {
+  drawnOpenIn,
+  openInPropOf,
+  listedProps,
+  openInValue,
+  opensInNewTab,
+  plainLinkDrawn,
+  propLabel,
+  propSections,
+  UNGROUPED_SECTION,
+  type LinkDrawn,
+  type PropSection,
+} from './propPresentation';
 import { PropPresentationContext, type PropPresentation } from './propPresentationContext';
 import type { FieldDefinition, PropValues } from './propRules';
 import { useClosedSections } from './propSectionState';
@@ -26,11 +39,30 @@ interface ComponentPropFieldsProps {
   readonly values: PropValues;
   readonly setProp: (name: string, ...change: Parameters<ValueChange>) => void;
   readonly renderField: (field: FieldDefinition) => ReactNode;
+  /** Whether a spread on the tag reaches the prop: its field then shows the spread, and a link no "Open in". */
+  readonly spreadReaches?: ((name: string) => boolean) | undefined;
 }
 
-export function ComponentPropFields({ component, fields, values, setProp, renderField }: ComponentPropFieldsProps) {
+export function ComponentPropFields({ component, fields, values, setProp, renderField, spreadReaches }: ComponentPropFieldsProps) {
   const { locale, translate } = useLocale();
-  const sections = useMemo(() => propSections(listedProps(fields, values), locale), [fields, values, locale]);
+  const extras = useContext(PropFieldExtrasContext);
+  // A link is drawn as the link field when it is unset or a string, or a helper call the host reads as a page
+  // (LocalizedLinkControl.tsx); one a spread reaches, or its target, is left to the fields that show the spread.
+  const drawn = useMemo<LinkDrawn>(
+    () => (field, value) => {
+      if (spreadReaches?.(field.name) === true) {
+        return false;
+      }
+      const localized = extras?.(field.name)?.localizedLink;
+      const helper = value?.type === 'expr' && localized?.origin === 'value' && value.value.trim() === localized.expression.trim();
+      return plainLinkDrawn(field, value) || (helper && readLocalizedLink(value.value) !== undefined);
+    },
+    [extras, spreadReaches],
+  );
+  const sections = useMemo(
+    () => propSections(listedProps(fields, values, drawnUnlessSpread(drawn, fields, spreadReaches)), locale),
+    [fields, values, locale, drawn, spreadReaches],
+  );
   const [closed, toggle] = useClosedSections(component);
   const presentation = useMemo<PropPresentation>(() => {
     const byName = new Map(fields.map((field) => [field.name, field]));
@@ -41,16 +73,16 @@ export function ComponentPropFields({ component, fields, values, setProp, render
       },
       openInOf: (name) => {
         const link = byName.get(name);
-        const target = link !== undefined && isLinkProp(link) ? openInPropOf(link, fields) : undefined;
+        // The same answer listedProps gave: a target not drawn here is a row of its own.
+        const target = link === undefined ? undefined : drawnOpenIn(link, fields, values, drawnUnlessSpread(drawn, fields, spreadReaches));
         const newTab = target === undefined ? undefined : opensInNewTab(target, values[target.name]);
-        // A target that holds code is a row of its own (listedProps), where the code can be read.
         if (target === undefined || newTab === undefined) {
           return undefined;
         }
         return { newTab, onChange: (next) => setProp(target.name, openInValue(target, { newTab: next }), true) };
       },
     };
-  }, [fields, values, locale, setProp]);
+  }, [fields, values, locale, setProp, drawn, spreadReaches]);
   const headed = sections.some((section) => section.key !== UNGROUPED_SECTION);
   return (
     <PropPresentationContext.Provider value={presentation}>
@@ -93,4 +125,15 @@ function PropSectionView(props: {
       {open && section.fields.map(renderField)}
     </section>
   );
+}
+
+// A link whose "Open in" prop a spread reaches is not given that prop: the spread's value shows in the prop's own row.
+function drawnUnlessSpread(drawn: LinkDrawn, schema: readonly FieldDefinition[], spreadReaches: ((name: string) => boolean) | undefined): LinkDrawn {
+  if (spreadReaches === undefined) {
+    return drawn;
+  }
+  return (field, value) => {
+    const target = openInPropOf(field, schema);
+    return drawn(field, value) && (target === undefined || !spreadReaches(target.name));
+  };
 }

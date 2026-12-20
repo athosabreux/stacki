@@ -90,7 +90,7 @@ export function readPropTags(documentation: string | undefined): PropTags {
     groups: localizedTags(text, 'group'),
     label: labelTag(text, 'label', PROP_TAG_LIMITS.groupCharsMax),
     labels: localizedTags(text, 'label'),
-    hidden: /(?:^|\s)@hidden(?![\w:-])/.test(text),
+    hidden: new RegExp(`${tagStart(text)}@hidden(?![\\w:-])`).test(text),
     deprecated: deprecationOf(text),
   };
   assert(tags.min === undefined || tags.max === undefined || tags.min <= tags.max, 'readPropTags: the range is ordered');
@@ -151,8 +151,16 @@ function numberTag(text: string, name: string): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+// Where `@label`, `@group` and `@hidden` may stand. A doc with lines (a raw description: `* @label Heading`) is read as
+// the Properties editor reads it (settingTags.ts): only a tag that starts a line counts, so prose that mentions one does
+// not. The scanner hands a member's doc over as one line (propProse.ts commentDocumentation), where the lines are gone;
+// there a tag counts where a word starts, which is what a line start became.
+function tagStart(text: string): string {
+  return text.includes('\n') ? String.raw`(?:^|\n)[ \t]*(?:\*[ \t]*)?` : String.raw`(?<=^|\s)`;
+}
+
 function labelTag(text: string, name: string, charsMax: number): string | undefined {
-  const match = new RegExp(`(?:^|\\s)@${name}[ \\t]+([^\\n@*]+)`).exec(text) ?? undefined;
+  const match = new RegExp(`${tagStart(text)}@${name}[ \\t]+([^\\n@*]+)`).exec(text) ?? undefined;
   const label = match?.[1]?.trim();
   return label === undefined || label === '' || label.length > charsMax ? undefined : label;
 }
@@ -162,7 +170,7 @@ function labelTag(text: string, name: string, charsMax: number): string | undefi
 // name that is empty or too long is no name. A doc holds a few of these; the scan is bounded by the doc's length.
 function localizedTags(text: string, name: 'label' | 'group'): Readonly<Record<string, string>> {
   const found = new Map<string, string>();
-  const pattern = new RegExp(`(?:^|\\s)@${name}:([A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*)[ \\t]+([^\\n@*]+)`, 'g');
+  const pattern = new RegExp(`${tagStart(text)}@${name}:([A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*)[ \\t]+([^\\n@*]+)`, 'g');
   for (const match of text.matchAll(pattern)) {
     const language = (match[1] ?? '').toLowerCase();
     const value = (match[2] ?? '').trim();

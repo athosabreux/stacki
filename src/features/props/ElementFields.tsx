@@ -306,6 +306,7 @@ export function ElementSchemaFields({ state }: { readonly state: ElementState })
       values={node.props ?? NO_PROP_VALUES}
       setProp={setPropCascading}
       renderField={renderField}
+      spreadReaches={(name) => state.spreads.field(name).field.kind !== 'none'}
     />
   );
 }

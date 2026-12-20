@@ -373,3 +373,73 @@ test('the Component Properties editor writes the label of the interface language
     assert.ok(retold.includes(line), `${line} is kept when the tooltip changes`);
   }
 });
+
+test('in a doc with lines only a tag that starts a line counts, as the Properties editor reads it', () => {
+  const description = 'Use @label to rename it, or @hidden to hide it.\n@label:de Überschrift\n * @group Content';
+  const read = tags.readPropTags(description);
+  assert.equal(read.label, undefined, 'a tag mentioned in prose is no tag');
+  assert.equal(read.hidden, false);
+  assert.deepEqual(read.labels, { de: 'Überschrift' });
+  assert.equal(read.group, 'Content', 'a JSDoc line keeps its star');
+  // The editor reads the same lines the same way.
+  assert.equal(settings.presentationName(description, 'label', 'de'), 'Überschrift');
+  assert.equal(settings.presentationFallback(description, 'label'), undefined);
+  // The scanner's one-line form keeps a tag where a word starts.
+  assert.equal(tags.readPropTags('Internal. @hidden').hidden, true);
+});
+
+test('a section is one section in every language: keyed by its untagged or English name, joined by a name it shares', () => {
+  const field = (name, documentation) => ({ name, type: 'string', doc: documentation });
+  const schema = [
+    field('columns', '@group:de Aufbau @group:en Layout'),
+    field('gap', '@group Layout'),
+    field('align', '@group:de Aufbau'),
+    field('title', '@group:fr Contenu'),
+    field('text', '@group:fr Contenu'),
+  ];
+  const de = presentation.propSections(schema, 'de');
+  assert.deepEqual(
+    de.map((section) => [section.key, section.title, names(section.fields)]),
+    [
+      ['Layout', 'Aufbau', ['columns', 'gap', 'align']],
+      ['Contenu', 'Contenu', ['title', 'text']],
+    ],
+  );
+  assert.deepEqual(
+    presentation.propSections(schema, 'en').map((section) => [section.key, section.title]),
+    [
+      ['Layout', 'Layout'],
+      ['Contenu', 'Contenu'],
+    ],
+  );
+});
+
+test('"Open in" is only taken into the link field the link is drawn as', () => {
+  const href = { name: 'buttonHref', type: 'string', format: 'link' };
+  const target = { name: 'buttonTarget', type: 'enum', options: ['_self', '_blank'], default: '_self' };
+  const schema = [href, target];
+  const listed = (values, drawn) => names(presentation.listedProps(schema, values, drawn));
+  assert.deepEqual(listed({}), ['buttonHref']);
+  assert.deepEqual(listed({ buttonHref: { type: 'string', value: '/about' } }), ['buttonHref']);
+  // Drawn as code: the target is a row of its own.
+  assert.deepEqual(listed({ buttonHref: { type: 'expr', value: 'item.href' } }), ['buttonHref', 'buttonTarget']);
+  // The host says the link is not drawn as the link field (a spread fills it).
+  assert.deepEqual(
+    listed({}, () => false),
+    ['buttonHref', 'buttonTarget'],
+  );
+  // A hidden link draws nothing, so its target stays where it can be set.
+  const hiddenLink = [{ ...href, doc: '@hidden' }, target];
+  assert.deepEqual(names(presentation.listedProps(hiddenLink, {})), ['buttonTarget']);
+  assert.equal(presentation.drawnOpenIn(hiddenLink[0], hiddenLink, {}, presentation.plainLinkDrawn), undefined);
+});
+
+test('a page can make the helper call when it imports or declares the helper', () => {
+  assert.equal(links.pageHasHelper('---\nimport { getLocaleFromUrl, localizedPath } from "../../i18n/utils";\n---', 'localizedPath'), true);
+  assert.equal(links.pageHasHelper('---\nimport {localizedPath} from "../i18n";\n---', 'localizedPath'), true);
+  assert.equal(links.pageHasHelper('---\nimport { path as localizedPath } from "../i18n";\n---', 'localizedPath'), true);
+  assert.equal(links.pageHasHelper('---\nfunction localizedPath(path, locale) { return path; }\n---', 'localizedPath'), true);
+  assert.equal(links.pageHasHelper('---\nimport { localizedPathFor } from "../i18n";\n---', 'localizedPath'), false);
+  assert.equal(links.pageHasHelper('---\nimport { localizedPath as lp } from "../i18n";\n---', 'localizedPath'), false);
+  assert.equal(links.pageHasHelper('---\n---', 'localizedPath'), false);
+});

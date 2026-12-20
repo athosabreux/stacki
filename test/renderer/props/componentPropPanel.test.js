@@ -135,7 +135,7 @@ const PAGES = [
 const LINKS = { pages: PAGES, sectionIds: [] };
 
 // The panel as the Settings panel draws a component instance: the German interface, the host's extras, the writes recorded.
-async function draw({ schema = SCHEMA, values: initial = {}, extras = () => undefined, component = 'SectionCtaInfo' } = {}) {
+async function draw({ schema = SCHEMA, values: initial = {}, extras = () => undefined, component = 'SectionCtaInfo', spreadReaches } = {}) {
   const writes = [];
   const container = document.createElement('div');
   document.body.append(container);
@@ -163,7 +163,7 @@ async function draw({ schema = SCHEMA, values: initial = {}, extras = () => unde
         assetContext: { projectPath: '/site' },
         onChange: (next) => setProp(field.name, next),
       });
-    return React.createElement(modules.ComponentPropFields, { component, fields: schema, values, setProp, renderField });
+    return React.createElement(modules.ComponentPropFields, { component, fields: schema, values, setProp, renderField, spreadReaches });
   }
   const element = React.createElement(
     modules.LocaleContext.Provider,
@@ -264,4 +264,45 @@ test('a localized page link is Typ Seite with the page by name; picking another 
   await act(async () => about.click());
   assert.deepEqual(writes.at(-1), ['buttonHref', { type: 'expr', value: 'localizedPath("/about", locale)' }]);
   await act(async () => root.unmount());
+});
+
+test('an unset link whose default is the helper call: picking a page writes the call with the new path', async () => {
+  const code = 'localizedPath("/apartments", locale)';
+  const pick = async (instanceCall) => {
+    const extras = (name) => (name === 'buttonHref' ? { localizedLink: { expression: code, origin: 'default', instanceCall } } : undefined);
+    const drawn = await draw({ extras });
+    const field = fieldOf(drawn.container, 'buttonHref');
+    assert.deepEqual(
+      [...field.querySelectorAll('.link-row-label')].map((node) => node.textContent),
+      ['Typ', 'Seite'],
+      'the default page is shown',
+    );
+    const chooser = field.querySelectorAll('.dd-trigger')[1];
+    await act(async () => chooser.click());
+    const about = [...document.querySelectorAll('.dd-option')].find((row) => row.querySelector('.dd-option-label')?.textContent === 'About');
+    await act(async () => about.click());
+    await act(async () => drawn.root.unmount());
+    return drawn.writes;
+  };
+  // The page has the helper and the language: the target page `[...lang]/about.astro` is written as the call.
+  assert.deepEqual(await pick(true), [['buttonHref', { type: 'expr', value: 'localizedPath("/about", locale)' }]]);
+  // A page that cannot make the call gets the plain route, as any link.
+  const plain = await pick(false);
+  assert.equal(plain.length, 1);
+  assert.equal(plain[0][1].type, 'string');
+});
+
+test('a target a spread reaches, or of a link drawn as code, stays a row of its own', async () => {
+  const schema = [...SCHEMA, { name: 'buttonTarget', type: 'enum', options: ['_self', '_blank'], default: '_self' }];
+  const spread = await draw({ schema, spreadReaches: (name) => name === 'buttonTarget' });
+  assert.ok(fieldOf(spread.container, 'buttonTarget'), 'the spread shows in the target row');
+  assert.deepEqual(
+    [...fieldOf(spread.container, 'buttonHref').querySelectorAll('.link-row-label')].map((node) => node.textContent),
+    ['Typ', 'URL'],
+    'the link has no Open in',
+  );
+  await act(async () => spread.root.unmount());
+  const code = await draw({ schema, values: { buttonHref: { type: 'expr', value: 'item.href' } } });
+  assert.ok(fieldOf(code.container, 'buttonTarget'), 'a link shown as code leaves its target a row');
+  await act(async () => code.root.unmount());
 });

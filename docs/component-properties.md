@@ -119,9 +119,15 @@ interface Props {
 - **Sections.** `@group Name` puts the prop in a collapsible section; `@group:<lang>`
   names it per language. Sections appear in the order the interface first names
   them; props without a group come last under "Other". A component that names no
-  group is listed as before, without headings. Which sections are closed is
-  remembered per component (per viewer, in local storage), keyed by the untagged
-  group name, so switching the interface language keeps it.
+  group is listed as before, without headings. A section's key is the untagged
+  `@group`, else its `@group:en` name, else the first name given; a prop that names
+  it in other languages only (`@group:de Aufbau`) joins the section with the same
+  name in that language. Which sections are closed is remembered per component (per
+  viewer, in local storage) by that key, so switching the interface language keeps it.
+- **Where tags count.** In a doc with lines, `@label`, `@group` and `@hidden` count
+  only at the start of a line (as the Properties editor reads them), so prose that
+  mentions a tag is not one. The scanner hands docs over as one line; there a tag
+  counts where a word starts.
 - **Hidden.** `@hidden` leaves a prop off the instance panel. A prop named `locale` or
   `lang` whose default is read from the request (`getLocaleFromUrl(Astro.url)`,
   `Astro.currentLocale`, `Astro.params.lang`) is hidden too, until an instance sets it.
@@ -132,16 +138,22 @@ interface Props {
   menu. "Open in: This tab | New tab" appears only when the component has a sibling
   prop for it: `<link>Target` / `<stem>Target` (writes `_blank`), `<link>NewTab` /
   `<stem>NewTab` (writes `true`), or, for a component's only link, `target`/`newTab`.
+  The target prop is taken into the link field only while the link is drawn as one
+  (unset, a string, or a helper call read as a page) and no spread reaches either;
+  otherwise it stays a row of its own.
   A link written as the site's helper call for a page in the request's language
   (`buttonHref={localizedPath("/apartments", locale)}`) is shown as Type Page with
   the page by name; picking another page rewrites only the path literal, picking URL
   writes a plain string. The `{}` button shows the code; the link button beside it
-  goes back.
+  goes back. An unset link whose default is such a call shows the default's page;
+  picking another page writes the call with the new path on the instance
+  (`buttonHref={localizedPath("/about", locale)}`) when the page imports or declares
+  the helper and renders in that language, else a plain route.
 - **Look.** Labels are regular weight without a chip; the `{}` toggle appears on
   hover or focus, and stays while a field shows code.
 
 The Properties panel (K) edits the Label and Section of the language the interface
-is in (`@label:<lang>`, `@group:<lang>`); every other language's tag, `@hidden` and
+is in, written when the field is left or Enter is pressed (`@label:<lang>`, `@group:<lang>`); every other language's tag, `@hidden` and
 the untagged fallbacks are kept as written, and none of them appear in the tooltip.
 Fields inside a list item keep their own names and the plain link field.
 

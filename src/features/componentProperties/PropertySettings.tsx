@@ -56,17 +56,13 @@ export function PropertyKindSettings({ property, onChange }: SettingsProps) {
 export function PropertyPresentationFields({ property, onChange }: SettingsProps) {
   const { locale, translate } = useLocale();
   const field = (name: PresentationTagName, label: string, placeholder: string) => (
-    <label>
-      {label}
-      <input
-        aria-label={label}
-        placeholder={placeholder}
-        spellCheck={false}
-        maxLength={PRESENTATION_NAME_CHARS_MAX}
-        value={presentationName(property.description, name, locale) ?? ''}
-        onChange={(event) => onChange(withPresentationName(property.description, name, locale, event.target.value))}
-      />
-    </label>
+    <PresentationNameField
+      key={`${name} ${locale}`}
+      label={label}
+      placeholder={placeholder}
+      saved={presentationName(property.description, name, locale) ?? ''}
+      onCommit={(text) => onChange(withPresentationName(property.description, name, locale, text))}
+    />
   );
   return (
     <div className="property-settings property-presentation" role="group" aria-label={translate('componentProps.settings.presentation')}>
@@ -84,6 +80,50 @@ export function PropertyPresentationFields({ property, onChange }: SettingsProps
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * One name field. What is typed stays a draft, spaces and all, and is written once the field is left or Enter is pressed
+ * (trimmed there, by withPresentationName); Escape puts the saved name back. A saved name that changes from outside
+ * (undo, another language) replaces the draft while the field is not being typed in.
+ */
+function PresentationNameField(props: {
+  readonly label: string;
+  readonly placeholder: string;
+  readonly saved: string;
+  readonly onCommit: (text: string) => void;
+}) {
+  const { label, placeholder, saved, onCommit } = props;
+  const [draft, setDraft] = useState<string | undefined>(undefined);
+  const commit = (): void => {
+    if (draft !== undefined && draft.trim() !== saved) {
+      onCommit(draft);
+    }
+    setDraft(undefined);
+  };
+  return (
+    <label>
+      {label}
+      <input
+        aria-label={label}
+        placeholder={placeholder}
+        spellCheck={false}
+        maxLength={PRESENTATION_NAME_CHARS_MAX}
+        value={draft ?? saved}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            commit();
+          } else if (event.key === 'Escape' && draft !== undefined) {
+            event.stopPropagation();
+            setDraft(undefined);
+          }
+        }}
+      />
+    </label>
   );
 }
 

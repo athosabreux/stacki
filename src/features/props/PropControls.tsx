@@ -1,6 +1,6 @@
 import { PropPresentationContext } from './propPresentationContext';
 import { switchWording } from './propPresentation';
-import { readLocalizedLink } from './localizedLink';
+import { readLocalizedLink, withLocalizedPath } from './localizedLink';
 import { usePropFieldExtra } from './propFieldExtras';
 import { useTranslate } from '../../lib/i18n/useTranslate';
 import { PropHoverPreviewContext, PropValuePolicyContext } from './propValuePolicy';
@@ -484,7 +484,21 @@ export function LinkControl({ state }: { readonly state: PropControlState }) {
   const presentation = useContext(PropPresentationContext);
   // An unset link whose default is the site's helper call for a page reads as that page (localizedLink.ts).
   const inherited = usePropFieldExtra(state.field.name)?.localizedLink;
-  const fallbackPath = value === undefined && inherited?.origin === 'default' ? readLocalizedLink(inherited.expression)?.path : undefined;
+  const fallback = value === undefined && inherited?.origin === 'default' ? readLocalizedLink(inherited.expression) : undefined;
+  // Where the page can make the same call, a page picked here is written as that call with the new path, so the link
+  // keeps following the visitor's language; otherwise the default's page is only shown, and a pick is a plain route.
+  const localized =
+    fallback === undefined || inherited?.instanceCall !== true
+      ? undefined
+      : {
+          path: fallback.path,
+          onPick: (path: string) => {
+            const next = path === fallback.path ? undefined : withLocalizedPath(inherited.expression, path);
+            if (next !== undefined) {
+              onChange({ type: 'expr', value: next }, true);
+            }
+          },
+        };
 
   return (
     <div className="props-field">
@@ -495,7 +509,8 @@ export function LinkControl({ state }: { readonly state: PropControlState }) {
         placeholder={state.placeholderFor(state.field)}
         layout={presentation === undefined ? undefined : 'rows'}
         openIn={presentation?.openInOf(state.field.name)}
-        fallbackPath={fallbackPath}
+        localized={localized}
+        fallbackPath={localized === undefined ? fallback?.path : undefined}
         onChange={onChange}
       />
     </div>

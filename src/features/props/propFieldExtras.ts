@@ -71,6 +71,8 @@ export interface PropFieldExtra {
 export interface PropFieldLocalizedLink {
   readonly expression: string;
   readonly origin: 'value' | 'default';
+  /** For a default: the open page can write the same call on the instance (it has the helper and the language). */
+  readonly instanceCall?: boolean | undefined;
 }
 
 /** The translation calls a prop's value holds, as its host read them. */

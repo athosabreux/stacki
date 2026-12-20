@@ -460,3 +460,18 @@ test('the attributes prop is a row with its connections and defaults, saved as e
   assert.equal(document.querySelector('.property-connection').disabled, true);
   await bare.unmount();
 });
+
+test('the Label field keeps what is typed, spaces too, and writes it once the field is left', async () => {
+  const panel = await mountPanel(JSDOC_SOURCE);
+  await panel.click(panel.row('columns'));
+  const label = panel.field('Label');
+  assert.equal(label.placeholder, 'Columns', 'an empty label shows the code name in words');
+  await panel.setValue(label, 'Grid ');
+  assert.equal(panel.field('Label').value, 'Grid ', 'the space is kept while typing');
+  await panel.setValue(panel.field('Label'), 'Grid columns');
+  assert.equal(panel.source(), JSDOC_SOURCE, 'typing writes nothing');
+  await panel.blur(panel.field('Label'));
+  await panel.click(panel.saveButton());
+  assert.match(panel.source(), /\* @decimals 0\n {3}\* @label:en Grid columns\n {3}\*\/\n {2}columns\?: number;/);
+  await panel.unmount();
+});
