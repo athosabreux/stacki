@@ -109,6 +109,8 @@ export const messages = {
   'componentProps.settings.decimals': '小数点以下の桁数',
   'componentProps.settings.decimalsHint': '数値が保持する小数点以下の桁数。0 は整数で、最大 {max} です。',
   'componentProps.settings.defaultNote': 'デフォルト：{note}',
+  'componentProps.settings.label': 'ラベル',
+  'componentProps.settings.labelPlaceholder': 'インスタンスに表示する名前',
   'componentProps.settings.legacyRemove': { other: '削除' },
   'componentProps.settings.legacyTags': {
     other: 'このドキュメントには、どこからも読み取られない未使用のスイッチラベルタグがあります。',
@@ -118,6 +120,8 @@ export const messages = {
   'componentProps.settings.none': 'なし',
   'componentProps.settings.numberGroup': '数値の設定',
   'componentProps.settings.numberMalformed': '数値を入力するか、なしの場合は空欄にしてください。',
+  'componentProps.settings.presentation': 'ラベルとセクション',
+  'componentProps.settings.section': 'セクション',
   'componentProps.settings.tooltip': 'ツールチップ',
   'componentProps.settings.tooltipPlaceholder': 'このプロパティの使い方を説明…',
   'componentProps.settings.useControls': 'コントロールを使用',

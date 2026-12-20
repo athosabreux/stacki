@@ -346,7 +346,10 @@ async function checkPanel(dom, helpers, panel) {
     });
   };
   const fieldOf = (name) =>
-    [...container.querySelectorAll('.props-field')].find((element) => element.querySelector('.prop-label')?.textContent.replaceAll('*', '').trim() === name);
+    [...container.querySelectorAll('.props-field')].find(
+      (element) =>
+        element.querySelector('.prop-label')?.textContent.replaceAll('*', '').trim() === name || element.querySelector('label')?.dataset.propName === name,
+    );
   const dimmed = (name) => fieldOf(name)?.parentElement?.classList.contains('prop-field-unset') === true;
   await show({ heading: 'Designed to belong', features: ['a', 'b'] });
   // Present: the chip, not dimmed.

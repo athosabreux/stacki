@@ -107,6 +107,8 @@ export const messages = {
   'componentProps.settings.decimals': '小数位数',
   'componentProps.settings.decimalsHint': '数字保留的小数位数：0 为整数，最多 {max} 位。',
   'componentProps.settings.defaultNote': '默认值：{note}',
+  'componentProps.settings.label': '标签',
+  'componentProps.settings.labelPlaceholder': '实例上显示的名称',
   'componentProps.settings.legacyRemove': { other: '移除' },
   'componentProps.settings.legacyTags': {
     other: '此文档中有未被读取的开关标签。',
@@ -116,6 +118,8 @@ export const messages = {
   'componentProps.settings.none': '无',
   'componentProps.settings.numberGroup': '数字设置',
   'componentProps.settings.numberMalformed': '请输入数字，或留空表示无。',
+  'componentProps.settings.presentation': '标签和分区',
+  'componentProps.settings.section': '分区',
   'componentProps.settings.tooltip': '提示',
   'componentProps.settings.tooltipPlaceholder': '描述如何使用此属性…',
   'componentProps.settings.useControls': '使用控件',

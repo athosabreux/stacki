@@ -108,6 +108,8 @@ export const messages = {
   'componentProps.settings.decimals': 'ספרות אחרי הנקודה',
   'componentProps.settings.decimalsHint': 'כמה ספרות אחרי הנקודה המספר שומר: 0 הוא מספר שלם, ולכל היותר {max}.',
   'componentProps.settings.defaultNote': 'ברירת המחדל: {note}',
+  'componentProps.settings.label': 'תווית',
+  'componentProps.settings.labelPlaceholder': 'השם שמוצג במופעים',
   'componentProps.settings.legacyRemove': { one: 'הסרתה', two: 'הסרתן', other: 'הסרתן' },
   'componentProps.settings.legacyTags': {
     one: 'במסמך הזה יש תגית תווית מתג שאינה בשימוש ואף אחד לא קורא אותה.',
@@ -119,6 +121,8 @@ export const messages = {
   'componentProps.settings.none': 'ללא',
   'componentProps.settings.numberGroup': 'הגדרות מספר',
   'componentProps.settings.numberMalformed': 'יש להזין מספר, או להשאיר ריק כדי לא להגדיר.',
+  'componentProps.settings.presentation': 'תווית ומקטע',
+  'componentProps.settings.section': 'מקטע',
   'componentProps.settings.tooltip': 'טיפ',
   'componentProps.settings.tooltipPlaceholder': 'תיאור של אופן השימוש במאפיין הזה…',
   'componentProps.settings.useControls': 'שימוש בבקרות',

@@ -116,7 +116,7 @@ function change(name, value) {
   renderPanel();
 }
 function label(name) {
-  return [...document.querySelectorAll('.prop-label')].find((item) => item.textContent === name);
+  return [...document.querySelectorAll('.prop-label')].find((item) => item.textContent === name || item.closest('label')?.dataset.propName === name);
 }
 function field(name) {
   return label(name).closest('.props-field');
@@ -151,7 +151,7 @@ async function checkDropdown() {
 (async () => {
   act(renderPanel);
   assert.ok(label('Content').classList.contains('set'));
-  assert.equal(field('render').querySelector('[aria-pressed="true"]').textContent, 'True');
+  assert.equal(field('render').querySelector('[aria-pressed="true"]').textContent, 'Yes');
   assert.equal(field('tag').querySelector('.dd-label').textContent, 'h2');
   assert.equal(field('type').querySelector('.dd-label').textContent, 'website');
   assert.equal(field('loading').querySelector('.dd-label').textContent, '(not set)');
@@ -159,13 +159,13 @@ async function checkDropdown() {
   assert.equal(label('type').classList.contains('set'), false);
   assert.deepEqual(values, {});
   assert.equal(label('render').classList.contains('set'), false);
-  pickSegment('render', 'True');
+  pickSegment('render', 'Yes');
   assert.deepEqual(values.render, { type: 'expr', value: 'true' });
   assert.ok(label('render').classList.contains('set'));
   assert.equal(field('render').querySelector('.bool-seg').classList.contains('is-unset'), false);
   reset('render');
-  pickSegment('render', 'False');
-  assert.equal(field('render').querySelector('[aria-pressed="true"]').textContent, 'False');
+  pickSegment('render', 'No');
+  assert.equal(field('render').querySelector('[aria-pressed="true"]').textContent, 'No');
   assert.ok(label('render').classList.contains('set'));
   reset('render');
   pickSegment('size', 'small');
@@ -176,7 +176,7 @@ async function checkDropdown() {
   policy = 'instance';
   act(renderPanel);
   assert.equal(field('type').querySelector('.dd-label').textContent, 'website');
-  pickSegment('render', 'True');
+  pickSegment('render', 'Yes');
   pickSegment('size', 'small');
   assert.equal(values.render, undefined);
   assert.equal(values.size, undefined);

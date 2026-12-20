@@ -349,9 +349,9 @@ test('number and switch settings round-trip through the JSDoc tags, one line at 
   await panel.click(panel.saveButton());
   assert.doesNotMatch(panel.source(), /@onLabel|@offLabel/);
   assert.match(panel.source(), /Whether it starts open\./);
-  // A Text prop has no kind settings.
+  // A Text prop has no kind settings (its Label and Section fields are every kind's).
   await panel.click(panel.row('caption'));
-  assert.ok(document.querySelector('.property-settings') === null);
+  assert.ok(document.querySelector('.property-settings:not(.property-presentation)') === null);
   await panel.unmount();
 });
 

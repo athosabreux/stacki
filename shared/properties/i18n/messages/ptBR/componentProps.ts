@@ -109,6 +109,8 @@ export const messages = {
   'componentProps.settings.decimals': 'Casas decimais',
   'componentProps.settings.decimalsHint': 'Quantas casas decimais o número mantém: 0 é um inteiro, no máximo {max}.',
   'componentProps.settings.defaultNote': 'O padrão: {note}',
+  'componentProps.settings.label': 'Rótulo',
+  'componentProps.settings.labelPlaceholder': 'Nome exibido nas instâncias',
   'componentProps.settings.legacyRemove': { one: 'Remover', other: 'Remover' },
   'componentProps.settings.legacyTags': {
     one: 'Esta documentação tem uma tag de rótulo de interruptor sem uso que nada lê.',
@@ -119,6 +121,8 @@ export const messages = {
   'componentProps.settings.none': 'Nenhum',
   'componentProps.settings.numberGroup': 'Configurações do número',
   'componentProps.settings.numberMalformed': 'Digite um número ou deixe vazio para nenhum.',
+  'componentProps.settings.presentation': 'Rótulo e seção',
+  'componentProps.settings.section': 'Seção',
   'componentProps.settings.tooltip': 'Dica',
   'componentProps.settings.tooltipPlaceholder': 'Descreva como usar esta propriedade…',
   'componentProps.settings.useControls': 'Usar os controles', // review

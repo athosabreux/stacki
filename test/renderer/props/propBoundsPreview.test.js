@@ -124,7 +124,9 @@ function mount(schema, initial = {}, preview = undefined) {
 const unmount = () => act(() => root.render(React.createElement(React.Fragment)));
 
 function field(name) {
-  const found = [...document.querySelectorAll('.prop-label')].find((item) => item.firstChild?.textContent === name || item.textContent === name);
+  const found = [...document.querySelectorAll('.prop-label')].find(
+    (item) => item.firstChild?.textContent === name || item.textContent === name || item.closest('label')?.dataset.propName === name,
+  );
   assert.ok(found, `a label for ${name}`);
   return found.closest('.props-field');
 }

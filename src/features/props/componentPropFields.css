@@ -1,0 +1,67 @@
+/* A component instance's props (ComponentPropFields.tsx), after Webflow's component properties panel: quiet labels,
+   sections with a heading, and a link's settings as rows. Everything is drawn from the app's tokens. */
+
+/* A label is a name, read once: regular weight, and no chip around it. A value set on the instance still turns the
+   label to the accent (it is the way to Reset), and shows its chip only while the pointer is on it. */
+.props-instance .props-field > label {
+  font-weight: 400;
+}
+.props-instance .prop-label.set {
+  background: transparent;
+}
+.props-instance .prop-label.set:hover {
+  background: var(--accent-soft);
+}
+
+/* The {} button is there for whoever looks for it: drawn while the field is hovered or holds the focus, and always
+   while it is on (the field shows code). It keeps its box either way, so nothing moves when it appears. */
+.props-instance .props-field > label > .prop-expr-toggle:not(.on),
+.props-instance .props-field > label > .prop-field-actions > .prop-expr-toggle:not(.on) {
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.props-instance .props-field:is(:hover, :focus-within) > label > .prop-expr-toggle,
+.props-instance .props-field:is(:hover, :focus-within) > label > .prop-field-actions > .prop-expr-toggle,
+.props-instance .props-field > label > .prop-expr-toggle:focus-visible,
+.props-instance .props-field > label > .prop-field-actions > .prop-expr-toggle:focus-visible {
+  opacity: 1;
+}
+
+/* A section: the Settings group's heading (styles.css .props-group), with the room a first field needs under it. */
+.props-section > .props-group {
+  margin-bottom: 4px;
+}
+.props-instance > .props-section:first-child > .props-group {
+  margin-top: 0;
+  border-top: 0;
+}
+
+/* A link's settings as rows: what each control is, then the control, the names in one column. */
+.link-rows {
+  display: grid;
+  gap: 6px;
+}
+.link-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.link-row-label {
+  font-size: 11px;
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.link-row-control {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+/* Inside a row the controls take the row's width and its spacing, not the field's own margins. */
+.props-field .link-row input,
+.props-field .link-row-control input + input {
+  margin: 0;
+  width: 100%;
+}

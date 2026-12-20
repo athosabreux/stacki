@@ -140,7 +140,9 @@ async function openPage(source, options = {}) {
   };
   await draw();
   const fieldOf = (name) => {
-    const label = [...container.querySelectorAll('.prop-label')].find((candidate) => candidate.textContent.trim() === name);
+    const label = [...container.querySelectorAll('.prop-label')].find(
+      (candidate) => candidate.textContent.trim() === name || candidate.closest('label')?.dataset.propName === name,
+    );
     assert.ok(label, `the ${name} field is drawn`);
     return label.closest('.props-field');
   };
@@ -171,7 +173,7 @@ test('fields a spread fills are drawn filled, with the spread in the field, and 
   const panel = await openPage(PAGE);
   assert.equal(panel.input('title').value, 'From the object');
   assert.equal(panel.input('count').value, '3');
-  assert.equal(panel.button('featured', 'True').getAttribute('aria-pressed'), 'true');
+  assert.equal(panel.button('featured', 'Yes').getAttribute('aria-pressed'), 'true');
   assert.match(panel.fieldOf('tone').textContent, /loud/);
   for (const name of ['title', 'featured', 'count', 'tone']) {
     assert.equal(panel.mark(name).textContent, '...cardProps', name);
@@ -241,7 +243,7 @@ test('a multi-line tag keeps its layout and its spreads byte for byte', async ()
 
 test('a switch set to the component default is written, since leaving it out would bring the spread back', async () => {
   const panel = await openPage(PAGE);
-  await click(panel.button('featured', 'False'));
+  await click(panel.button('featured', 'No'));
   assert.equal(panel.page.source, PAGE.replace('{...cardProps} />', '{...cardProps} featured={false} />'));
 });
 
@@ -302,7 +304,7 @@ test('a spread whose keys cannot be known marks fields as maybe filled and choos
   assert.doesNotMatch(panel.container.textContent, /May come from/);
   assert.equal(panel.container.querySelector('.prop-required.missing') ?? undefined, undefined);
   assert.equal(panel.fieldOf('featured').querySelector('[aria-pressed="true"]') ?? undefined, undefined, 'no choice is marked');
-  await click(panel.button('featured', 'False'));
+  await click(panel.button('featured', 'No'));
   assert.equal(panel.page.source, source.replace('{...cardProps} />', '{...cardProps} featured={false} />'));
 });
 

@@ -116,7 +116,9 @@ function mount(schema, values) {
 }
 const expr = (value) => ({ type: 'expr', value });
 const field = (name) => {
-  const label = [...document.querySelectorAll('.prop-label')].find((item) => item.firstChild?.textContent === name || item.textContent.startsWith(name));
+  const label = [...document.querySelectorAll('.prop-label')].find(
+    (item) => item.firstChild?.textContent === name || item.textContent.startsWith(name) || item.closest('label')?.dataset.propName === name,
+  );
   assert.ok(label, `a label for ${name}`);
   return label.closest('.props-field');
 };

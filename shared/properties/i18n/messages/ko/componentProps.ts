@@ -109,6 +109,8 @@ export const messages = {
   'componentProps.settings.decimals': '소수 자릿수',
   'componentProps.settings.decimalsHint': '숫자가 유지하는 소수 자릿수입니다. 0은 정수이며 최대 {max}입니다.',
   'componentProps.settings.defaultNote': '기본값: {note}',
+  'componentProps.settings.label': '레이블',
+  'componentProps.settings.labelPlaceholder': '인스턴스에 표시되는 이름',
   'componentProps.settings.legacyRemove': { other: '제거' },
   'componentProps.settings.legacyTags': {
     other: '이 문서에 아무것도 읽지 않는 미사용 스위치 레이블 태그가 있습니다.',
@@ -118,6 +120,8 @@ export const messages = {
   'componentProps.settings.none': '없음',
   'componentProps.settings.numberGroup': '숫자 설정',
   'componentProps.settings.numberMalformed': '숫자를 입력하거나, 없음으로 두려면 비워 두세요.',
+  'componentProps.settings.presentation': '레이블 및 섹션',
+  'componentProps.settings.section': '섹션',
   'componentProps.settings.tooltip': '툴팁',
   'componentProps.settings.tooltipPlaceholder': '이 속성의 사용 방법을 설명하세요…',
   'componentProps.settings.useControls': '컨트롤 사용',

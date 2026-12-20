@@ -195,7 +195,9 @@ function mount(node, schema, extras, allowAttrs = false) {
 
 const expr = (value) => ({ type: 'expr', value });
 const fieldOf = (name) => {
-  const label = [...document.querySelectorAll('.prop-label')].find((item) => item.textContent.trim() === name);
+  const label = [...document.querySelectorAll('.prop-label')].find(
+    (item) => item.textContent.trim() === name || item.closest('label')?.dataset.propName === name,
+  );
   assert.ok(label, `a label for ${name}`);
   return label.closest('.props-field');
 };

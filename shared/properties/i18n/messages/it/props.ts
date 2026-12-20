@@ -346,6 +346,7 @@ export const messages = {
   'props.field.setInCode': 'Impostato nel codice',
   'props.field.svgNoEffect': 'Le sorgenti SVG vengono passate senza ottimizzazione, quindi questo non ha effetto.',
   'props.field.writeExpression': 'Scrivi un’espressione',
+  'props.groups.other': 'Altro',
   'props.itemKinds.group.contact': 'Contatto',
   'props.itemKinds.group.media': 'Media', // same
   'props.itemKinds.group.structure': 'Struttura',
@@ -361,11 +362,16 @@ export const messages = {
   'props.link.chooseSection': 'Scegli una sezione…',
   'props.link.exampleEmail': 'ad es. bob@gmail.com',
   'props.link.examplePhone': 'ad es. +14155551212',
+  'props.link.fieldType': 'Tipo',
+  'props.link.newTab': 'Nuova scheda',
   'props.link.noSections':
     'Nessun elemento di questa pagina ha ancora un <code>id</code> — impostane uno negli attributi di un elemento per collegarlo con un’ancora.',
+  'props.link.openIn': 'Apri in',
   'props.link.searchPages': 'Cerca pagine…',
+  'props.link.showAsLink': 'Mostra come link',
   'props.link.subject': 'Oggetto (facoltativo)',
   'props.link.templateUnresolved': 'Voci non disponibili',
+  'props.link.thisTab': 'Questa scheda',
   'props.link.type.asset': 'File / risorsa',
   'props.link.type.email': 'Email', // same
   'props.link.type.page': 'Pagina',
@@ -755,6 +761,10 @@ export const messages = {
   'props.templateCode.declares': 'Dichiara',
   'props.templateCode.title': 'Codice',
   'props.textConnect.disconnectHint': 'Clicca per scollegare, ⌥ + clic scollega subito',
+  'props.toggle.hidden': 'Nascosto',
+  'props.toggle.no': 'No', // same
+  'props.toggle.visible': 'Visibile',
+  'props.toggle.yes': 'Sì',
   'props.typed.bindToData': 'Collega ai dati…',
   'props.typed.expects': 'Previsto:',
   'props.typed.noEntries': 'Nessuna voce da scegliere in {collection}',

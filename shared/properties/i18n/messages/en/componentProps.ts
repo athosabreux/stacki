@@ -109,6 +109,8 @@ export const messages = {
   'componentProps.settings.decimals': 'Decimals',
   'componentProps.settings.decimalsHint': 'How many decimals the number keeps: 0 is a whole number, at most {max}.',
   'componentProps.settings.defaultNote': 'The default: {note}',
+  'componentProps.settings.label': 'Label',
+  'componentProps.settings.labelPlaceholder': 'Name shown on instances',
   'componentProps.settings.legacyRemove': { one: 'Remove it', other: 'Remove them' },
   'componentProps.settings.legacyTags': {
     one: 'This doc has an unused switch label tag nothing reads.',
@@ -119,6 +121,8 @@ export const messages = {
   'componentProps.settings.none': 'None',
   'componentProps.settings.numberGroup': 'Number settings',
   'componentProps.settings.numberMalformed': 'Enter a number, or leave it empty for none.',
+  'componentProps.settings.presentation': 'Label and section',
+  'componentProps.settings.section': 'Section',
   'componentProps.settings.tooltip': 'Tooltip',
   'componentProps.settings.tooltipPlaceholder': 'Describe how to use this property…',
   'componentProps.settings.useControls': 'Use the controls',

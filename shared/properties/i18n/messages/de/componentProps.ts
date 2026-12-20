@@ -113,6 +113,8 @@ export const messages = {
   'componentProps.settings.decimals': 'Dezimalstellen',
   'componentProps.settings.decimalsHint': 'Wie viele Dezimalstellen die Zahl behält: 0 ist eine ganze Zahl, höchstens {max}.',
   'componentProps.settings.defaultNote': 'Der Standardwert: {note}',
+  'componentProps.settings.label': 'Beschriftung',
+  'componentProps.settings.labelPlaceholder': 'Name auf Instanzen',
   'componentProps.settings.legacyRemove': { one: 'Entfernen', other: 'Entfernen' },
   'componentProps.settings.legacyTags': {
     one: 'Dieser Doc-Kommentar enthält ein ungenutztes Schalter-Label-Tag, das nichts liest.',
@@ -123,6 +125,8 @@ export const messages = {
   'componentProps.settings.none': 'Keiner',
   'componentProps.settings.numberGroup': 'Zahleneinstellungen',
   'componentProps.settings.numberMalformed': 'Gib eine Zahl ein oder lass das Feld leer für keine.',
+  'componentProps.settings.presentation': 'Beschriftung und Abschnitt',
+  'componentProps.settings.section': 'Abschnitt',
   'componentProps.settings.tooltip': 'Tooltip', // same
   'componentProps.settings.tooltipPlaceholder': 'Beschreibe, wie diese Eigenschaft verwendet wird …',
   'componentProps.settings.useControls': 'Steuerelemente verwenden', // review

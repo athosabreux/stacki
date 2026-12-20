@@ -111,6 +111,8 @@ export const messages = {
   'componentProps.settings.decimals': 'Decimalen',
   'componentProps.settings.decimalsHint': 'Hoeveel decimalen het getal behoudt: 0 is een geheel getal, hoogstens {max}.',
   'componentProps.settings.defaultNote': 'De standaard: {note}',
+  'componentProps.settings.label': 'Label', // same
+  'componentProps.settings.labelPlaceholder': 'Naam op instanties',
   'componentProps.settings.legacyRemove': { one: 'Verwijderen', other: 'Verwijderen' },
   'componentProps.settings.legacyTags': {
     one: 'Dit document heeft een ongebruikte schakelaarlabel-tag die niets leest.',
@@ -121,6 +123,8 @@ export const messages = {
   'componentProps.settings.none': 'Geen',
   'componentProps.settings.numberGroup': 'Getalinstellingen',
   'componentProps.settings.numberMalformed': 'Voer een getal in, of laat het leeg voor geen.',
+  'componentProps.settings.presentation': 'Label en sectie',
+  'componentProps.settings.section': 'Sectie',
   'componentProps.settings.tooltip': 'Tooltip', // same
   'componentProps.settings.tooltipPlaceholder': 'Beschrijf hoe je deze eigenschap gebruikt…',
   'componentProps.settings.useControls': 'De besturingselementen gebruiken',

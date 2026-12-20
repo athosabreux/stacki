@@ -664,7 +664,7 @@ test('changing a field adds or updates the member chip, clearing it removes the 
   await settle();
   assert.equal(model.plainTextOf(record.segments), 'Make src/components/Hero.astro prop:title=Hello prop:columns=3 bigger');
   // The boolean switch: the panel's True/False pair.
-  const trueButton = [...rowOf('dark').querySelectorAll('button')].find((button) => button.textContent === 'True');
+  const trueButton = [...rowOf('dark').querySelectorAll('button')].find((button) => button.textContent === 'Yes');
   await act(async () => trueButton.click());
   await settle();
   assert.equal(model.plainTextOf(record.segments), 'Make src/components/Hero.astro prop:title=Hello prop:columns=3 prop:dark=true bigger');

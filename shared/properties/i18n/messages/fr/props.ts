@@ -345,6 +345,7 @@ export const messages = {
   'props.field.setInCode': 'Défini dans le code',
   'props.field.svgNoEffect': 'Les sources SVG sont transmises sans optimisation, donc ceci n’a aucun effet.',
   'props.field.writeExpression': 'Écrire une expression',
+  'props.groups.other': 'Autres',
   'props.itemKinds.group.contact': 'Contact', // same
   'props.itemKinds.group.media': 'Médias',
   'props.itemKinds.group.structure': 'Structure', // same
@@ -360,11 +361,16 @@ export const messages = {
   'props.link.chooseSection': 'Choisissez une section…',
   'props.link.exampleEmail': 'p. ex. bob@gmail.com',
   'props.link.examplePhone': 'p. ex. +14155551212',
+  'props.link.fieldType': 'Type', // same
+  'props.link.newTab': 'Nouvel onglet',
   'props.link.noSections':
     'Aucun élément de cette page n’a encore d’<code>id</code> : définissez-en un dans les attributs d’un élément pour y faire un lien d’ancre.',
+  'props.link.openIn': 'Ouvrir dans',
   'props.link.searchPages': 'Rechercher une page…',
+  'props.link.showAsLink': 'Afficher comme lien',
   'props.link.subject': 'Objet (facultatif)',
   'props.link.templateUnresolved': 'Entrées indisponibles',
+  'props.link.thisTab': 'Cet onglet',
   'props.link.type.asset': 'Fichier / ressource',
   'props.link.type.email': 'E-mail',
   'props.link.type.page': 'Page', // same
@@ -758,6 +764,10 @@ export const messages = {
   'props.templateCode.declares': 'Déclare',
   'props.templateCode.title': 'Code', // same
   'props.textConnect.disconnectHint': 'Cliquez pour déconnecter, ⌥-clic déconnecte aussitôt',
+  'props.toggle.hidden': 'Masqué',
+  'props.toggle.no': 'Non',
+  'props.toggle.visible': 'Visible', // same
+  'props.toggle.yes': 'Oui',
   'props.typed.bindToData': 'Lier à des données…',
   'props.typed.expects': 'Attendu :',
   'props.typed.noEntries': 'Aucune entrée à choisir dans {collection}',

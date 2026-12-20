@@ -120,6 +120,8 @@ export const messages = {
   'componentProps.settings.decimals': 'Знаки после запятой',
   'componentProps.settings.decimalsHint': 'Сколько знаков после запятой хранит число: 0 — целое, не больше {max}.',
   'componentProps.settings.defaultNote': 'По умолчанию: {note}',
+  'componentProps.settings.label': 'Подпись',
+  'componentProps.settings.labelPlaceholder': 'Название на экземплярах',
   'componentProps.settings.legacyRemove': { one: 'Удалить его', few: 'Удалить их', many: 'Удалить их', other: 'Удалить их' },
   'componentProps.settings.legacyTags': {
     one: 'В комментарии документации есть неиспользуемый тег метки переключателя.',
@@ -132,6 +134,8 @@ export const messages = {
   'componentProps.settings.none': 'Нет',
   'componentProps.settings.numberGroup': 'Настройки числа',
   'componentProps.settings.numberMalformed': 'Введите число или оставьте поле пустым.',
+  'componentProps.settings.presentation': 'Подпись и раздел',
+  'componentProps.settings.section': 'Раздел',
   'componentProps.settings.tooltip': 'Подсказка',
   'componentProps.settings.tooltipPlaceholder': 'Опишите, как использовать это свойство…',
   'componentProps.settings.useControls': 'Использовать элементы управления',

@@ -343,6 +343,7 @@ export const messages = {
   'props.field.setInCode': 'In code ingesteld',
   'props.field.svgNoEffect': 'SVG-bronnen worden ongeoptimaliseerd doorgegeven, dus dit heeft geen effect.',
   'props.field.writeExpression': 'Schrijf een expressie',
+  'props.groups.other': 'Overig',
   'props.itemKinds.group.contact': 'Contact', // same
   'props.itemKinds.group.media': 'Media', // same
   'props.itemKinds.group.structure': 'Structuur',
@@ -358,11 +359,16 @@ export const messages = {
   'props.link.chooseSection': 'Kies een sectie…',
   'props.link.exampleEmail': 'bijv. bob@gmail.com',
   'props.link.examplePhone': 'bijv. +14155551212',
+  'props.link.fieldType': 'Type', // same
+  'props.link.newTab': 'Nieuw tabblad',
   'props.link.noSections':
     'Geen elementen op deze pagina hebben al een <code>id</code> — stel er een in bij de attributen van een element om ernaar te kunnen linken.',
+  'props.link.openIn': 'Openen in',
   'props.link.searchPages': 'Pagina’s zoeken…',
+  'props.link.showAsLink': 'Als link tonen',
   'props.link.subject': 'Onderwerp (optioneel)',
   'props.link.templateUnresolved': 'Items niet beschikbaar',
+  'props.link.thisTab': 'Dit tabblad',
   'props.link.type.asset': 'Bestand / asset',
   'props.link.type.email': 'E-mail',
   'props.link.type.page': 'Pagina',
@@ -746,6 +752,10 @@ export const messages = {
   'props.templateCode.declares': 'Declareert',
   'props.templateCode.title': 'Code', // same
   'props.textConnect.disconnectHint': 'Klik om los te koppelen, ⌥-klik koppelt direct los',
+  'props.toggle.hidden': 'Verborgen',
+  'props.toggle.no': 'Nee',
+  'props.toggle.visible': 'Zichtbaar',
+  'props.toggle.yes': 'Ja',
   'props.typed.bindToData': 'Aan gegevens koppelen…',
   'props.typed.expects': 'Verwacht:',
   'props.typed.noEntries': 'Geen items om te kiezen in {collection}',

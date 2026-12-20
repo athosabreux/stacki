@@ -11,7 +11,10 @@ import type { FieldPosition } from './propBindings';
 import { TagField } from './propNodeEditors';
 import { SpreadRow } from './spread/SpreadRow';
 import PropField from './PropField';
+import { ComponentPropFields } from './ComponentPropFields';
+import type { FieldDefinition, PropValues } from './propRules';
 import { PropFieldExtrasContext } from './propFieldExtras';
+import { usePropLabel } from './propPresentationContext';
 import { ListPropField } from './ListPropField';
 import type { ValueChange } from './bindingTypes';
 import { AttributesSection } from './propAttributes';
@@ -169,6 +172,7 @@ export function richContextProp(context: RichContext | undefined): {
 // Data or an expression (`html={post.body}`) is never turned into a literal: it shows as code, read only, and changes
 // where it comes from.
 export function RichTextPropField({ state, prop }: { readonly state: ElementState; readonly prop: string }) {
+  const label = usePropLabel(prop);
   const value = state.node.props?.[prop];
   const literal = value === undefined || value.type === 'string';
   const source = value === undefined ? '' : value.type === 'string' ? value.value : value.type === 'expr' ? `{${value.value}}` : `{${prop}}`;
@@ -191,7 +195,7 @@ export function RichTextPropField({ state, prop }: { readonly state: ElementStat
   const write = (html: string) => state.onSetProp(prop, { type: 'string', value: html });
   return (
     <RichTextContentField
-      label={prop}
+      label={label}
       source={source}
       htmlHost={state.inlineHtmlProps?.includes(prop) === true ? 'inline' : undefined}
       onSetHTML={literal ? write : undefined}
@@ -254,58 +258,59 @@ export function ElementSchemaFields({ state }: { readonly state: ElementState })
     listProps,
     projectPath,
   } = state;
+  const fields = schema.filter(appliesNow).filter((field) => field.name !== 'class' && !(styleField && field.name === 'style'));
+  const renderField = (field: FieldDefinition) => {
+    // A prop the component sets with set:html, with its rich text setting on: the rich text field in its place.
+    if (state.richTextProps?.includes(field.name) === true) {
+      return <RichTextPropField key={field.name} state={state} prop={field.name} />;
+    }
+    const value = canvasDraftProp(node.id, field.name, draft) ?? node.props?.[field.name];
+    const onChange: ValueChange = (next, immediate) => setPropCascading(field.name, next, immediate);
+    const plain = (
+      <PropField
+        key={field.name}
+        nodeKey={node.id}
+        bindContext={bindContext || loopContext}
+        field={narrowOptions(field)}
+        branchDefault={branchDefault(field.name)}
+        value={value}
+        {...spreadOf(state, field.name)}
+        htmlHost={state.inlineHtmlProps?.includes(field.name) === true ? 'inline' : undefined}
+        slotOptions={slotOptions}
+        projectClasses={projectClasses}
+        assetContext={assetContext}
+        linkContext={linkContext}
+        dataContext={dataContext}
+        onChange={onChange}
+      />
+    );
+    // A prop the component's loop reads its filters, sort or picked items from
+    // is edited with the loop's own editor; Show and Skip are numbers. One a
+    // spread supplies is shown by the plain field, which says where it comes from.
+    const listProp = listProps?.get(field.name);
+    const loopSetting = listProp !== undefined && (listProp.setting === 'filter' || listProp.setting === 'sort' || listProp.setting === 'curated');
+    return listProp !== undefined && loopSetting && !state.spreads.field(field.name).underneath ? (
+      <ListPropField key={field.name} name={field.name} listProp={listProp} value={value} projectPath={projectPath} fallback={plain} onChange={onChange} />
+    ) : (
+      plain
+    );
+  };
+  // A component's props are presented as its author named and grouped them; an element's fields are its attributes.
+  if (node.kind !== 'component') {
+    return <>{fields.map(renderField)}</>;
+  }
   return (
-    <>
-      {schema
-        .filter(appliesNow)
-        .filter((field) => field.name !== 'class' && !(styleField && field.name === 'style'))
-        .map((field) => {
-          // A prop the component sets with set:html, with its rich text setting on: the rich text field in its place.
-          if (state.richTextProps?.includes(field.name) === true) {
-            return <RichTextPropField key={field.name} state={state} prop={field.name} />;
-          }
-          const value = canvasDraftProp(node.id, field.name, draft) ?? node.props?.[field.name];
-          const onChange: ValueChange = (next, immediate) => setPropCascading(field.name, next, immediate);
-          const plain = (
-            <PropField
-              key={field.name}
-              nodeKey={node.id}
-              bindContext={bindContext || loopContext}
-              field={narrowOptions(field)}
-              branchDefault={branchDefault(field.name)}
-              value={value}
-              {...spreadOf(state, field.name)}
-              htmlHost={state.inlineHtmlProps?.includes(field.name) === true ? 'inline' : undefined}
-              slotOptions={slotOptions}
-              projectClasses={projectClasses}
-              assetContext={assetContext}
-              linkContext={linkContext}
-              dataContext={dataContext}
-              onChange={onChange}
-            />
-          );
-          // A prop the component's loop reads its filters, sort or picked items from
-          // is edited with the loop's own editor; Show and Skip are numbers. One a
-          // spread supplies is shown by the plain field, which says where it comes from.
-          const listProp = listProps?.get(field.name);
-          const loopSetting = listProp !== undefined && (listProp.setting === 'filter' || listProp.setting === 'sort' || listProp.setting === 'curated');
-          return listProp !== undefined && loopSetting && !state.spreads.field(field.name).underneath ? (
-            <ListPropField
-              key={field.name}
-              name={field.name}
-              listProp={listProp}
-              value={value}
-              projectPath={projectPath}
-              fallback={plain}
-              onChange={onChange}
-            />
-          ) : (
-            plain
-          );
-        })}
-    </>
+    <ComponentPropFields
+      component={String(node.name)}
+      fields={fields}
+      values={node.props ?? NO_PROP_VALUES}
+      setProp={setPropCascading}
+      renderField={renderField}
+    />
   );
 }
+
+const NO_PROP_VALUES: PropValues = {};
 
 // The attributes a host reads as a translation call (`alt={txt("alt.hero")}`, `set:html={txt("hero.title")}`,
 // propFieldExtras.ts): each is a text field of its own among the element's fields, in the language the canvas shows,

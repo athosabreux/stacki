@@ -5,6 +5,9 @@ import type { Attr } from '../../../shared/page/pageNode';
 import { assert } from '../../../shared/core/assert';
 import { LIMITS } from '../../../shared/core/limits';
 import Dropdown from '../../ui/Dropdown';
+import SegSwitch from '../../ui/SegSwitch';
+import { usePageNaming } from '../../lib/pageNamingStore';
+import { localizedPageOptions } from './localizedLink';
 import AssetField from '../../ui/AssetField';
 import { ElementLinkIcon, FileIcon, PhoneIcon, ElementImageIcon } from '../../ui/Icons';
 import LinkPageChooser from './LinkPageChooser';
@@ -17,6 +20,14 @@ import { anchorTargetExists, detectLinkType, type LinkPage, type LinkType, type 
 // custom; the value's shape picks the initial type (see linkType.ts).
 //
 // context: { pages: [{name, route, title}], sectionIds: [string], projectPath }
+//
+// Two layouts draw the same settings. `tabs` (the default) is the row of type icons over the field. `rows` is the
+// component properties panel's, after Webflow's: a "Type" menu, the field under the type's own name ("URL", "Page"),
+// and "Open in" where the component has a prop for it (propPresentation.ts openInPropOf).
+//
+// A link written as the site's helper call (`localizedPath("/about", locale)`, localizedLink.ts) is a Page link:
+// `localized` hands over its path, and choosing another page hands the new path back, which the host writes into the
+// call. Choosing any other type writes a plain string, as every link does.
 
 const TYPES: ReadonlyArray<{ readonly id: LinkType; readonly title: MessageKey; readonly icon: React.ReactNode }> = [
   { id: 'url', title: 'props.link.type.url', icon: <ElementLinkIcon size={13} /> },
@@ -54,6 +65,21 @@ interface LinkFieldProps {
   /** What an unset link falls back to, shown muted in the URL box; "#" when the component says nothing. */
   readonly placeholder?: string | undefined;
   readonly onChange: (value: Attr, immediate?: boolean) => void;
+  readonly layout?: 'tabs' | 'rows' | undefined;
+  /** Where the link opens, kept by a prop beside it. `newTab` undefined: that prop holds code, and neither side is marked. */
+  readonly openIn?: LinkOpenIn | undefined;
+  /** The value is a helper call for the page at `path` in the request's language; `onPick` writes another page's path into it. */
+  readonly localized?: LocalizedValue | undefined;
+  /** The page path an unset link falls back to (its default is such a helper call): the Page type shows it as what is inherited. */
+  readonly fallbackPath?: string | undefined;
+}
+export interface LinkOpenIn {
+  readonly newTab: boolean | undefined;
+  readonly onChange: (newTab: boolean) => void;
+}
+interface LocalizedValue {
+  readonly path: string;
+  readonly onPick: (path: string) => void;
 }
 function linkTypeContext(context: LinkContext): LinkTypeContext {
   return { routes: (context.pages ?? []).map((page) => page.route), sectionIds: context.sectionIds ?? [] };
@@ -63,36 +89,83 @@ function linkTypeContext(context: LinkContext): LinkTypeContext {
 const NO_PAGES: readonly LinkPage[] = [];
 
 type Commit = (value: string, options?: { readonly immediate: boolean }) => void;
-export default function LinkField({ value, context, placeholder, onChange }: LinkFieldProps) {
-  const text = value?.type === 'string' ? value.value : '';
+export default function LinkField({ value, context, placeholder, onChange, layout, openIn, localized, fallbackPath }: LinkFieldProps) {
+  const translate = useTranslate();
+  const text = localized?.path ?? (value?.type === 'string' ? value.value : '');
   assert((context.pages?.length ?? 0) <= LIMITS.scanEntriesMax, 'LinkField: page limit exceeded');
   assert((context.sectionIds?.length ?? 0) <= LIMITS.treeNodesMax, 'LinkField: section limit exceeded');
-  const [type, setType] = useState(() => detectLinkType(text, linkTypeContext(context)));
+  // A helper call for a page is a Page link whatever its path; an unset link reads as what its default is.
+  const pinnedFor = (now: string): LinkType | undefined => (now === '' && fallbackPath !== undefined ? 'page' : undefined);
+  const pinned: LinkType | undefined = localized !== undefined ? 'page' : pinnedFor(text);
+  const [type, setType] = useState(() => pinned ?? detectLinkType(text, linkTypeContext(context)));
   // The last value this field wrote or saw. Only a value that differs from it
   // came from outside (undo, another element, the canvas), so only then is the
   // tab re-detected; the user's own typing never moves the tab they picked.
-  const lastRef = useRef(text);
+  const lastRef = useRef({ text, pinned });
   useEffect(() => {
-    if (text !== lastRef.current) {
-      setType(detectLinkType(text, linkTypeContext(context)));
-      lastRef.current = text;
+    if (text !== lastRef.current.text || pinned !== lastRef.current.pinned) {
+      setType(pinned ?? detectLinkType(text, linkTypeContext(context)));
+      lastRef.current = { text, pinned };
     }
-  }, [text, context]);
+  }, [text, context, pinned]);
   const commit: Commit = (next, options) => {
-    lastRef.current = next;
+    // What is written is a plain string, never the helper call: the field reads it back as what it just wrote.
+    lastRef.current = { text: next, pinned: pinnedFor(next) };
     onChange({ type: 'string', value: next }, options?.immediate ?? false);
   };
+  const control = (
+    <LinkControl
+      type={type}
+      // The path of a helper call is a page's, not a URL to edit: every other type starts empty and writes a string.
+      text={localized !== undefined && type !== 'page' ? '' : text}
+      context={context}
+      placeholder={placeholder === undefined || placeholder === '' ? '#' : placeholder}
+      commit={commit}
+      localized={localized}
+      fallbackPath={text === '' ? fallbackPath : undefined}
+    />
+  );
+  if (layout !== 'rows') {
+    return (
+      <>
+        <LinkTypes type={type} setType={setType} />
+        {control}
+      </>
+    );
+  }
+  const typeTitle = TYPES.find((option) => option.id === type)?.title ?? 'props.link.type.url';
+  // A message or a call opens no tab.
+  const opens = openIn !== undefined && type !== 'email' && type !== 'phone';
   return (
-    <>
-      <LinkTypes type={type} setType={setType} />
-      <LinkControl
-        type={type}
-        text={text}
-        context={context}
-        placeholder={placeholder === undefined || placeholder === '' ? '#' : placeholder}
-        commit={commit}
-      />
-    </>
+    <div className="link-rows">
+      <div className="link-row">
+        <span className="link-row-label">{translate('props.link.fieldType')}</span>
+        <Dropdown
+          ariaLabel={translate('props.link.fieldType')}
+          value={type}
+          options={TYPES.map((option) => ({ value: option.id, label: translate(option.title), icon: option.icon }))}
+          livePreview={false}
+          onChange={setType}
+        />
+      </div>
+      <div className="link-row" data-link-type={type}>
+        <span className="link-row-label">{translate(typeTitle)}</span>
+        <div className="link-row-control">{control}</div>
+      </div>
+      {opens && (
+        <div className="link-row">
+          <span className="link-row-label">{translate('props.link.openIn')}</span>
+          <SegSwitch
+            options={[
+              { value: false, label: translate('props.link.thisTab') },
+              { value: true, label: translate('props.link.newTab') },
+            ]}
+            current={openIn.newTab}
+            onPick={openIn.onChange}
+          />
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -102,23 +175,39 @@ function LinkControl({
   context,
   placeholder,
   commit,
+  localized,
+  fallbackPath,
 }: {
   readonly type: LinkType;
   readonly text: string;
   readonly context: LinkContext;
   readonly placeholder: string;
   readonly commit: Commit;
+  readonly localized: LocalizedValue | undefined;
+  readonly fallbackPath: string | undefined;
 }) {
   const translate = useTranslate();
   switch (type) {
     case 'url':
-      return <input value={text} placeholder={placeholder} spellCheck={false} onChange={(event) => commit(event.target.value)} />;
+      return (
+        <input
+          value={text}
+          aria-label={translate('props.link.type.url')}
+          placeholder={placeholder}
+          spellCheck={false}
+          onChange={(event) => commit(event.target.value)}
+        />
+      );
     case 'page':
+      if (localized !== undefined) {
+        return <LocalizedPageChooser path={localized.path} pages={context.pages ?? NO_PAGES} onPick={localized.onPick} />;
+      }
       return (
         <LinkPageChooser
           text={text}
           pages={context.pages ?? NO_PAGES}
           loadEntries={context.loadEntries}
+          fallbackPath={fallbackPath}
           onPick={(route) => commit(route, { immediate: true })}
         />
       );
@@ -150,6 +239,36 @@ function LinkControl({
       return exhaustive;
     }
   }
+}
+
+// The Page menu of a helper call: each page once, by its path without the language (localizedLink.ts). A path no page
+// answers to (a page since removed) still shows, so the field never claims nothing is chosen.
+function LocalizedPageChooser({
+  path,
+  pages,
+  onPick,
+}: {
+  readonly path: string;
+  readonly pages: readonly LinkPage[];
+  readonly onPick: (path: string) => void;
+}) {
+  const translate = useTranslate();
+  const naming = usePageNaming();
+  const options = localizedPageOptions(pages, translate, naming);
+  const listed = options.some((option) => option.value === path) ? options : [{ value: path, label: path, description: path }, ...options];
+  return (
+    <Dropdown
+      ariaLabel={translate('props.link.type.page')}
+      value={path}
+      placeholder={translate('props.link.choosePage')}
+      optionLayout="stacked"
+      options={listed.map((option) => ({ ...option, keywords: option.value, icon: <FileIcon size={12} /> }))}
+      searchable
+      searchPlaceholder={translate('props.link.searchPages')}
+      livePreview={false}
+      onChange={onPick}
+    />
+  );
 }
 
 function LinkSection({ text, sections, commit }: { readonly text: string; readonly sections: readonly string[]; readonly commit: Commit }) {

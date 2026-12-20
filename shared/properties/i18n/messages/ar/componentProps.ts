@@ -123,6 +123,8 @@ export const messages = {
   'componentProps.settings.decimals': 'الخانات العشرية',
   'componentProps.settings.decimalsHint': 'عدد الخانات العشرية التي يحتفظ بها الرقم: 0 عدد صحيح، والحد الأقصى {max}.',
   'componentProps.settings.defaultNote': 'الافتراضي: {note}',
+  'componentProps.settings.label': 'التسمية',
+  'componentProps.settings.labelPlaceholder': 'الاسم الظاهر في النُسخ',
   'componentProps.settings.legacyRemove': {
     zero: 'إزالتها',
     one: 'إزالتها',
@@ -144,6 +146,8 @@ export const messages = {
   'componentProps.settings.none': 'بلا',
   'componentProps.settings.numberGroup': 'إعدادات الرقم',
   'componentProps.settings.numberMalformed': 'أدخل رقمًا، أو اتركه فارغًا لعدم التحديد.',
+  'componentProps.settings.presentation': 'التسمية والقسم',
+  'componentProps.settings.section': 'القسم',
   'componentProps.settings.tooltip': 'تلميح',
   'componentProps.settings.tooltipPlaceholder': 'صف كيفية استخدام هذه الخاصية…',
   'componentProps.settings.useControls': 'استخدام عناصر التحكم',

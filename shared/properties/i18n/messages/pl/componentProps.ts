@@ -120,6 +120,8 @@ export const messages = {
   'componentProps.settings.decimals': 'Miejsca dziesiętne',
   'componentProps.settings.decimalsHint': 'Ile miejsc dziesiętnych zachowuje liczba: 0 oznacza liczbę całkowitą, maksymalnie {max}.',
   'componentProps.settings.defaultNote': 'Wartość domyślna: {note}',
+  'componentProps.settings.label': 'Etykieta',
+  'componentProps.settings.labelPlaceholder': 'Nazwa widoczna w instancjach',
   'componentProps.settings.legacyRemove': { one: 'Usuń go', few: 'Usuń je', many: 'Usuń je', other: 'Usuń je' },
   'componentProps.settings.legacyTags': {
     one: 'Ten dokument ma nieużywany znacznik etykiety przełącznika, którego nic nie odczytuje.',
@@ -132,6 +134,8 @@ export const messages = {
   'componentProps.settings.none': 'Brak',
   'componentProps.settings.numberGroup': 'Ustawienia liczby',
   'componentProps.settings.numberMalformed': 'Wpisz liczbę albo zostaw puste, aby nie ustawiać.',
+  'componentProps.settings.presentation': 'Etykieta i sekcja',
+  'componentProps.settings.section': 'Sekcja',
   'componentProps.settings.tooltip': 'Podpowiedź',
   'componentProps.settings.tooltipPlaceholder': 'Opisz, jak używać tej właściwości…',
   'componentProps.settings.useControls': 'Użyj kontrolek',

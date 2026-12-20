@@ -14,7 +14,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { translationCallsIn, type TranslationInstance, type TranslationLocales } from '../../editor/translationText';
 import { onCanvasTextRefresh, requestCanvasTextRefresh } from '../../features/preview/canvasTextRefresh';
 import { handsTextOn } from '../../features/props/propFieldExtras';
-import type { PropFieldExtra, PropFieldExtras, PropFieldTranslation, PropFieldTranslationOutcome } from '../../features/props/propFieldExtras';
+import type {
+  PropFieldExtra,
+  PropFieldExtras,
+  PropFieldLocalizedLink,
+  PropFieldTranslation,
+  PropFieldTranslationOutcome,
+} from '../../features/props/propFieldExtras';
+import { requestLocalizedLinks } from '../../features/props/localizedLink';
 import { canvasLocales } from '../../features/siteLocales/canvasLocales';
 import type { Translator } from '../../lib/i18n/localeContext';
 import { projectRelativePath } from '../../lib/projectPath';
@@ -53,6 +60,10 @@ interface PropReading {
 type Texts = ReadonlyMap<string, PropReading>;
 const NO_TEXTS: Texts = new Map();
 
+// The link props written as the site's helper call for a page in the request's language (localizedLink.ts), by prop.
+type Links = ReadonlyMap<string, PropFieldLocalizedLink>;
+const NO_LINKS: Links = new Map();
+
 const sameExpressions = (left: readonly PropExpression[], right: readonly PropExpression[]): boolean => JSON.stringify(left) === JSON.stringify(right);
 
 /** Asks for the canvas's texts to be read again when the canvas shows another language: they are that language's words. */
@@ -86,6 +97,7 @@ export function useTranslationFields(
   const latest = useRef(app);
   latest.current = app;
   const [texts, setTexts] = useState<Texts>(NO_TEXTS);
+  const [links, setLinks] = useState<Links>(NO_LINKS);
   // The complaint last made about `.stacki/i18n.json`, kept for this panel so it is said once.
   const settingsIssue = useRef<string | undefined>(undefined);
   const [refreshes, setRefreshes] = useState(0);
@@ -97,6 +109,7 @@ export function useTranslationFields(
     let current = true;
     if (context === undefined || expressions.length + defaults.length === 0) {
       setTexts(NO_TEXTS);
+      setLinks(NO_LINKS);
       return undefined;
     }
     const read = async (): Promise<void> => {
@@ -104,6 +117,8 @@ export function useTranslationFields(
       const translations = { locales: () => context.locales, settingsIssue };
       const found = new Map<string, PropReading>();
       const page = translationSession(context.document, host, translations, context.words);
+      // A helper call handed a path and the language this file renders in is a link to a page, whatever the helper is.
+      const linked = new Map<string, PropFieldLocalizedLink>(await requestLocalizedLinks(expressions, 'value', page.rendersIn));
       for (const { name, expression } of expressions) {
         const reading = await readPropTranslations(expression, page.resolve);
         if (reading !== undefined) {
@@ -136,15 +151,21 @@ export function useTranslationFields(
             found.set(name, { expression, origin: 'component', translations: reading });
           }
         }
+        // A default is read in the component's file, where its language is the component's own name for it.
+        for (const [name, link] of await requestLocalizedLinks(defaults, 'default', session.rendersIn)) {
+          linked.set(name, link);
+        }
       }
       if (current) {
         setTexts(found);
+        setLinks(linked);
       }
     };
     // A dictionary that cannot be read leaves the props as the code they are.
     read().catch(() => {
       if (current) {
         setTexts(NO_TEXTS);
+        setLinks(NO_LINKS);
       }
     });
     return () => {
@@ -157,7 +178,7 @@ export function useTranslationFields(
   // The last write this panel made to the open file itself, for the write that follows it at once.
   const pageWrite = useRef<PageWrite | undefined>(undefined);
   return useMemo(() => {
-    if (context === undefined || texts.size === 0) {
+    if (context === undefined || texts.size + links.size === 0) {
       return base;
     }
     const failed = (error: unknown): 'refused' => {
@@ -234,9 +255,13 @@ export function useTranslationFields(
     return (name: string): PropFieldExtra | undefined => {
       const extra = base?.(name);
       const own = built.get(name);
-      return own === undefined ? extra : { ...extra, ...own };
+      const localizedLink = links.get(name);
+      if (own === undefined && localizedLink === undefined) {
+        return extra;
+      }
+      return { ...extra, ...own, ...(localizedLink === undefined ? {} : { localizedLink }) };
     };
-  }, [base, context, componentFile, htmlProps, node?.kind, settingsIssue, texts, translate]);
+  }, [base, context, componentFile, htmlProps, links, node?.kind, settingsIssue, texts, translate]);
 }
 
 const HTML_DIRECTIVE = 'set:html';

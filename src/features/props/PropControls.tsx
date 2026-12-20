@@ -1,3 +1,7 @@
+import { PropPresentationContext } from './propPresentationContext';
+import { switchWording } from './propPresentation';
+import { readLocalizedLink } from './localizedLink';
+import { usePropFieldExtra } from './propFieldExtras';
 import { useTranslate } from '../../lib/i18n/useTranslate';
 import { PropHoverPreviewContext, PropValuePolicyContext } from './propValuePolicy';
 import { PropPreviewContext } from './propPreviewContext';
@@ -313,10 +317,18 @@ export function BooleanControl({ state }: { readonly state: PropControlState }) 
     <div className="props-field">
       {label}
       <SegSwitch
-        options={[
-          { value: true, label: translate('props.newProp.form.true') },
-          { value: false, label: translate('props.newProp.form.false') },
-        ]}
+        // Named for what the switch does: a `show…` prop shows or hides, any other is a yes or a no (propPresentation.ts).
+        options={
+          switchWording(field.name) === 'visibility'
+            ? [
+                { value: true, label: translate('props.toggle.visible') },
+                { value: false, label: translate('props.toggle.hidden') },
+              ]
+            : [
+                { value: true, label: translate('props.toggle.yes') },
+                { value: false, label: translate('props.toggle.no') },
+              ]
+        }
         current={current}
         onPick={(next) =>
           policy === 'instance' && next === fallback && !mixed && !state.keepsDefault
@@ -468,6 +480,11 @@ export function NumberControlView({ state }: { readonly state: ReturnType<typeof
 export function LinkControl({ state }: { readonly state: PropControlState }) {
   const { value, assetContext, linkContext, onChange, label } = state;
   assert(linkContext, 'Link control: context exists');
+  // On a component's instance the link's settings are rows, with "Open in" where the component has a prop for it.
+  const presentation = useContext(PropPresentationContext);
+  // An unset link whose default is the site's helper call for a page reads as that page (localizedLink.ts).
+  const inherited = usePropFieldExtra(state.field.name)?.localizedLink;
+  const fallbackPath = value === undefined && inherited?.origin === 'default' ? readLocalizedLink(inherited.expression)?.path : undefined;
 
   return (
     <div className="props-field">
@@ -476,6 +493,9 @@ export function LinkControl({ state }: { readonly state: PropControlState }) {
         {...(value === undefined ? {} : { value })}
         context={{ ...linkContext, projectPath: assetContext?.projectPath ?? '' }}
         placeholder={state.placeholderFor(state.field)}
+        layout={presentation === undefined ? undefined : 'rows'}
+        openIn={presentation?.openInOf(state.field.name)}
+        fallbackPath={fallbackPath}
         onChange={onChange}
       />
     </div>

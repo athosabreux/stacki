@@ -107,6 +107,8 @@ export const messages = {
   'componentProps.settings.decimals': '小數位數',
   'componentProps.settings.decimalsHint': '數字保留的小數位數：0 為整數，最多 {max} 位。',
   'componentProps.settings.defaultNote': '預設值：{note}',
+  'componentProps.settings.label': '標籤',
+  'componentProps.settings.labelPlaceholder': '實例上顯示的名稱',
   'componentProps.settings.legacyRemove': { other: '移除' },
   'componentProps.settings.legacyTags': {
     other: '此文件有未使用、也沒有任何地方讀取的開關標籤。',
@@ -116,6 +118,8 @@ export const messages = {
   'componentProps.settings.none': '無',
   'componentProps.settings.numberGroup': '數字設定',
   'componentProps.settings.numberMalformed': '請輸入數字，或留空表示無。',
+  'componentProps.settings.presentation': '標籤與區段',
+  'componentProps.settings.section': '區段',
   'componentProps.settings.tooltip': '工具提示',
   'componentProps.settings.tooltipPlaceholder': '說明如何使用此屬性…',
   'componentProps.settings.useControls': '使用控制項',

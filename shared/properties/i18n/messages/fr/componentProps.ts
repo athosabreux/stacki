@@ -110,6 +110,8 @@ export const messages = {
   'componentProps.settings.decimals': 'Décimales',
   'componentProps.settings.decimalsHint': 'Combien de décimales le nombre conserve : 0 est un entier, au plus {max}.',
   'componentProps.settings.defaultNote': 'La valeur par défaut : {note}',
+  'componentProps.settings.label': 'Libellé',
+  'componentProps.settings.labelPlaceholder': 'Nom affiché sur les instances',
   'componentProps.settings.legacyRemove': { one: 'La retirer', other: 'Les retirer' },
   'componentProps.settings.legacyTags': {
     one: 'Ce commentaire contient une balise d’étiquette d’interrupteur inutilisée que rien ne lit.',
@@ -120,6 +122,8 @@ export const messages = {
   'componentProps.settings.none': 'Aucun',
   'componentProps.settings.numberGroup': 'Réglages du nombre',
   'componentProps.settings.numberMalformed': 'Saisissez un nombre, ou laissez vide pour aucun.',
+  'componentProps.settings.presentation': 'Libellé et section',
+  'componentProps.settings.section': 'Section', // same
   'componentProps.settings.tooltip': 'Info-bulle',
   'componentProps.settings.tooltipPlaceholder': 'Décrivez comment utiliser cette propriété…',
   'componentProps.settings.useControls': 'Utiliser les contrôles', // review

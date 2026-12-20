@@ -51,6 +51,8 @@ export { conditionWords, conditionProps } from './conditionalModel';
 // A prop's Visibility in its settings is the icon choices the Value conditions editor's states are (ValueChoices.tsx).
 export { ValueChoiceSwitch, type ValueChoice } from './ValueChoices';
 export { dataPickerPosition } from './dataPickerPosition';
+// A prop's code name in words, the label an instance falls back to (propPresentation.ts).
+export { humanizedPropName } from './propPresentation';
 export {
   referencedName,
   SourceEditButton,

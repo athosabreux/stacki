@@ -20,6 +20,7 @@ import { FieldTypeIcon } from './FieldTypeIcon';
 import { noLabelActivation } from './PropFieldLabel';
 import type { PropFieldAction, PropFieldTranslation } from './propFieldExtras';
 import type { PropState } from './propFieldModel';
+import { usePropLabel } from './propPresentationContext';
 import './translationField.css';
 
 interface TranslationFieldProps {
@@ -38,6 +39,9 @@ interface Pending {
 export function TranslationField({ state, translation, onShowCode }: TranslationFieldProps) {
   const translate = useTranslate();
   const { name } = state;
+  // The host's own name for the text (an element's content) first, then the label the component gives the prop.
+  const propLabel = usePropLabel(name);
+  const label = translation.label ?? propLabel;
   const { value, onCommit, onReset } = translation;
   const [draft, setDraft] = useState(value);
   const [menu, setMenu] = useState<{ readonly left: number; readonly top: number } | undefined>(undefined);
@@ -91,7 +95,7 @@ export function TranslationField({ state, translation, onShowCode }: Translation
           onClick={resets ? onLabelClick : undefined}
         >
           <FieldTypeIcon type="string" name={name} />
-          {translation.label ?? name}
+          {label}
         </span>
         <PropTip text={`${translation.note}\n\n${translation.tip}`} />
         {onShowCode !== undefined && <CodeBraceButton label={translate('shell.translation.showCode')} pressed={false} onClick={onShowCode} />}
@@ -110,7 +114,7 @@ export function TranslationField({ state, translation, onShowCode }: Translation
       </label>
       <AutoTextarea
         value={draft}
-        aria-label={translation.label ?? name}
+        aria-label={label}
         placeholder={translation.placeholder}
         readOnly={onCommit === undefined}
         onChange={(event) => setDraft(event.target.value)}

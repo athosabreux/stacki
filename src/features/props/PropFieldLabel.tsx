@@ -3,6 +3,7 @@
 
 import { createPortal } from 'react-dom';
 import { provenanceResets, usePropFieldExtra } from './propFieldExtras';
+import { usePropLabel } from './propPresentationContext';
 import FittedTooltip from '../../ui/FittedTooltip';
 import { useDelayedTooltip } from '../../ui/delayedTooltip';
 import { useTranslate } from '../../lib/i18n/useTranslate';
@@ -52,6 +53,8 @@ export function PropFieldPill({ state }: { readonly state: PropState }) {
   // Set is the overridden state: the label takes the accent, as a value the
   // instance gives rather than the component's default.
   const extra = usePropFieldExtra(state.field.name);
+  // On a component's instance the prop goes by the label its author gave it; the code name is then the label's tooltip.
+  const label = usePropLabel(state.field.name);
   const provenance = extra?.provenance;
   const inherited = provenance?.tone === 'inherited';
   const spreadMark = state.spreadView?.mark;
@@ -72,12 +75,12 @@ export function PropFieldPill({ state }: { readonly state: PropState }) {
   return (
     <span
       className={classes.join(' ')}
-      data-tooltip={provenance?.tip ?? ownTitle}
+      data-tooltip={provenance?.tip ?? ownTitle ?? (label === name ? undefined : name)}
       onClick={resets ? onLabelClick : undefined}
       onContextMenu={resets ? onLabelContextMenu : undefined}
     >
       <FieldTypeIcon type={fieldIconType(state.field)} name={name} />
-      {name}
+      {label}
       {required && (
         <span
           className={`prop-required${missingRequired ? ' missing' : ''}`}

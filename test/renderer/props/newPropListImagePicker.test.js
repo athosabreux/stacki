@@ -398,7 +398,7 @@ test('the Source menu makes a List property with the item fields the designer de
     ['title', 'text', 'featured'],
   );
   await type(popup.querySelector('.props-field input'), 'Fast');
-  await click([...popup.querySelectorAll('button')].find((button) => button.textContent === 'True'));
+  await click([...popup.querySelectorAll('button')].find((button) => button.textContent === 'Yes'));
   await click(popup.querySelector('button[data-tooltip="Close"]'));
   assert.deepEqual(
     [...document.querySelectorAll('.new-prop-form .list-field-row')].map((row) => row.textContent.trim()),

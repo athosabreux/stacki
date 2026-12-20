@@ -209,7 +209,10 @@ async function checkSettings(dom, PropsPanel, attrs) {
     await settle();
   });
   const field = (name) =>
-    [...container.querySelectorAll('.props-field')].find((element) => element.querySelector('.prop-label')?.textContent.replaceAll('*', '').trim() === name);
+    [...container.querySelectorAll('.props-field')].find(
+      (element) =>
+        element.querySelector('.prop-label')?.textContent.replaceAll('*', '').trim() === name || element.querySelector('label')?.dataset.propName === name,
+    );
   for (const name of ['title', 'subtitle', 'image']) {
     assert.ok(field(name)?.querySelector('.expr-chip'), `${name} is a purple chip`);
     assert.equal(field(name).querySelector('input') ?? undefined, undefined, `${name} shows no literal text box`);

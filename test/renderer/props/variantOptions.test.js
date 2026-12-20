@@ -173,7 +173,9 @@ const BUTTON = [
     // with the prop's name.
     const fieldFor = (name) =>
       [...host.querySelectorAll('.props-field')].find((field) =>
-        [...field.querySelectorAll('.props-label, label, .props-label-text')].some((label) => label.textContent.trim().replace(/\s+\{\}$/, '') === name),
+        [...field.querySelectorAll('.props-label, label, .props-label-text')].some(
+          (label) => label.textContent.trim().replace(/\s+\{\}$/, '') === name || label.dataset?.propName === name,
+        ),
       );
     // What that field is offering, from either control it can be: a two-value
     // switch draws its options as buttons, a longer list opens a dropdown.

@@ -20,6 +20,7 @@ import ListScalarItem from './ListScalarItem';
 import { defaultItemOf, kindOfItem, listItemKindOf, type DeclaredItemType, type ListItemKind } from './listItemType';
 import { blankItemOf, conformedItem, itemFieldDeclaration, itemFieldDefinition, itemFieldOf, itemFieldValue, type ItemShapeField } from './listItemShape';
 import PropField from './PropField';
+import { PropPresentationContext } from './propPresentationContext';
 import type { PropFieldProps } from './propFieldModel';
 import type { RichContext } from './RichContent';
 import type { PropItemVariant } from '../../../shared/properties/propSchema';
@@ -250,19 +251,22 @@ function ItemFieldControl(props: {
     }
   };
   return (
-    // A field that is a translation call is the text it reads (listItemTranslations.ts).
-    <PropFieldExtrasContext.Provider value={extras}>
-      <PropField
-        nodeKey={`item:${field.key}`}
-        field={props.required === true ? { ...itemFieldDefinition(field.key, declaration), optional: false } : itemFieldDefinition(field.key, declaration)}
-        value={draft ?? itemFieldValue(field)}
-        bindContext={props.bindContext}
-        dataContext={props.dataContext}
-        linkContext={props.linkContext}
-        assetContext={projectPath === undefined ? undefined : { projectPath, filePath: props.filePath, onPickAsset: pickAsset }}
-        onChange={write}
-      />
-    </PropFieldExtrasContext.Provider>
+    // A field that is a translation call is the text it reads (listItemTranslations.ts). An item's field is no prop of
+    // the component, whatever its name: it keeps its own name and the plain link field (propPresentationContext.ts).
+    <PropPresentationContext.Provider value={undefined}>
+      <PropFieldExtrasContext.Provider value={extras}>
+        <PropField
+          nodeKey={`item:${field.key}`}
+          field={props.required === true ? { ...itemFieldDefinition(field.key, declaration), optional: false } : itemFieldDefinition(field.key, declaration)}
+          value={draft ?? itemFieldValue(field)}
+          bindContext={props.bindContext}
+          dataContext={props.dataContext}
+          linkContext={props.linkContext}
+          assetContext={projectPath === undefined ? undefined : { projectPath, filePath: props.filePath, onPickAsset: pickAsset }}
+          onChange={write}
+        />
+      </PropFieldExtrasContext.Provider>
+    </PropPresentationContext.Provider>
   );
 }
 

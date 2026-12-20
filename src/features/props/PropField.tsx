@@ -37,6 +37,7 @@ import { dateOfExpression } from './typedValues';
 import { shapeViewOf } from './shapeView';
 import { SpreadChip } from './spread/SpreadMark';
 import { TranslationField, translationTextAction } from './TranslationField';
+import { LocalizedLinkControl, localizedLinkAction, localizedLinkValue } from './LocalizedLinkControl';
 import { useContext, useState } from 'react';
 import { useTranslate } from '../../lib/i18n/useTranslate';
 import './propFieldExtras.css';
@@ -116,6 +117,23 @@ function PropFieldControls({ state }: { readonly state: PropState }) {
   const extra = extras?.(name);
   const translation = extra?.translation;
   const [asCode, setAsCode] = useState(false);
+  // A link written as the site's helper call for a page is a Page link, until its code is asked for.
+  const localized = localizedLinkValue(state, extra);
+  if (localized !== undefined) {
+    if (!asCode && !state.custom) {
+      return <LocalizedLinkControl state={state} link={localized} onShowCode={() => setAsCode(true)} />;
+    }
+    const back = localizedLinkAction(translate, () => {
+      state.setCustom(false);
+      setAsCode(false);
+    });
+    const withLink: PropFieldExtras = (asked) => (asked === name ? { ...extras?.(asked), action: back } : extras?.(asked));
+    return (
+      <PropFieldExtrasContext.Provider value={withLink}>
+        <PropFieldOwnControls state={state} />
+      </PropFieldExtrasContext.Provider>
+    );
+  }
   if (translation === undefined) {
     const inside = extra?.translationInside;
     if (inside === undefined) {

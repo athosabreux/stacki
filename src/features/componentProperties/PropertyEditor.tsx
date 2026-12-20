@@ -13,7 +13,7 @@ import { PropertyShareNotice, shareRenameFiles } from './PropertyShareNotice';
 import type { PropertyOptionChange } from './PropertyOptions';
 import { PropertyType, opensOnCode, type CodeMode } from './PropertyType';
 import { PropertyDefault, propertyDefaultText } from './PropertyDefault';
-import { PropertyDefaultNote, PropertyKindSettings } from './PropertySettings';
+import { PropertyDefaultNote, PropertyKindSettings, PropertyPresentationFields } from './PropertySettings';
 import { PropertyEditingSettings } from './PropertyEditingSettings';
 import { literalOptions } from '../../../shared/properties/propertyOptions';
 export { literalOptions };
@@ -311,6 +311,8 @@ function PropertyEditorFields({ form, creating, frontmatter, access, projectPath
         )
       )}
       <PropertyKindSettings key={`${property.type} settings`} property={property} onChange={(description) => update('description', description)} />
+      {/* What an instance calls the prop and where it lists it (propPresentation.ts), in the interface's language. */}
+      <PropertyPresentationFields property={property} onChange={(description) => update('description', description)} />
       {listFields !== undefined && <PropertyItemFields form={form} frontmatter={frontmatter} fields={listFields} />}
       {/* Visibility: Allowed or Required, or set by conditions on other props (written as unions). A controller's is its Default. */}
       {role.kind !== 'controller' &&

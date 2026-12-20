@@ -12,7 +12,8 @@ import type { ReactNode } from 'react';
 import AutoTextarea from '../../ui/AutoTextarea';
 import { ErrorToast } from '../../ui/ErrorToast';
 import { NoticeToast } from '../../ui/NoticeToast';
-import { useTranslate } from '../../lib/i18n/useTranslate';
+import { useLocale, useTranslate } from '../../lib/i18n/useTranslate';
+import { humanizedPropName } from '../props/propBindings';
 import type { ComponentProperty } from '../../../shared/properties/propertyEditing';
 import { PROPERTY_LIMITS } from '../../../shared/properties/propertyEditing';
 import { NUMBER_DECIMALS_MAX, numberNote } from '../../editor/propDocumentation';
@@ -21,11 +22,15 @@ import {
   legacyTagsOf,
   numberSettingProblem,
   numberSettingsOf,
+  presentationFallback,
+  presentationName,
   tagValue,
   tooltipOf,
   withTag,
   withTooltip,
+  withPresentationName,
   withoutLegacyTags,
+  type PresentationTagName,
   type SettingTagName,
 } from './settingTags';
 
@@ -42,6 +47,48 @@ export function PropertyKindSettings({ property, onChange }: SettingsProps) {
   }
   return undefined;
 }
+
+/**
+ * How the prop is presented on an instance: its label and the section it is listed in, in the language the interface
+ * is in (`@label:de`, `@group:de`). An empty field shows what the instance falls back to: the untagged name, else the
+ * code name in words. The other languages' names are not shown and are kept as written.
+ */
+export function PropertyPresentationFields({ property, onChange }: SettingsProps) {
+  const { locale, translate } = useLocale();
+  const field = (name: PresentationTagName, label: string, placeholder: string) => (
+    <label>
+      {label}
+      <input
+        aria-label={label}
+        placeholder={placeholder}
+        spellCheck={false}
+        maxLength={PRESENTATION_NAME_CHARS_MAX}
+        value={presentationName(property.description, name, locale) ?? ''}
+        onChange={(event) => onChange(withPresentationName(property.description, name, locale, event.target.value))}
+      />
+    </label>
+  );
+  return (
+    <div className="property-settings property-presentation" role="group" aria-label={translate('componentProps.settings.presentation')}>
+      <div className="property-settings-row">
+        {field(
+          'label',
+          translate('componentProps.settings.label'),
+          presentationFallback(property.description, 'label') ??
+            (property.name === '' ? translate('componentProps.settings.labelPlaceholder') : humanizedPropName(property.name)),
+        )}
+        {field(
+          'group',
+          translate('componentProps.settings.section'),
+          presentationFallback(property.description, 'group') ?? translate('componentProps.settings.none'),
+        )}
+      </div>
+    </div>
+  );
+}
+
+// A label is a few words; the field's own bound, well inside the description's.
+const PRESENTATION_NAME_CHARS_MAX = 80;
 
 /** The tooltip: the description's words, without the setting tags the fields above own. */
 // Legacy `@onLabel`/`@offLabel` tags stay as written until the person edits

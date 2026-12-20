@@ -108,6 +108,8 @@ export const messages = {
   'componentProps.settings.decimals': 'दशमलव',
   'componentProps.settings.decimalsHint': 'संख्या कितने दशमलव रखती है: 0 पूर्ण संख्या है, अधिकतम {max}।',
   'componentProps.settings.defaultNote': 'डिफ़ॉल्ट: {note}',
+  'componentProps.settings.label': 'लेबल',
+  'componentProps.settings.labelPlaceholder': 'इंस्टेंस पर दिखने वाला नाम',
   'componentProps.settings.legacyRemove': { one: 'इसे हटाएँ', other: 'इन्हें हटाएँ' },
   'componentProps.settings.legacyTags': {
     one: 'इस दस्तावेज़ में एक अनुपयोगी स्विच लेबल टैग है जिसे कोई नहीं पढ़ता।',
@@ -118,6 +120,8 @@ export const messages = {
   'componentProps.settings.none': 'कोई नहीं',
   'componentProps.settings.numberGroup': 'संख्या सेटिंग',
   'componentProps.settings.numberMalformed': 'कोई संख्या दर्ज करें, या खाली छोड़ें।',
+  'componentProps.settings.presentation': 'लेबल और अनुभाग',
+  'componentProps.settings.section': 'अनुभाग',
   'componentProps.settings.tooltip': 'टूलटिप',
   'componentProps.settings.tooltipPlaceholder': 'बताएँ कि इस प्रॉपर्टी का उपयोग कैसे करें…',
   'componentProps.settings.useControls': 'कंट्रोल का उपयोग करें',

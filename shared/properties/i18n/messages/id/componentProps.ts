@@ -108,6 +108,8 @@ export const messages = {
   'componentProps.settings.decimals': 'Desimal',
   'componentProps.settings.decimalsHint': 'Berapa banyak desimal yang dipertahankan angka: 0 adalah bilangan bulat, maksimal {max}.',
   'componentProps.settings.defaultNote': 'Bawaan: {note}',
+  'componentProps.settings.label': 'Label', // same
+  'componentProps.settings.labelPlaceholder': 'Nama yang tampil pada instance',
   'componentProps.settings.legacyRemove': { other: 'Hapus' },
   'componentProps.settings.legacyTags': {
     other: 'Dokumen ini memiliki tag label sakelar yang tidak terpakai dan tidak dibaca apa pun.',
@@ -117,6 +119,8 @@ export const messages = {
   'componentProps.settings.none': 'Tidak ada',
   'componentProps.settings.numberGroup': 'Pengaturan angka',
   'componentProps.settings.numberMalformed': 'Masukkan angka, atau kosongkan untuk tanpa nilai.',
+  'componentProps.settings.presentation': 'Label dan bagian',
+  'componentProps.settings.section': 'Bagian',
   'componentProps.settings.tooltip': 'Tooltip', // same
   'componentProps.settings.tooltipPlaceholder': 'Jelaskan cara menggunakan properti ini…',
   'componentProps.settings.useControls': 'Gunakan kontrol',

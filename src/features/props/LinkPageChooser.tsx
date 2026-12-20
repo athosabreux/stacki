@@ -5,6 +5,7 @@ import Dropdown, { type DropdownOption } from '../../ui/Dropdown';
 import { CmsIcon, FileIcon } from '../../ui/Icons';
 import { linkChoices, templatesToLoad, type LinkChoice, type LinkEntryLoader, type LinkTemplateState } from './linkEntries';
 import type { LinkPage } from './linkType';
+import { localizedPageOptions } from './localizedLink';
 
 // The link field's Page tab: a searchable menu of the project's pages, with each template page
 // (`/posts/[slug]`) replaced by the entries it renders (linkEntries.ts). Static pages paint at once;
@@ -16,19 +17,26 @@ interface LinkPageChooserProps {
   readonly text: string;
   readonly pages: readonly LinkPage[];
   readonly loadEntries?: LinkEntryLoader | undefined;
+  /** The page path an unset link falls back to: its page's name stands where "Choose a page" would. */
+  readonly fallbackPath?: string | undefined;
   readonly onPick: (route: string) => void;
 }
 
-export default function LinkPageChooser({ text, pages, loadEntries, onPick }: LinkPageChooserProps) {
+export default function LinkPageChooser({ text, pages, loadEntries, fallbackPath, onPick }: LinkPageChooserProps) {
   const translate = useTranslate();
   const states = useTemplateStates(pages, loadEntries);
   const naming = usePageNaming();
   const options = useMemo(() => linkChoices(pages, states, text, translate, naming), [pages, states, text, translate, naming]);
   const loading = [...states.values()].some((state) => state.kind === 'loading');
+  const inherited =
+    fallbackPath === undefined
+      ? undefined
+      : (localizedPageOptions(pages, translate, naming).find((option) => option.value === fallbackPath)?.label ?? fallbackPath);
   return (
     <Dropdown
       value={options.some((option) => option.value === text) ? text : ''}
-      placeholder={translate('props.link.choosePage')}
+      ariaLabel={translate('props.link.type.page')}
+      placeholder={inherited ?? translate('props.link.choosePage')}
       optionLayout="stacked"
       options={options.map(linkChoiceOption)}
       searchable

@@ -222,7 +222,9 @@ const BASE = {
 };
 
 function labelInput() {
-  const label = [...document.querySelectorAll('.prop-label')].find((item) => item.firstChild?.textContent === 'label' || item.textContent === 'label');
+  const label = [...document.querySelectorAll('.prop-label')].find(
+    (item) => item.firstChild?.textContent === 'label' || item.textContent === 'label' || item.closest('label')?.dataset.propName === 'label',
+  );
   assert.ok(label, 'the label field is shown');
   const box = label.closest('.props-field');
   const input = box.querySelector('input, textarea, [data-placeholder]');

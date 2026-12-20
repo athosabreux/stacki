@@ -142,7 +142,9 @@ function mount(component, initial = {}, bindContext = {}) {
 }
 const expr = (value) => ({ type: 'expr', value });
 const field = (name) => {
-  const label = [...document.querySelectorAll('.prop-label')].find((item) => item.firstChild?.textContent === name || item.textContent.startsWith(name));
+  const label = [...document.querySelectorAll('.prop-label')].find(
+    (item) => item.firstChild?.textContent === name || item.textContent.startsWith(name) || item.closest('label')?.dataset.propName === name,
+  );
   assert.ok(label, `a label for ${name}`);
   return label.closest('.props-field');
 };
@@ -194,7 +196,7 @@ test('a component whose Props is Section’s props shows every one of them with 
   assert.ok(field('theme').querySelector('.dd-trigger'));
   assert.deepEqual(
     [...field('fullHeight').querySelectorAll('.bool-seg button')].map((button) => button.textContent.trim()),
-    ['True', 'False'],
+    ['Yes', 'No'],
   );
 });
 

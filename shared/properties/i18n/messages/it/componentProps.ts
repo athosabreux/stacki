@@ -109,6 +109,8 @@ export const messages = {
   'componentProps.settings.decimals': 'Decimali',
   'componentProps.settings.decimalsHint': 'Quanti decimali mantiene il numero: 0 è un numero intero, al massimo {max}.',
   'componentProps.settings.defaultNote': 'Il valore predefinito: {note}',
+  'componentProps.settings.label': 'Etichetta',
+  'componentProps.settings.labelPlaceholder': 'Nome mostrato sulle istanze',
   'componentProps.settings.legacyRemove': { one: 'Rimuovilo', other: 'Rimuovili' },
   'componentProps.settings.legacyTags': {
     one: 'Questo documento ha un tag di etichetta dell’interruttore inutilizzato che nessuno legge.',
@@ -119,6 +121,8 @@ export const messages = {
   'componentProps.settings.none': 'Nessuno',
   'componentProps.settings.numberGroup': 'Impostazioni del numero',
   'componentProps.settings.numberMalformed': 'Inserisci un numero, oppure lascia vuoto per nessuno.',
+  'componentProps.settings.presentation': 'Etichetta e sezione',
+  'componentProps.settings.section': 'Sezione',
   'componentProps.settings.tooltip': 'Tooltip', // same
   'componentProps.settings.tooltipPlaceholder': 'Descrivi come usare questa proprietà…',
   'componentProps.settings.useControls': 'Usa i controlli',

@@ -17,6 +17,7 @@ import PropField from './PropField';
 import { PropFieldExtrasContext } from './propFieldExtras';
 import { useItemFieldExtras } from './listItemTranslations';
 import { PropPreviewContext } from './propPreviewContext';
+import { PropPresentationContext } from './propPresentationContext';
 import type { RichContext } from './RichContent';
 import './listScalar.css';
 
@@ -69,18 +70,20 @@ export default function ListScalarItem(props: ListScalarItemProps) {
     <div className={`list-scalar-item${invalid ? ' is-invalid' : ''}`}>
       {/* No live canvas preview: this field is not a prop of the element, whatever its name. */}
       <PropPreviewContext.Provider value={undefined}>
-        <PropFieldExtrasContext.Provider value={extras}>
-          <PropField
-            nodeKey="item:value"
-            field={
-              props.rich === true && kind === 'text' ? { ...itemRowField(kind, name, declared), doc: '@format richtext' } : itemRowField(kind, name, declared)
-            }
-            value={shown}
-            bindContext={props.bindContext}
-            dataContext={props.dataContext}
-            onChange={write}
-          />
-        </PropFieldExtrasContext.Provider>
+        <PropPresentationContext.Provider value={undefined}>
+          <PropFieldExtrasContext.Provider value={extras}>
+            <PropField
+              nodeKey="item:value"
+              field={
+                props.rich === true && kind === 'text' ? { ...itemRowField(kind, name, declared), doc: '@format richtext' } : itemRowField(kind, name, declared)
+              }
+              value={shown}
+              bindContext={props.bindContext}
+              dataContext={props.dataContext}
+              onChange={write}
+            />
+          </PropFieldExtrasContext.Provider>
+        </PropPresentationContext.Provider>
       </PropPreviewContext.Provider>
     </div>
   );

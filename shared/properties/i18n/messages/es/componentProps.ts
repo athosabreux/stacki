@@ -112,6 +112,8 @@ export const messages = {
   'componentProps.settings.decimals': 'Decimales',
   'componentProps.settings.decimalsHint': 'Cuántos decimales conserva el número: 0 es un entero, como máximo {max}.',
   'componentProps.settings.defaultNote': 'El valor predeterminado: {note}',
+  'componentProps.settings.label': 'Etiqueta',
+  'componentProps.settings.labelPlaceholder': 'Nombre mostrado en las instancias',
   'componentProps.settings.legacyRemove': { one: 'Quitarla', other: 'Quitarlas' },
   'componentProps.settings.legacyTags': {
     one: 'Este documento tiene una etiqueta de interruptor sin usar que nada lee.',
@@ -122,6 +124,8 @@ export const messages = {
   'componentProps.settings.none': 'Ninguno',
   'componentProps.settings.numberGroup': 'Ajustes del número',
   'componentProps.settings.numberMalformed': 'Escribe un número o déjalo vacío para ninguno.',
+  'componentProps.settings.presentation': 'Etiqueta y sección',
+  'componentProps.settings.section': 'Sección',
   'componentProps.settings.tooltip': 'Información emergente',
   'componentProps.settings.tooltipPlaceholder': 'Describe cómo usar esta propiedad…',
   'componentProps.settings.useControls': 'Usar los controles', // review

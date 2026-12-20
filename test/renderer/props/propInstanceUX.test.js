@@ -117,7 +117,9 @@ function mount(schema, initial = {}, policy = 'instance') {
 }
 
 function label(name) {
-  const found = [...document.querySelectorAll('.prop-label')].find((item) => item.firstChild?.textContent === name || item.textContent === name);
+  const found = [...document.querySelectorAll('.prop-label')].find(
+    (item) => item.firstChild?.textContent === name || item.textContent === name || item.closest('label')?.dataset.propName === name,
+  );
   assert.ok(found, `a label for ${name}`);
   return found;
 }

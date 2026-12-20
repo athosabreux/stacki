@@ -60,6 +60,17 @@ export interface PropFieldExtra {
    * stays the prop's value and is drawn as it always is; the text is a field of its own under it.
    */
   readonly translationInside?: PropFieldTranslation | undefined;
+  /**
+   * The prop is a link to a page written as the site's helper call (`localizedPath("/about", locale)`, localizedLink.ts),
+   * and the host read that the call is handed the language of the request: the link field shows it as a Page link.
+   */
+  readonly localizedLink?: PropFieldLocalizedLink | undefined;
+}
+
+/** A link's helper call as the host read it: the code, and whether it is the instance's own value or the component's default. */
+export interface PropFieldLocalizedLink {
+  readonly expression: string;
+  readonly origin: 'value' | 'default';
 }
 
 /** The translation calls a prop's value holds, as its host read them. */

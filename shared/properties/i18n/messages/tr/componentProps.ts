@@ -109,6 +109,8 @@ export const messages = {
   'componentProps.settings.decimals': 'Ondalık basamak',
   'componentProps.settings.decimalsHint': 'Sayının kaç ondalık basamak tuttuğu: 0 tam sayıdır, en fazla {max}.',
   'componentProps.settings.defaultNote': 'Varsayılan: {note}',
+  'componentProps.settings.label': 'Etiket',
+  'componentProps.settings.labelPlaceholder': 'Örneklerde gösterilen ad',
   'componentProps.settings.legacyRemove': { one: 'Kaldır', other: 'Kaldır' },
   'componentProps.settings.legacyTags': {
     one: 'Bu belgede hiçbir şeyin okumadığı kullanılmayan bir anahtar etiketi var.',
@@ -119,6 +121,8 @@ export const messages = {
   'componentProps.settings.none': 'Yok',
   'componentProps.settings.numberGroup': 'Sayı ayarları',
   'componentProps.settings.numberMalformed': 'Bir sayı girin veya yok için boş bırakın.',
+  'componentProps.settings.presentation': 'Etiket ve bölüm',
+  'componentProps.settings.section': 'Bölüm',
   'componentProps.settings.tooltip': 'İpucu',
   'componentProps.settings.tooltipPlaceholder': 'Bu özelliğin nasıl kullanılacağını açıklayın…',
   'componentProps.settings.useControls': 'Denetimleri kullan',
