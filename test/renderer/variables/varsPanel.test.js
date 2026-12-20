@@ -5,7 +5,9 @@
 // Two clicks to see a variable is one too many — opening a stylesheet opens its
 // first group, so the sheet beside the list is never empty while a file is
 // open. The rest is what the list says about each file, which is the only place
-// a stylesheet the panel could not read gets to say so.
+// a stylesheet the panel could not read gets to say so. A file is a collection, named as
+// Webflow names one ("Motion", not "motion.css"), and a file holding only variables an
+// element keeps for itself (`.card { --lift }`) waits for "Show local variables".
 
 const fs = require('fs');
 const os = require('os');
@@ -94,12 +96,12 @@ const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
     });
 
   await render();
-  check('stylesheets are listed', names().join('|') === 'motion.css|other.css|tokens.css', names().join('|'));
+  check('stylesheets are listed by collection name, local-only ones left out', names().join('|') === 'Motion|Tokens', names().join('|'));
   check(
     'with counts that omit private variables',
     all('.cms-collection-count')
       .map((node) => node.textContent)
-      .join('|') === '2 variables|2 variables|4 variables',
+      .join('|') === '2 variables|4 variables',
     all('.cms-collection-count')
       .map((node) => node.textContent)
       .join('|'),
@@ -113,10 +115,10 @@ const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
     await settle(30);
   });
   check('a one-group stylesheet opens straight away', selected?.file.endsWith('motion.css'), JSON.stringify(selected));
-  check('and the list stays where it was', names().join('|') === 'motion.css|other.css|tokens.css', names().join('|'));
+  check('and the list stays where it was', names().join('|') === 'Motion|Tokens', names().join('|'));
   check(
     'with that stylesheet marked as the open one',
-    all('.cms-collection.on').length === 1 && all('.cms-collection.on')[0].textContent.includes('motion.css'),
+    all('.cms-collection.on').length === 1 && all('.cms-collection.on')[0].textContent.includes('Motion'),
     all('.cms-collection')
       .map((node) => node.className)
       .join('|'),
@@ -125,7 +127,7 @@ const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
   // A stylesheet with more than one opens its first group and goes inside.
   await act(async () => {
-    all('.cms-collection')[2].click();
+    all('.cms-collection')[1].click();
     await settle(30);
   });
   check('opening a stylesheet selects its first group', !!selected, JSON.stringify(selected));
@@ -156,8 +158,17 @@ const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
     await settle(30);
   });
   check('backing out closes the sheet', selected === undefined);
-  check('and shows the stylesheets again', names().join('|') === 'motion.css|other.css|tokens.css', names().join('|'));
+  check('and shows the stylesheets again', names().join('|') === 'Motion|Tokens', names().join('|'));
 
+  // Local variables are a click away (remembered per project: localVariables.test.js).
+  const toggle = () => container.querySelector('button[aria-label="Show local variables"]');
+  check('the panel offers to show local variables', toggle()?.getAttribute('aria-pressed') === 'false', toggle()?.outerHTML);
+  await act(async () => {
+    toggle().click();
+    await settle(30);
+  });
+  check('showing them lists the local-only file', names().join('|') === 'Motion|Other|Tokens', names().join('|'));
+  check('and the switch says it is on', toggle()?.getAttribute('aria-pressed') === 'true', toggle()?.outerHTML);
   await act(async () => reactRoot.unmount());
   fs.rmSync(directory, { recursive: true, force: true });
 

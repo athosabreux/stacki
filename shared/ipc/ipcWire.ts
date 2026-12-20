@@ -146,6 +146,9 @@ export type WireValidationResult = {
 export type WireFileModel = {
   readonly rel: string;
   readonly name: string;
+  /** The collection name: `@collection` in the file's top comment, else the file name in words. */
+  readonly title?: string;
+  readonly order?: number;
   readonly groups: ReadonlyArray<WireGroup>;
   readonly error?: string;
   readonly errorRef?: MessageRef | undefined;
@@ -350,6 +353,8 @@ export type WireGroup = {
   readonly columns: ReadonlyArray<WireColumn>;
   readonly blocks: ReadonlyArray<WireBlock>;
   readonly scope?: WireVariableScope;
+  /** Variables only the elements its selector picks read; hidden until the panel shows local variables. */
+  readonly local?: true;
 };
 
 /** Who a `<style>` block's variables reach, and how the block was written. */
@@ -632,6 +637,8 @@ export type WireColumn = {
   readonly selector: string;
   readonly context: ReadonlyArray<string>;
   readonly line: number;
+  /** Set when the column is a `@media` width override of the group's rule: `tablet`, `mobileLandscape`, `mobile`, or `min-…`/`max-…` px. */
+  readonly breakpoint?: string | undefined;
 };
 
 export type WireBlock = {
@@ -780,6 +787,8 @@ export type WireCell = {
   readonly valueEnd: number;
   readonly line: number;
   readonly column: string;
+  /** The breakpoint of a `@media` width column the cell sits in (`tablet`, `min-1280`); absent in the rule's own column. */
+  readonly breakpoint?: string | undefined;
 };
 
 export type WireDefaultRule = {

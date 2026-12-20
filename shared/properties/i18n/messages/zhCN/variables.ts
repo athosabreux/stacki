@@ -3,6 +3,9 @@ import type { CatalogOf } from '../../../../core/i18n/catalog';
 import type { MessageKey } from '../en/variables';
 
 export const messages = {
+  'variables.breakpoint.mobile': '手机',
+  'variables.breakpoint.mobileLandscape': '手机横屏',
+  'variables.breakpoint.tablet': '平板',
   'variables.cell.chooseColor': '为 {name} 选择颜色',
   'variables.cell.editCurve': '编辑 {name} 的曲线',
   'variables.count': { other: '{count} 个变量' },
@@ -58,6 +61,7 @@ export const messages = {
   'variables.panel.allFiles': '所有文件',
   'variables.panel.cssVariables': 'CSS 变量',
   'variables.panel.empty': '在此项目的样式表或 {tag} 标签中未找到 CSS 自定义属性。',
+  'variables.panel.showLocal': '显示局部变量',
   'variables.panel.view': '文件视图',
   'variables.panel.viewList': '列表',
   'variables.panel.viewTree': '树',

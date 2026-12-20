@@ -3,6 +3,9 @@ import type { CatalogOf } from '../../../../core/i18n/catalog';
 import type { MessageKey } from '../en/variables';
 
 export const messages = {
+  'variables.breakpoint.mobile': 'Mobil',
+  'variables.breakpoint.mobileLandscape': 'Mobil yatay',
+  'variables.breakpoint.tablet': 'Tablet',
   'variables.cell.chooseColor': '{name} için rengi seç',
   'variables.cell.editCurve': '{name} için eğriyi düzenle',
   'variables.count': { one: '1 değişken', other: '{count} değişken' },
@@ -58,6 +61,7 @@ export const messages = {
   'variables.panel.allFiles': 'Tüm dosyalar',
   'variables.panel.cssVariables': 'CSS değişkenleri',
   'variables.panel.empty': 'Bu projenin stil sayfalarında veya {tag} etiketlerinde CSS özel özelliği bulunamadı.',
+  'variables.panel.showLocal': 'Yerel değişkenleri göster',
   'variables.panel.view': 'Dosya görünümü',
   'variables.panel.viewList': 'Liste',
   'variables.panel.viewTree': 'Ağaç',

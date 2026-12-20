@@ -3,6 +3,9 @@ import type { CatalogOf } from '../../../../core/i18n/catalog';
 import type { MessageKey } from '../en/variables';
 
 export const messages = {
+  'variables.breakpoint.mobile': 'मोबाइल',
+  'variables.breakpoint.mobileLandscape': 'मोबाइल लैंडस्केप',
+  'variables.breakpoint.tablet': 'टैबलेट',
   'variables.cell.chooseColor': '{name} के लिए रंग चुनें',
   'variables.cell.editCurve': '{name} के लिए कर्व संपादित करें',
   'variables.count': { one: '1 वेरिएबल', other: '{count} वेरिएबल' },
@@ -58,6 +61,7 @@ export const messages = {
   'variables.panel.allFiles': 'सभी फ़ाइलें',
   'variables.panel.cssVariables': 'CSS वेरिएबल',
   'variables.panel.empty': 'इस प्रोजेक्ट की स्टाइलशीट या {tag} टैग में कोई CSS कस्टम प्रॉपर्टी नहीं मिली।',
+  'variables.panel.showLocal': 'स्थानीय वेरिएबल दिखाएँ',
   'variables.panel.view': 'फ़ाइल दृश्य',
   'variables.panel.viewList': 'सूची',
   'variables.panel.viewTree': 'ट्री',

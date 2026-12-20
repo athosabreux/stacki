@@ -3,6 +3,9 @@ import type { CatalogOf } from '../../../../core/i18n/catalog';
 import type { MessageKey } from '../en/variables';
 
 export const messages = {
+  'variables.breakpoint.mobile': 'モバイル',
+  'variables.breakpoint.mobileLandscape': 'モバイル（横向き）',
+  'variables.breakpoint.tablet': 'タブレット',
   'variables.cell.chooseColor': '{name} のカラーを選択',
   'variables.cell.editCurve': '{name} のカーブを編集',
   'variables.count': { other: '{count} 個の変数' },
@@ -58,6 +61,7 @@ export const messages = {
   'variables.panel.allFiles': 'すべてのファイル',
   'variables.panel.cssVariables': 'CSS 変数',
   'variables.panel.empty': 'このプロジェクトのスタイルシートや {tag} タグに CSS カスタムプロパティが見つかりません。',
+  'variables.panel.showLocal': 'ローカル変数を表示',
   'variables.panel.view': 'ファイルの表示',
   'variables.panel.viewList': 'リスト',
   'variables.panel.viewTree': 'ツリー',

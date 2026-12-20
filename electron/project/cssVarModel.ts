@@ -11,6 +11,7 @@ import { labelForRule, commonStem, namesOf, groupRules, findFamilies, prefixSect
 import { shortLabel } from '../../shared/properties/variableGroups';
 import { resolveValue, colorOf, isUncomputableColor, kindOf, type ValueLookup } from './cssVarValues';
 import { astroSourcesSliced, isAstroFile, readAstroVariables, relativeTo, type VariableScope } from './cssVarRegions';
+import { breakpointOf, collectionOf, distinctTitles, inCollectionOrder, isLocalRule, modeLabels, type Breakpoint } from './cssVarCollections';
 
 export interface Column {
   readonly id: string;
@@ -18,6 +19,8 @@ export interface Column {
   readonly selector: string;
   readonly context: readonly string[];
   readonly line: number;
+  /** Set on a column that is a `@media` width override of the group's rule, shown beside it (cssVarCollections.ts). */
+  readonly breakpoint?: Breakpoint['id'];
 }
 
 export interface Cell {
@@ -29,6 +32,8 @@ export interface Cell {
   readonly valueEnd: number;
   readonly line: number;
   readonly column: string;
+  /** The breakpoint of the column it is in, when that column is a `@media` override (its rule is not the group's own). */
+  readonly breakpoint?: Breakpoint['id'];
 }
 
 export interface Row {
@@ -56,11 +61,17 @@ export interface Group {
   readonly blocks: Block[];
   /** Who a `<style>` block's variables reach; absent for a stylesheet's, which are project CSS. */
   readonly scope?: VariableScope;
+  /** Variables only the elements its selector picks read (`.hero { --hero-width }`); the panel hides them until asked. */
+  readonly local?: true;
 }
 
 export interface FileModel {
   readonly rel: string;
   readonly name: string;
+  /** The collection name the panel shows: `@collection` in the file's top comment, else the file name in words. */
+  readonly title: string;
+  /** `@order` in that comment: where the collection sorts. */
+  readonly order?: number;
   readonly groups: Group[];
   readonly error?: string;
   /** The reference the panel translates `error` from; absent for text received from elsewhere. */
@@ -77,9 +88,11 @@ export interface TaggedVar extends VarEntry {
 
 export function buildGroup(members: readonly Rule[], file: string): Group {
   assert(members.length > 0, 'buildGroup: a group has at least one rule');
+  // Modes are named as Webflow names them ("Base", "Dark"), where every rule says which mode it is.
+  const modes = members.length > 1 ? modeLabels(members) : undefined;
   const columns = members.map((rule, index) => ({
     id: `${index}`,
-    label: labelForRule(rule),
+    label: modes?.[index] ?? labelForRule(rule),
     selector: rule.selector,
     context: rule.context,
     line: rule.line,
@@ -95,7 +108,11 @@ export function buildGroup(members: readonly Rule[], file: string): Group {
   });
 
   if (members.length > 1) {
-    return modesGroup(columns, byName, file);
+    const group = modesGroup(columns, byName, file, members);
+    // The group is still named for what the rules share ("Color mode"), not for its first mode.
+    const named = members.map(labelForRule);
+    const label = commonStem(named) || (named[0] ?? group.label);
+    return { ...group, label, ...localOf(members) };
   }
   // One rule: comments are headings, and the names inside each heading may form
   // tables of their own.
@@ -104,13 +121,33 @@ export function buildGroup(members: readonly Rule[], file: string): Group {
     return { kind: 'single', label: '', columns, blocks: [] };
   }
   const blocks = commentSections(rule).flatMap((section) => sectionBlocks(section, rule, byName[0], file));
-  return { kind: 'single', label: labelForRule(rule), columns, blocks };
+  return { kind: 'single', label: labelForRule(rule), columns, blocks, ...localOf(members) };
+}
+
+// A group is local when every one of its rules is (cssVarCollections.ts): one root or mode rule makes it the page's.
+function localOf(members: readonly Rule[]): { readonly local?: true } {
+  return members.every(isLocalRule) ? { local: true } : {};
 }
 
 // Several rules declaring the same names: the columns are the modes, so the names are the rows.
-// Sub-sections come from shared prefixes.
-export function modesGroup(columns: Column[], byName: readonly Map<string, TaggedVar>[], file: string): Group {
+// Sub-sections are the rules' comment headings where they have any, as in a one-rule file; else shared prefixes.
+export function modesGroup(columns: Column[], byName: readonly Map<string, TaggedVar>[], file: string, rules: readonly Rule[] = []): Group {
   const cellsFor = (name: string): (Cell | undefined)[] => byName.map((map, index) => cellFor(map, name, file, columns[index]?.id ?? ''));
+  const headed = modeSections(rules);
+  if (headed !== undefined) {
+    return {
+      kind: 'modes',
+      label: commonStem(columns.map((column) => column.label)) || (columns[0]?.label ?? ''),
+      columns,
+      // A heading here is the same comment in several rules, so it is shown, not renamed in one of them.
+      blocks: headed.map((section) => ({
+        kind: 'rows',
+        title: section.title,
+        rows: section.names.map((name) => ({ label: shortLabel(name), name, cells: cellsFor(name) })),
+        ...descriptionOf(section),
+      })),
+    };
+  }
   const names: string[] = [];
   for (const map of byName) {
     for (const name of map.keys()) {
@@ -146,6 +183,33 @@ export function modesGroup(columns: Column[], byName: readonly Map<string, Tagge
     columns,
     blocks,
   };
+}
+
+// The comment headings of several rules that are modes of one another, merged by title in the order the rules
+// give them: a heading the dark rule repeats is one heading, and a name only the dark rule declares joins the
+// heading it sits under there. Undefined when no rule has a heading, so the prefixes are the sections as before.
+function modeSections(rules: readonly Rule[]): CommentSection[] | undefined {
+  const all = rules.map(commentSections);
+  if (!all.some((sections) => sections.some((section) => section.title !== undefined))) {
+    return undefined;
+  }
+  const merged: CommentSection[] = [];
+  const placed = new Set<string>();
+  for (const sections of all) {
+    for (const section of sections) {
+      const fresh = section.names.filter((name) => !placed.has(name));
+      for (const name of fresh) {
+        placed.add(name);
+      }
+      const same = merged.find((candidate) => candidate.title === section.title);
+      if (same === undefined) {
+        merged.push({ title: section.title, ...descriptionOf(section), names: fresh });
+      } else {
+        same.names.push(...fresh);
+      }
+    }
+  }
+  return merged.filter((section) => section.names.length > 0);
 }
 
 // The names under one comment heading of a rule, with the heading's span in the file.
@@ -245,6 +309,110 @@ export function sectionBlocks(section: CommentSection, rule: Rule, map: Map<stri
   return blocks;
 }
 
+/**
+ * A stylesheet's groups, with each `@media` width rule that only redefines names of a one-rule group (the same
+ * selector, outside any at-rule) shown as that group's breakpoint column ("Tablet") instead of as a group of its own,
+ * the way Webflow shows a variable's value per breakpoint. A width rule that declares a name the group has not, or
+ * one the group shows in a family table, stays a group of its own.
+ */
+export function withBreakpoints(sets: readonly Rule[][], file: string): Group[] {
+  const built = sets.map((members) => buildGroup(members, file));
+  const overrides = new Map<number, { readonly rule: Rule; readonly breakpoint: Breakpoint }[]>();
+  const absorbed = new Set<number>();
+  sets.forEach((members, index) => {
+    const [rule, ...more] = members;
+    const breakpoint = rule === undefined || more.length > 0 ? undefined : breakpointOf(rule.context);
+    if (rule === undefined || breakpoint === undefined) {
+      return;
+    }
+    const target = sets.findIndex((candidate, at) => {
+      const [base, ...others] = candidate;
+      return others.length === 0 && base !== undefined && base.context.length === 0 && sameSelectors(base, rule) && listsAll(built[at], namesOf(rule));
+    });
+    if (target === -1) {
+      return;
+    }
+    const known = overrides.get(target) ?? [];
+    // Two rules for one breakpoint would be two columns of one name; the second stays a group of its own.
+    if (known.some((entry) => entry.breakpoint.id === breakpoint.id)) {
+      return;
+    }
+    overrides.set(target, [...known, { rule, breakpoint }]);
+    absorbed.add(index);
+  });
+  assert(absorbed.size === [...overrides.values()].reduce((sum, list) => sum + list.length, 0), 'Each absorbed rule is one column');
+  return built.flatMap((group, index) => {
+    if (absorbed.has(index)) {
+      return [];
+    }
+    const extra = overrides.get(index);
+    return [extra === undefined ? group : withBreakpointColumns(group, extra, file)];
+  });
+}
+
+// The base group with a column per breakpoint, widest screen first, and a cell in it for every name the breakpoint redefines.
+function withBreakpointColumns(group: Group, overrides: readonly { readonly rule: Rule; readonly breakpoint: Breakpoint }[], file: string): Group {
+  const sorted = [...overrides].sort((left, right) => left.breakpoint.rank - right.breakpoint.rank);
+  const extra = sorted.map(({ rule, breakpoint }) => {
+    const map = new Map<string, TaggedVar>();
+    for (const entry of rule.entries) {
+      if (entry.kind === 'var') {
+        map.set(entry.name, { ...entry, selector: rule.selector });
+      }
+    }
+    // The at-rule is the column's id: unique in the file, so a cell finds its own column (liveVariableEdits.ts).
+    const column: Column = {
+      id: rule.context.join(' '),
+      label: breakpoint.label,
+      selector: rule.selector,
+      context: rule.context,
+      line: rule.line,
+      breakpoint: breakpoint.id,
+    };
+    return { column, map };
+  });
+  const base = group.columns[0];
+  assert(base !== undefined, 'A one-rule group has its column');
+  return {
+    ...group,
+    columns: [{ ...base, label: 'Base' }, ...extra.map((entry) => entry.column)],
+    blocks: group.blocks.map((block) =>
+      block.kind === 'matrix'
+        ? block
+        : {
+            ...block,
+            rows: block.rows.map((row) => ({
+              ...row,
+              cells: [
+                ...row.cells,
+                ...extra.map(({ column, map }) => {
+                  const cell = row.name === undefined ? undefined : cellFor(map, row.name, file, column.id);
+                  return cell === undefined || column.breakpoint === undefined ? undefined : { ...cell, breakpoint: column.breakpoint };
+                }),
+              ],
+            })),
+          },
+    ),
+  };
+}
+
+function sameSelectors(left: Rule, right: Rule): boolean {
+  const key = (rule: Rule) =>
+    [...(rule.selectors.length > 0 ? rule.selectors : [rule.selector])]
+      .map((selector) => selector.replace(/\s+/g, ' ').trim())
+      .sort()
+      .join(',');
+  return key(left) === key(right);
+}
+
+// Whether every name is a row of its own in the group's lists (not a column of a family table).
+function listsAll(group: Group | undefined, names: readonly string[]): boolean {
+  const listed = new Set(
+    group?.blocks.flatMap((block) => (block.kind === 'rows' ? block.rows.flatMap((row) => (row.name === undefined ? [] : [row.name])) : [])),
+  );
+  return names.length > 0 && names.every((name) => listed.has(name));
+}
+
 // A heading's description as a field to spread in, or nothing when it has none.
 function descriptionOf(section: CommentSection): { readonly description?: string } {
   return section.description === undefined ? {} : { description: section.description };
@@ -331,22 +499,32 @@ export function* variablesSliced(projectPath: string): SlicedWork<VariablesModel
       rules = readDeclarations(text);
     } catch (error: unknown) {
       const parseFailure = described('variables.error.parse', { detail: error instanceof Error ? error.message : String(error) });
-      files.push({ rel, name: path.basename(abs), error: parseFailure.message, errorRef: parseFailure.messageRef, groups: [] });
+      files.push({
+        rel,
+        name: path.basename(abs),
+        ...collectionOf(text, path.basename(abs)),
+        error: parseFailure.message,
+        errorRef: parseFailure.messageRef,
+        groups: [],
+      });
       continue;
     }
     if (!rules.length) {
       continue;
     }
-    const groups = groupRules(rules).map((members) => buildGroup(members, rel));
+    const groups = withBreakpoints(groupRules(rules), rel);
     files.push({
       rel,
       name: path.basename(abs),
+      ...collectionOf(text, path.basename(abs)),
       groups,
       declarations: rules,
       count: rules.reduce((sum, rule) => sum + namesOf(rule).length, 0),
     });
   }
-  files.push(...(yield* readAstroFiles(projectPath)));
+  const ordered = distinctTitles(inCollectionOrder(files));
+  files.length = 0;
+  files.push(...ordered, ...(yield* readAstroFiles(projectPath)));
   // Values reference each other across files as freely as within one, so the
   // map every value is resolved against is the project's, not the file's.
   const map = new Map<string, string>();
@@ -406,12 +584,20 @@ function* readAstroFiles(projectPath: string): SlicedWork<FileModel[]> {
     if (read.kind === 'error') {
       // A reference from the reader already names the whole sentence; one without it is wrapped as the English always was.
       const parseFailure = described('variables.error.parse', { detail: read.message });
-      files.push({ rel, name, error: parseFailure.message, errorRef: read.messageRef ?? parseFailure.messageRef, groups: [] });
+      files.push({ rel, name, title: name, error: parseFailure.message, errorRef: read.messageRef ?? parseFailure.messageRef, groups: [] });
     } else if (read.kind === 'rules') {
       const rules = read.sections.flatMap((section) => section.rules);
       assert(rules.length > 0, 'readAstroFiles: a read with sections holds rules');
-      const groups = read.sections.flatMap((section) => groupRules(section.rules).map((members) => ({ ...buildGroup(members, rel), scope: section.scope })));
-      files.push({ rel, name, groups, declarations: rules, count: rules.reduce((sum, rule) => sum + namesOf(rule).length, 0) });
+      // A `<style>` block is listed only where its page or component is open (variablePlace.ts), so its element
+      // variables are that page's own and never hidden as local.
+      const groups = read.sections.flatMap((section) =>
+        groupRules(section.rules).map((members) => {
+          const built = buildGroup(members, rel);
+          return { kind: built.kind, label: built.label, columns: built.columns, blocks: built.blocks, scope: section.scope };
+        }),
+      );
+      // A page's or component's styles are named by its path: two pages are often both `index.astro`.
+      files.push({ rel, name, title: name, groups, declarations: rules, count: rules.reduce((sum, rule) => sum + namesOf(rule).length, 0) });
     }
   }
   return files;

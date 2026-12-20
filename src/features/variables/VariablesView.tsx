@@ -456,6 +456,10 @@ function useVariableAdd(model: VariableModel, writeWithUndo: VariableHistory) {
         readonly after: string;
       }> = [];
       columns.forEach((column, index) => {
+        // A breakpoint column is an override in a `@media` rule: a new variable is the rule's own, never overridden as it is made.
+        if (column.breakpoint !== undefined) {
+          return;
+        }
         const anchor =
           last?.cells[index] ||
           block.rows

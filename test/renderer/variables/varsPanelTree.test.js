@@ -121,7 +121,7 @@ function writeFiles(directory, files) {
 
   // A flat project: today's panel, exactly.
   await render();
-  check('a flat project lists its stylesheets', names().join('|') === 'motion.css|tokens.css', names().join('|'));
+  check('a flat project lists its stylesheets', names().join('|') === 'Motion|Tokens', names().join('|'));
   check('with no switch', toggle() === null);
   check('and no header actions at all', container.querySelector('.panel-header-actions') === null);
   check('and no folder rows', all('.variable-tree-folder').length === 0);
@@ -129,7 +129,7 @@ function writeFiles(directory, files) {
   // A nested project: the switch, on the list by default.
   project = nested;
   await remount();
-  check('a nested project starts on the list', names().join('|') === 'fade.css|global.css|mask.css', names().join('|'));
+  check('a nested project starts on the list', names().join('|') === 'Fade|Global|Mask', names().join('|'));
   check('with the switch in the header', toggle() !== null && container.querySelector('.panel-header-actions .variable-view-toggle') !== null);
   check('named for its two views', segment('List') !== undefined && segment('Tree') !== undefined);
   check('and no native tooltip on it', all('.variable-view-toggle [title]').length === 0);
@@ -137,7 +137,7 @@ function writeFiles(directory, files) {
   await click(segment('Tree'));
   check(
     'the tree starts below the shared folders, subfolders first, all open when small',
-    names().join('|') === 'animations|fade.css|mask|mask.css|global.css',
+    names().join('|') === 'animations|Fade|mask|Mask|Global',
     names().join('|'),
   );
   check(
@@ -151,50 +151,50 @@ function writeFiles(directory, files) {
   );
   check(
     'a nested file is indented past a root file',
-    parseFloat(rowNamed('fade.css')?.style.paddingInlineStart) > parseFloat(rowNamed('global.css')?.style.paddingInlineStart),
+    parseFloat(rowNamed('Fade')?.style.paddingInlineStart) > parseFloat(rowNamed('Global')?.style.paddingInlineStart),
   );
   check('the choice is remembered', (localStorage.getItem('stacki.variablesPanel.view') ?? '').includes('"tree"'));
 
   await click(rowNamed('animations'));
-  check('closing a folder hides its files', !names().includes('fade.css'), names().join('|'));
+  check('closing a folder hides its files', !names().includes('Fade'), names().join('|'));
   check('and keeps its row', rowNamed('animations')?.dataset.open === 'false');
 
   // Selecting a one-group file in the tree is what it is in the list.
-  await click(rowNamed('mask.css'));
+  await click(rowNamed('Mask'));
   check('a one-group file is selected from the tree', selected?.file === 'src/styles/mask/mask.css', JSON.stringify(selected));
-  check('and marked as the open one', rowNamed('mask.css')?.classList.contains('on'));
+  check('and marked as the open one', rowNamed('Mask')?.classList.contains('on'));
 
   // A file selected elsewhere has its folder opened.
   await act(async () => {
     select({ file: 'src/styles/animations/fade.css', index: 0 });
   });
-  check('selecting a file opens its folder', names().includes('fade.css') && rowNamed('animations')?.dataset.open === 'true', names().join('|'));
+  check('selecting a file opens its folder', names().includes('Fade') && rowNamed('animations')?.dataset.open === 'true', names().join('|'));
 
   // Opening a many-group file and coming back keeps the folders as they were.
   await click(rowNamed('mask'));
-  check('the mask folder is closed', !names().includes('mask.css'), names().join('|'));
-  await click(rowNamed('global.css'));
+  check('the mask folder is closed', !names().includes('Mask'), names().join('|'));
+  await click(rowNamed('Global'));
   check(
     'a many-group file opens from the tree',
-    selected?.file === 'src/styles/global.css' && container.querySelector('.panel-header h2')?.textContent === 'global.css',
+    selected?.file === 'src/styles/global.css' && container.querySelector('.panel-header h2')?.textContent === 'Global',
   );
   check('and its view has no switch', toggle() === null);
   await click(container.querySelector('.panel-header-back'));
   check('backing out returns to the tree', all('.variable-tree-folder').length === 2, names().join('|'));
-  check('with the folders as they were', !names().includes('mask.css') && names().includes('fade.css'), names().join('|'));
+  check('with the folders as they were', !names().includes('Mask') && names().includes('Fade'), names().join('|'));
 
   // Reopening the panel draws the remembered tree in its first frame.
   await remount();
   check('the panel reopens on the tree', all('.variable-tree-folder').length === 2, names().join('|'));
 
   await click(segment('List'));
-  check('the list is one click back', names().join('|') === 'fade.css|global.css|mask.css' && all('.variable-tree-folder').length === 0, names().join('|'));
+  check('the list is one click back', names().join('|') === 'Fade|Global|Mask' && all('.variable-tree-folder').length === 0, names().join('|'));
 
   // A remembered tree for a project that no longer spans folders falls back to the list.
   localStorage.setItem('stacki.variablesPanel.view', JSON.stringify([[flat, 'tree']]));
   project = flat;
   await remount();
-  check('a tree that no longer applies falls back to the list', names().join('|') === 'motion.css|tokens.css', names().join('|'));
+  check('a tree that no longer applies falls back to the list', names().join('|') === 'Motion|Tokens', names().join('|'));
   check('with no switch', toggle() === null);
 
   await act(async () => reactRoot.unmount());

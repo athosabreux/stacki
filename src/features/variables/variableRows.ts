@@ -69,7 +69,10 @@ export function movesForDrop(slots: readonly VariableSlot[], from: number, to: n
   if (landing?.kind === 'row' && landing.row === source.row) {
     return [];
   }
-  return source.row.cells.flatMap((cell, index) => (cell ? [moveToSlot(cell, index, landing)] : []));
+  // A breakpoint cell is the same name in a `@media` rule: the file finds a declaration by its selector, which the
+  // rule outside the `@media` shares, so moving it too would move the rule's own line a second time. The row moves
+  // in the rule it belongs to; the override stays where it is.
+  return source.row.cells.flatMap((cell, index) => (cell && cell.breakpoint === undefined ? [moveToSlot(cell, index, landing)] : []));
 }
 
 export function stemOf(block: VariableBlock): string {

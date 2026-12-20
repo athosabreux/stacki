@@ -331,7 +331,7 @@ if (!fs.existsSync(path.join(source, 'src', 'styles'))) {
   check('the themes are one group', !!theme);
   check(
     'with a column per theme',
-    theme && theme.columns.map((column) => column.label).join() === 'Theme light,Theme dark,Theme brand',
+    theme && theme.columns.map((column) => column.label).join() === 'Light,Dark,Brand',
     JSON.stringify(theme && theme.columns.map((column) => column.label)),
   );
   check('the light column is named after its class, not :root', theme?.columns[0]?.selector?.startsWith(':root'), theme?.columns[0]?.selector);

@@ -14,6 +14,7 @@ import MoreMenu from '../../ui/MoreMenu';
 import VariableTypeIcon from './VariableTypeIcon';
 import VariableNameCell, { VariableVisibilityButton, type VariableVisibilityControl } from './VariableNameCell';
 import { useTranslate } from '../../lib/i18n/useTranslate';
+import type { Translator } from '../../lib/i18n/localeContext';
 import { PencilIcon, CopyIcon, TrashIcon, DragIcon, PlusIcon } from '../../ui/Icons';
 import { CodeInline } from '../../ui/CodeBlock';
 import { labelParts, labelPlainText } from '../../../shared/page/commentLabel';
@@ -543,7 +544,7 @@ function SheetHeader({ state }: { readonly state: ReturnType<typeof useSheet> })
           <div className="vars-row is-head" style={{ gridTemplateColumns: valueTracks(group.columns.length) }}>
             {group.columns.map((column) => (
               <div key={column.id} className="vars-head" data-tooltip={column.selector || column.label}>
-                {single && group.kind === 'single' ? translate('variables.head.value') : column.label}
+                {single && group.kind === 'single' ? translate('variables.head.value') : columnLabel(column, translate)}
               </div>
             ))}
           </div>
@@ -711,7 +712,7 @@ function TableScrollHead({ state }: { readonly state: ReturnType<typeof useVaria
         <div className="vars-row is-head" style={{ gridTemplateColumns: valueTemplate }}>
           {columns.map((column) => (
             <div key={column.id} className="vars-head" data-tooltip={column.selector || column.label}>
-              {single && group.kind === 'single' ? translate('variables.head.value') : column.label}
+              {single && group.kind === 'single' ? translate('variables.head.value') : columnLabel(column, translate)}
             </div>
           ))}
         </div>
@@ -768,4 +769,15 @@ function ValueCellHost(props: {
       </span>
     </div>
   );
+}
+
+// A column's heading: a Webflow breakpoint in the panel's language ("Tablet"), any other column as the scan named it.
+const BREAKPOINT_LABELS = {
+  tablet: 'variables.breakpoint.tablet',
+  mobileLandscape: 'variables.breakpoint.mobileLandscape',
+  mobile: 'variables.breakpoint.mobile',
+} as const;
+function columnLabel(column: WireColumn, translate: Translator): string {
+  const key = Object.entries(BREAKPOINT_LABELS).find(([id]) => id === column.breakpoint)?.[1];
+  return key === undefined ? column.label : translate(key);
 }

@@ -3,6 +3,9 @@ import type { CatalogOf } from '../../../../core/i18n/catalog';
 import type { MessageKey } from '../en/variables';
 
 export const messages = {
+  'variables.breakpoint.mobile': 'Mobile',
+  'variables.breakpoint.mobileLandscape': 'Mobile orizzontale',
+  'variables.breakpoint.tablet': 'Tablet',
   'variables.cell.chooseColor': 'Scegli il colore per {name}',
   'variables.cell.editCurve': 'Modifica la curva per {name}',
   'variables.count': { one: '1 variabile', other: '{count} variabili' },
@@ -59,6 +62,7 @@ export const messages = {
   'variables.panel.allFiles': 'Tutti i file',
   'variables.panel.cssVariables': 'Variabili CSS',
   'variables.panel.empty': 'Nessuna proprietà personalizzata CSS trovata nei fogli di stile di questo progetto o nei tag {tag}.',
+  'variables.panel.showLocal': 'Mostra variabili locali',
   'variables.panel.view': 'Vista dei file',
   'variables.panel.viewList': 'Elenco',
   'variables.panel.viewTree': 'Albero',

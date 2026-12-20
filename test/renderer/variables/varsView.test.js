@@ -855,7 +855,7 @@ const STYLESHEET = `/* =========================================================
 
   // --- the theme group: modes as columns ------------------------------------
   await show(1);
-  check('the modes are columns', texts('.vars-head').slice(0, 3).join('|') === 'Name|Theme light|Theme dark', texts('.vars-head').join('|'));
+  check('the modes are columns', texts('.vars-head').slice(0, 3).join('|') === 'Name|Light|Dark', texts('.vars-head').join('|'));
   check('and the heading is written once, not per section', texts('.vars-head').filter((text) => text === 'Name').length === 1, texts('.vars-head').join('|'));
   check('a name is one row across them', rowNames().includes('background'), rowNames().join('|'));
   check(

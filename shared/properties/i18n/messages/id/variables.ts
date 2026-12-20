@@ -3,6 +3,9 @@ import type { CatalogOf } from '../../../../core/i18n/catalog';
 import type { MessageKey } from '../en/variables';
 
 export const messages = {
+  'variables.breakpoint.mobile': 'Seluler',
+  'variables.breakpoint.mobileLandscape': 'Seluler lanskap',
+  'variables.breakpoint.tablet': 'Tablet',
   'variables.cell.chooseColor': 'Pilih warna untuk {name}',
   'variables.cell.editCurve': 'Ubah kurva untuk {name}',
   'variables.count': { other: '{count} variabel' },
@@ -58,6 +61,7 @@ export const messages = {
   'variables.panel.allFiles': 'Semua file',
   'variables.panel.cssVariables': 'Variabel CSS',
   'variables.panel.empty': 'Tidak ada properti kustom CSS di stylesheet atau tag {tag} proyek ini.',
+  'variables.panel.showLocal': 'Tampilkan variabel lokal',
   'variables.panel.view': 'Tampilan file',
   'variables.panel.viewList': 'Daftar',
   'variables.panel.viewTree': 'Pohon',

@@ -3,6 +3,9 @@
 import type { CatalogOf } from '../../../../core/i18n/catalog';
 
 export const messages = {
+  'variables.breakpoint.mobile': 'Mobile',
+  'variables.breakpoint.mobileLandscape': 'Mobile landscape',
+  'variables.breakpoint.tablet': 'Tablet',
   'variables.cell.chooseColor': 'Choose the color for {name}',
   'variables.cell.editCurve': 'Edit the curve for {name}',
   'variables.count': { one: '1 variable', other: '{count} variables' },
@@ -58,6 +61,7 @@ export const messages = {
   'variables.panel.allFiles': 'All files',
   'variables.panel.cssVariables': 'CSS variables',
   'variables.panel.empty': 'No CSS custom properties found in this project’s stylesheets or {tag} tags.',
+  'variables.panel.showLocal': 'Show local variables',
   'variables.panel.view': 'File view',
   'variables.panel.viewList': 'List',
   'variables.panel.viewTree': 'Tree',

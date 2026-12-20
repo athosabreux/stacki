@@ -3,6 +3,9 @@ import type { CatalogOf } from '../../../../core/i18n/catalog';
 import type { MessageKey } from '../en/variables';
 
 export const messages = {
+  'variables.breakpoint.mobile': '모바일',
+  'variables.breakpoint.mobileLandscape': '모바일 가로',
+  'variables.breakpoint.tablet': '태블릿',
   'variables.cell.chooseColor': '{name}의 색상 선택',
   'variables.cell.editCurve': '{name}의 커브 편집',
   'variables.count': { other: '변수 {count}개' },
@@ -58,6 +61,7 @@ export const messages = {
   'variables.panel.allFiles': '모든 파일',
   'variables.panel.cssVariables': 'CSS 변수',
   'variables.panel.empty': '이 프로젝트의 스타일시트나 {tag} 태그에서 CSS 사용자 정의 속성을 찾을 수 없습니다.',
+  'variables.panel.showLocal': '로컬 변수 표시',
   'variables.panel.view': '파일 보기',
   'variables.panel.viewList': '목록',
   'variables.panel.viewTree': '트리',

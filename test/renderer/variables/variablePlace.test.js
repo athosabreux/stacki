@@ -95,13 +95,13 @@ async function checkPanel() {
       await settle(40);
     });
   await show('src/pages/a.astro', undefined);
-  assert.deepEqual(names(), ['base.css', 'layouts/Base.astro', 'pages/a.astro'], 'on page A: globals and A, not B, not the component');
+  assert.deepEqual(names(), ['Base', 'layouts/Base.astro', 'pages/a.astro'], 'on page A: globals and A, not B, not the component');
   await show('src/pages/b.astro', undefined);
-  assert.deepEqual(names(), ['base.css', 'layouts/Base.astro', 'pages/b.astro'], 'on page B: B replaces A');
+  assert.deepEqual(names(), ['Base', 'layouts/Base.astro', 'pages/b.astro'], 'on page B: B replaces A');
   await show('src/components/Card.astro', 'src/pages/a.astro');
-  assert.deepEqual(names(), ['base.css', 'components/Card.astro', 'layouts/Base.astro'], 'inside the component: its own, and not the page it is shown on');
+  assert.deepEqual(names(), ['Base', 'components/Card.astro', 'layouts/Base.astro'], 'inside the component: its own, and not the page it is shown on');
   await show(undefined, undefined);
-  assert.deepEqual(names(), ['base.css', 'layouts/Base.astro'], 'with nothing open, only what reaches every page');
+  assert.deepEqual(names(), ['Base', 'layouts/Base.astro'], 'with nothing open, only what reaches every page');
   await act(async () => root.unmount());
 }
 
@@ -118,7 +118,7 @@ async function checkPicker() {
   globalThis.window = {
     avb: {
       cssVariables: async (project) => cssVars.readVariables(project),
-      listStyleFiles: async () => ({ files: [{ rel: 'src/styles/base.css', name: 'base.css', path: path.join(directory, 'src/styles/base.css'), size: 1 }] }),
+      listStyleFiles: async () => ({ files: [{ rel: 'src/styles/base.css', name: 'Base', path: path.join(directory, 'src/styles/base.css'), size: 1 }] }),
       listAstroStyleFiles: async () => ({ files: [] }),
       readStyleFile: async (file) => ({ css: fs.readFileSync(file, 'utf8') }),
       onCssChanged: () => () => {},

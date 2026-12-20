@@ -3,6 +3,9 @@ import type { CatalogOf } from '../../../../core/i18n/catalog';
 import type { MessageKey } from '../en/variables';
 
 export const messages = {
+  'variables.breakpoint.mobile': 'נייד',
+  'variables.breakpoint.mobileLandscape': 'נייד לרוחב',
+  'variables.breakpoint.tablet': 'טאבלט',
   'variables.cell.chooseColor': 'בחירת הצבע עבור {name}',
   'variables.cell.editCurve': 'עריכת העקומה של {name}',
   'variables.count': { one: 'משתנה אחד', two: 'שני משתנים', other: '{count} משתנים' },
@@ -58,6 +61,7 @@ export const messages = {
   'variables.panel.allFiles': 'כל הקבצים',
   'variables.panel.cssVariables': 'משתני CSS',
   'variables.panel.empty': 'לא נמצאו CSS custom properties בגיליונות הסגנונות של הפרויקט או בתגיות {tag}.',
+  'variables.panel.showLocal': 'הצגת משתנים מקומיים',
   'variables.panel.view': 'תצוגת קבצים',
   'variables.panel.viewList': 'רשימה',
   'variables.panel.viewTree': 'עץ',

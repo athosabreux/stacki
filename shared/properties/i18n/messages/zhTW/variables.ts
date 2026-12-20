@@ -3,6 +3,9 @@ import type { CatalogOf } from '../../../../core/i18n/catalog';
 import type { MessageKey } from '../en/variables';
 
 export const messages = {
+  'variables.breakpoint.mobile': '手機',
+  'variables.breakpoint.mobileLandscape': '手機橫向',
+  'variables.breakpoint.tablet': '平板',
   'variables.cell.chooseColor': '選擇 {name} 的色彩',
   'variables.cell.editCurve': '編輯 {name} 的曲線',
   'variables.count': { other: '{count} 個變數' },
@@ -58,6 +61,7 @@ export const messages = {
   'variables.panel.allFiles': '所有檔案',
   'variables.panel.cssVariables': 'CSS 變數',
   'variables.panel.empty': '在此專案的樣式表或 {tag} 標籤中找不到 CSS 自訂屬性。',
+  'variables.panel.showLocal': '顯示區域變數',
   'variables.panel.view': '檔案檢視',
   'variables.panel.viewList': '清單',
   'variables.panel.viewTree': '樹狀',

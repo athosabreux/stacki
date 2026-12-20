@@ -40,10 +40,16 @@ export interface VariableGroup {
   readonly blocks: readonly VariableBlock[];
   /** Absent for a stylesheet: only a `<style>` block's variables have a limited reach. */
   readonly scope?: WireVariableScope | undefined;
+  /** Only the elements its selector picks read these (`.hero { --hero-width }`): listed only while local variables are shown. */
+  readonly local?: true | undefined;
 }
 export interface VariableFile {
   readonly rel: string;
   readonly name: string;
+  /** The collection name the panel shows; the file name where the scan sent none. */
+  readonly title?: string | undefined;
+  /** `@order` from the file's top comment. */
+  readonly order?: number | undefined;
   readonly groups: readonly VariableGroup[];
   readonly error?: string;
   /** The reference `error` is translated from; absent for text that is not ours. */
@@ -181,6 +187,18 @@ function scopeWriting(input: unknown): WireVariableScope['written'] {
   }
   throw new Error('CSSVariables: invalid style block kind');
 }
+function localFlag(input: unknown): true {
+  if (input === true) {
+    return input;
+  }
+  throw new Error('CSSVariables: invalid local flag');
+}
+function collectionOrder(input: unknown): number {
+  if (typeof input === 'number' && Number.isFinite(input)) {
+    return input;
+  }
+  throw new Error('CSSVariables: invalid collection order');
+}
 function groupKind(input: unknown): VariableGroup['kind'] {
   if (input === 'modes' || input === 'single') {
     return input;
@@ -201,6 +219,7 @@ const cellShape = object({
   color: optional(variableText),
   unknownColor: optional(boolean),
   kind: optional(variableText),
+  breakpoint: optional(variableText),
 });
 function parseVariableCell(input: unknown): VariableCell {
   const cell = cellShape(input);
@@ -216,6 +235,7 @@ function columnParser(budget: VariablesBudget): Parser<WireColumn> {
     selector: variableText,
     context: budget.list(variableText),
     line: count,
+    breakpoint: optional(variableText),
   });
 }
 function variableFileParser(budget: VariablesBudget): Parser<VariableFile> {
@@ -257,10 +277,13 @@ function variableFileParser(budget: VariablesBudget): Parser<VariableFile> {
     columns: budget.list(column),
     blocks: budget.list(block),
     scope: optional(variableScope),
+    local: optional(localFlag),
   });
   return object({
     rel: pathText,
     name: variableText,
+    title: optional(variableText),
+    order: optional(collectionOrder),
     groups: budget.list(group),
     error: optional(variableText),
     // JSON transports an absent reference as null; a malformed one is dropped and the English `error` shows.
