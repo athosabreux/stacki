@@ -21,6 +21,8 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { readInjectedRoutes } from '../preview/injectedRoutes';
 import { newPageText } from '../documents/componentFile';
+import { localePagePaths } from '../project/localePagePaths';
+import { readSiteLanguages } from './pageSettingsPlan';
 import { toPosix, errorMessage } from '../lib/mainHelpers';
 import type { MainHost } from './mainHost';
 import { routeForPage } from '../project/projectFiles';
@@ -186,10 +188,20 @@ function registerPageReadHandlers({ ipcMain, documents, noteAppWrite }: Pick<Mai
     if (fs.existsSync(pagePath)) {
       throw new Error('A page with that name already exists.');
     }
+    // A page under the site's language folder is built for every language: it is written with the paths that say so.
+    const paths = localePagePaths(fileName, readSiteLanguages(projectPath));
+    if (paths.kind === 'no-languages') {
+      throw new Error(`A page in ${paths.folder} needs the site's languages (astro.config i18n.locales). Add them, or make the page outside that folder.`);
+    }
     fs.mkdirSync(path.dirname(pagePath), { recursive: true });
 
     const eol = process.platform === 'win32' ? ('\r\n' as const) : ('\n' as const);
-    const created = newPageText({ pagePath, layout: layout ?? undefined, eol });
+    const created = newPageText({
+      pagePath,
+      layout: layout ?? undefined,
+      eol,
+      ...(paths.kind === 'paths' ? { frontmatter: paths.frontmatter } : {}),
+    });
     createProjectText(pagePath, created);
     return { pagePath };
   });

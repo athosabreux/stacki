@@ -3,6 +3,7 @@ import { assert } from '../../../shared/core/assert';
 import { BOUNDARY_LIMITS, pathText, record } from '../../../shared/core/boundary';
 import { localeFolderOf, pageSegments, type PageNaming } from '../../lib/pageName';
 import { pageOrderParent } from '../../../shared/properties/pageOrder';
+import { isLocaleParameter } from '../../../shared/properties/localeParameter';
 
 export interface PageTreePage extends ScanPage {
   readonly base: string;
@@ -55,6 +56,28 @@ export function hiddenPageFolders(tree: PageTreeNode, naming: Pick<PageNaming, '
     }
   }
   return hidden;
+}
+
+/**
+ * The folder new pages and folders go into when none is named: the language parameter folder of a site that builds
+ * every language from one page file (`[...lang]`), so what is made exists in every language, as the pages around
+ * it do. `''` (the pages folder itself) for every other site, and for one with two such folders, where nothing says
+ * which is meant. A folder named after one language (`en`) is never the default: a page made there is in that
+ * language alone.
+ */
+export function newPageFolder(hidden: HiddenFolders): string {
+  const parameters = [...hidden].filter(isLocaleParameter);
+  const only = parameters[0];
+  return parameters.length === 1 && only !== undefined ? only : '';
+}
+
+/** The path a new page or folder is made at: under `folder` unless the name already says so. */
+export function newPagePath(name: string, folder: string): string {
+  const clean = name.trim().replace(/^\/+/, '');
+  if (folder === '' || clean === folder || clean.startsWith(`${folder}/`)) {
+    return clean;
+  }
+  return `${folder}/${clean}`;
 }
 
 /** The folder whose level of the panel shows the page or folder at `key` (`''`: the top level), as the panel draws it. */

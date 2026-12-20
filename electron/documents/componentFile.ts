@@ -206,11 +206,17 @@ interface NewPageLayout {
 }
 
 /** The text of a new, empty page: a frontmatter block, and the layout wrapper
- * when one is picked (imported relative to the page). */
-function newPageText(input: { readonly pagePath: string; readonly layout: NewPageLayout | undefined; readonly eol: '\n' | '\r\n' }): string {
+ * when one is picked (imported relative to the page). `frontmatter` is code the
+ * page needs from the start (the paths of a page built for every language). */
+function newPageText(input: {
+  readonly pagePath: string;
+  readonly layout: NewPageLayout | undefined;
+  readonly eol: '\n' | '\r\n';
+  readonly frontmatter?: string;
+}): string {
   const layout = input.layout;
   const base = {
-    extraFrontmatter: '',
+    extraFrontmatter: input.frontmatter ?? '',
     frontmatterLead: '',
     extraFrontmatterSpaced: true,
     hadFrontmatter: true,

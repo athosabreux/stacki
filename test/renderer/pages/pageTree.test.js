@@ -127,3 +127,16 @@ test('a page dropped on the top level stays inside the folder that is not drawn'
   assert.equal(model.pageDropDirectory('[...lang]/apartment/one.astro', '', model.NO_HIDDEN_FOLDERS), '');
   assert.throws(() => model.pageDropDirectory('../x.astro', '', hidden), /relative path segments/);
 });
+
+test('new pages and folders go beside the pages of every language, where a site has such a folder', () => {
+  assert.equal(model.newPageFolder(new Set(['[...lang]'])), '[...lang]');
+  assert.equal(model.newPageFolder(new Set(['[lang]', 'en'])), '[lang]', 'a folder named after one language is never the default');
+  assert.equal(model.newPageFolder(new Set(['en', 'fr'])), '', 'a page made in one language’s folder would be in that language alone');
+  assert.equal(model.newPageFolder(new Set(['[lang]', '[...locale]'])), '', 'two such folders: nothing says which is meant');
+  assert.equal(model.newPageFolder(model.NO_HIDDEN_FOLDERS), '');
+  assert.equal(model.newPagePath('about', '[...lang]'), '[...lang]/about');
+  assert.equal(model.newPagePath(' blog/post-1 ', '[...lang]'), '[...lang]/blog/post-1', 'a folder typed with the name goes inside');
+  assert.equal(model.newPagePath('[...lang]/about', '[...lang]'), '[...lang]/about', 'typed in full, it is not doubled');
+  assert.equal(model.newPagePath('/about', '[...lang]'), '[...lang]/about');
+  assert.equal(model.newPagePath('about', ''), 'about', 'the root, where the person picked it or the site has no such folder');
+});

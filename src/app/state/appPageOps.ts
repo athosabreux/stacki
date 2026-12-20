@@ -267,25 +267,30 @@ export function usePageMoves(
 
   // Creates an (empty) folder with a placeholder name; the panel opens a
   // rename dialog right after. Returns the created folder's name.
-  const createPageFolder = useCallback(async () => {
-    const existing = new Set(scan.pageFolders || []);
-    let name = 'new-folder';
-    for (let i = 2; existing.has(name); i++) {
-      name = `new-folder-${i}`;
-    }
-    const projectPath = projectRef.current?.path;
-    if (!projectPath) {
-      return undefined;
-    }
-    try {
-      await createProjectPageFolder(projectPath, name);
-      await rescan(projectPath);
-      return name;
-    } catch (error: unknown) {
-      showToast(cleanError(error), 'error');
-      return undefined;
-    }
-  }, [scan, rescan, showToast, projectRef]);
+  // `parent` is the folder it is made in (`''`: the pages folder itself).
+  const createPageFolder = useCallback(
+    async (parent: string) => {
+      const existing = new Set(scan.pageFolders || []);
+      const stem = parent === '' ? 'new-folder' : `${parent}/new-folder`;
+      let name = stem;
+      for (let i = 2; existing.has(name); i++) {
+        name = `${stem}-${i}`;
+      }
+      const projectPath = projectRef.current?.path;
+      if (!projectPath) {
+        return undefined;
+      }
+      try {
+        await createProjectPageFolder(projectPath, name);
+        await rescan(projectPath);
+        return name;
+      } catch (error: unknown) {
+        showToast(cleanError(error), 'error');
+        return undefined;
+      }
+    },
+    [scan, rescan, showToast, projectRef],
+  );
   return { createPageFolder, movePageTo };
 }
 

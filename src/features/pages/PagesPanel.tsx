@@ -13,6 +13,7 @@ import {
   buildPageTree,
   collectPageTreeDirectories,
   hiddenPageFolders,
+  newPageFolder,
   pageDirectory,
   pageDropDirectory,
   pageLevelOf,
@@ -60,7 +61,8 @@ interface PagesPanelProps {
   readonly onCreateTemplate: (draft: PageTemplateDraft, keyCopy: ConnectionKeyCopy | undefined) => Promise<string | undefined>;
   readonly connectSanity: ConnectSanity;
   readonly onMovePage: (page: ScanPage, to: string) => void;
-  readonly onCreateFolder: () => Promise<string | undefined>;
+  /** Makes a folder with a placeholder name under `parent` (`''`: the pages folder) and answers its path. */
+  readonly onCreateFolder: (parent: string) => Promise<string | undefined>;
   readonly onRename: (change: PageRename) => Promise<void>;
   readonly onRenameFolder: (from: string, to: string) => void;
   /** Deletes the ticked pages and folders as one undoable step (Select mode); without it the panel has no Select button. */
@@ -164,6 +166,7 @@ export default function PagesPanel(props: PagesPanelProps) {
       {showNew && (
         <NewPageModal
           layouts={layouts}
+          languageFolder={newPageFolder(hidden)}
           onClose={() => setShowNew(false)}
           onCreate={(name, layout) => {
             setShowNew(false);
@@ -258,12 +261,13 @@ function usePagesPanel(props: PagesPanelProps, naming: PageNaming) {
   }, [directories, props.scan.pages]);
 
   const actions = usePageTreeActions(props, hidden, setCollapsed, setEditing, setDropDirectory);
+  // A new folder goes where new pages go: beside the pages of every language, on a site that has such a folder.
   const openFolder = useCallback(async () => {
-    const rel = await onCreateFolder();
+    const rel = await onCreateFolder(newPageFolder(hidden));
     if (rel) {
       setEditing({ kind: 'folder', key: rel });
     }
-  }, [onCreateFolder]);
+  }, [hidden, onCreateFolder]);
 
   return {
     showNew,
