@@ -383,8 +383,37 @@ einer Schleife) bleibt Code wie bisher.
   der Primärsprache.
 - Die Leinwand findet Text über seine Wörter. Fällt das `t` der Website bei fehlendem Eintrag **nicht** auf die
   Primärsprache zurück, zeigt die Seite dort nichts Passendes; der Text ist dann nur im Einstellungs-Panel bearbeitbar.
-- `set:html={t("…")}` an einem Element und Aufrufe innerhalb von Schleifen sind noch Code.
+- Aufrufe, die eine Seite selbst innerhalb einer Schleife druckt, sind noch Code.
 - Nur Desktop; Studio liest diese Texte noch nicht.
+
+**Erweiterung 2026-12-20: Listen, `t(key, locale)`, Komponenten-Defaults, HTML.**
+
+- **Zwei Argumente.** `t("key", locale)` zählt, wenn das zweite Argument die Sprache der Anfrage ist: `Astro.currentLocale`
+  oder ein `const` aus `Astro` (`const { locale = getLocaleFromUrl(Astro.url) } = Astro.props`, `Astro.params`), aus einem
+  Aufruf mit so einem Wert oder aus einem solchen Namen (`const LOCALE = locale`). Ein Literal (`"en"`), ein Import, eine
+  Schleifenvariable und ein Name, den die Datei aufruft (`txt`), zählen nicht. Verkettungen (`t("a") + t("b")`) bleiben Code.
+- **Listen und Objekte.** In `segments={[{ type: "text", value: txt("a") }, …]}` ist jedes Feld, das ein Aufruf ist, ein
+  Übersetzungsfeld; die Zeile heisst wie ihr Text, eine Bildzeile wie ihr Alt-Text (auch aus `bild("x", txt("alt.x"))`),
+  sonst wie die Datei im Code. Ein Aufruf in einem anderen Aufruf (`image={bild("x", txt("alt.x"))}`) bekommt unter dem
+  Code ein Feld „Text in image“.
+- **Komponenten-Defaults.** Setzt die Seite ein Prop nicht und ist der Default Code (`heading = t("x", locale)`,
+  `cards = [t("a", locale), …]`), wird er in der Komponentendatei gelesen. Tippen ändert den Wörterbuch-Eintrag, nie die
+  Komponente oder die Instanz; der Tooltip sagt „Gilt überall, wo dieser Text verwendet wird.“ Wer nur diese Instanz
+  ändern will, setzt über `{}` einen eigenen Wert.
+- **Leinwand.** Dieselben Texte sind per Doppelklick tippbar: Defaults, Listenelemente, die die Komponente per Position
+  druckt (`set:html={cards[0]}`) oder in einer Schleife über die Liste (`segments.map(…)`, auch hinter einer Bedingung),
+  und `set:html={txt("…")}` an einem Element. In einer Schleife fallen Elemente mit gleichem Wortlaut weg.
+- **HTML im Eintrag.** `<br>`, `&nbsp;`, `<span class="…">` und andere Inline-Tags bleiben byte-genau stehen; getippt wird
+  reiner Text (Zeilenumbruch = `<br>`). Enthält der Eintrag Block-Markup, Skripte, Bilder oder Kommentare, wird der Text
+  nur lesend gezeigt, mit Hinweis auf die Datei. Reiner Text an einer HTML-Stelle wird escaped geschrieben.
+- **Attribute an Elementen** (`alt={txt("…")}`, `set:html`) sind eigene Textfelder statt Code im Bereich „Attribute“.
+- **Bewusst offen:** Der Helfer-Aufruf selbst (`bild("hero-2", …)`) bleibt als Code sichtbar. Ein einzelnes Textfeld kann
+  nicht wissen, ob Wörter genau an einer Tag-Grenze innerhalb oder ausserhalb der Hervorhebung gemeint sind (Regel:
+  zum angrenzenden Wort, sonst zur Seite ohne Leerzeichen, sonst davor); exakt geht es auf der Leinwand, Text für Text.
+  Wörtliche Listenelemente der Seite sind auf der Leinwand nicht tippbar (nur im Panel). Studio liest all das nicht.
+- Dateien: `src/editor/translationMarkup.ts`, `src/features/props/listItemTranslations.ts`; Tests siehe
+  `docs/canvas-bound-text.md`. Neue Meldungen sind in allen 18 Katalogen übersetzt (der Paritätstest lässt englische
+  Kopien nicht zu).
 
 **Sprachumschalter.** Sprachen, `base` und `trailingSlash` kommen aus der Config; der `base`-Pfad wird vor dem Lesen
 des Sprachordners entfernt, `defaultLocale` darf der `path` einer `{ path, codes }`-Sprache sein, Codes wie `pt_BR`

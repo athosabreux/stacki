@@ -26,10 +26,12 @@ import {
   isInstance,
   propSiteReader,
   type InstanceNode,
+  type PropItemSite,
   type PropNode,
   type PropSiteContext,
   type PropTextSite,
 } from './canvasPropSites';
+import { arrayItems, type Item } from '../../features/props/arrayValue';
 import { domToNodes, isInlineOnly, nodesToHtml } from '../../features/props/richContentModel';
 import type { InlineNode } from '../../features/props/richContentModel';
 import { formatInlineSelection, inlineStatesAt, inlineWithValue } from './canvasTextFormat';
@@ -59,6 +61,11 @@ export interface PropTextContext extends PropSiteContext {
    * stays the page's code and is named as filled in from a loop.
    */
   readonly boundList?: ListCounter | undefined;
+  /**
+   * Follows code of the component's own (a default: `heading = t("card.title", locale)`, an item of `cards = [t("a",
+   * locale), …]`) to the words it reads, in that component's file. Absent: a default that is code shows no text.
+   */
+  readonly boundDefault?: ((component: ScanComponent, expression: string) => Promise<BoundPropText | undefined>) | undefined;
   /** The entries of the content collection a loop reads, for a prop set from an entry's field (`heading={post.data.title}`). */
   readonly boundCollection?: ((loops: readonly LoopHead[], expression: string) => Promise<BoundCollectionProps | undefined>) | undefined;
 }
@@ -96,14 +103,22 @@ export async function canvasPropEdits(document: CanvasTextDocument, context: Pro
         edits.push(boundPropEdit({ instance, site, followed: derivedText(site.derived), scope, label: context.label }));
         continue;
       }
+      if (site.item !== undefined) {
+        // One item of a list prop: its words are the item's, wherever the list is written.
+        if (!repeated && spread.kind !== 'words') {
+          edits.push(...(await itemEdits({ instance, component, site, item: site.item, scope, context })));
+        }
+        continue;
+      }
       if (repeated) {
         edits.push(...(await loopedEdits({ instance, site, loops, ordered, scope, context })));
         continue;
       }
       // Words a spread passes stand in the attribute's place, which the spread beats or the tag does not write.
-      const followed = spread.kind === 'words' ? undefined : await followedBinding(instance, site, context);
+      const followed =
+        spread.kind === 'words' ? undefined : ((await followedBinding(instance, site, context)) ?? (await followedDefault(instance, component, site, context)));
       if (followed !== undefined) {
-        edits.push(boundPropEdit({ instance, site, followed, scope, label: context.label }));
+        edits.push(...boundPropEdits({ instance, site, followed, scope, label: context.label }));
         continue;
       }
       const value = spread.kind === 'words' ? (usable(spread.value) ? spread.value : undefined) : shownValue(instance, component, site.prop);
@@ -116,6 +131,86 @@ export async function canvasPropEdits(document: CanvasTextDocument, context: Pro
   }
   assert(edits.length <= EDITS_MAX + SITES_MAX * 8, 'Prop text stays within its bounds');
   return edits;
+}
+
+// A prop the instance leaves to its component's default, where that default is code (`heading = t("card.title", locale)`):
+// the words it reads in the component's own file, written where they come from and never to the instance.
+async function followedDefault(
+  instance: InstanceNode,
+  component: ScanComponent,
+  site: PropTextSite,
+  context: PropTextContext,
+): Promise<BoundPropText | undefined> {
+  const code = defaultCode(instance, component, site.prop);
+  const followed = code === undefined ? undefined : await context.boundDefault?.(component, code);
+  return followed === undefined || site.kind !== 'html' ? followed : htmlFollowed(followed);
+}
+
+// The component's default for a prop the instance does not set, when that default is code.
+function defaultCode(instance: InstanceNode, component: ScanComponent, prop: string): string | undefined {
+  const set = 'props' in instance && instance.props !== undefined && Object.hasOwn(instance.props, prop);
+  const field = component.schema?.find((entry) => entry.name === prop);
+  return !set && field?.defaultExpr === true && typeof field.default === 'string' && field.default.trim() !== '' ? field.default : undefined;
+}
+
+// The items of a list prop a component prints one by one (`set:html={cards[0]}`, `{s.value}` in a loop over `segments`).
+// The list is the instance's attribute or, where it sets none, the component's default; an item that is code is followed
+// to its words (a translation, a binding) by whoever reads that file. Items the list writes as plain words are the
+// list's own and are edited in the Settings panel. In a loop the canvas finds a copy by its words, so items that print
+// the same words as another are left out, as are items whose words cannot be written.
+async function itemEdits(shown: {
+  readonly instance: InstanceNode;
+  readonly component: ScanComponent;
+  readonly site: PropTextSite;
+  readonly item: PropItemSite;
+  readonly scope: string;
+  readonly context: PropTextContext;
+}): Promise<CanvasTextEdit[]> {
+  const { instance, component, site, item, scope, context } = shown;
+  const attr = 'props' in instance ? instance.props?.[site.prop] : undefined;
+  const fallback = defaultCode(instance, component, site.prop);
+  const code = attr === undefined ? fallback : attr.type === 'expr' ? attr.value : undefined;
+  const read = attr === undefined ? (expression: string) => context.boundDefault?.(component, expression) : context.bound;
+  const items = code === undefined ? undefined : arrayItems(code, 0, 'bindable');
+  if (items === undefined || read === undefined) {
+    return [];
+  }
+  const indexes = item.index === undefined ? items.map((_, index) => index) : [item.index];
+  const found: { readonly index: number; readonly followed: BoundPropText }[] = [];
+  for (const index of indexes.slice(0, EDITS_MAX)) {
+    const expression = itemCode(items[index], item.field);
+    const text = expression === undefined ? undefined : await read(expression);
+    const followed = text === undefined || site.kind !== 'html' ? text : htmlFollowed(text);
+    if (followed !== undefined && followed.bound.kind === 'source') {
+      found.push({ index, followed });
+    }
+  }
+  const counts = new Map<string, number>();
+  for (const { followed } of found) {
+    const words = followed.value.trim();
+    counts.set(words, (counts.get(words) ?? 0) + 1);
+  }
+  const looped = item.index === undefined;
+  return found
+    .filter(({ followed }) => !looped || counts.get(followed.value.trim()) === 1)
+    .flatMap(({ index, followed }) =>
+      boundPropEdits({ instance, site, followed, scope, label: context.label }).map((edit) => ({
+        ...edit,
+        target: { ...edit.target, key: `${edit.target.key}~${index}` },
+      })),
+    );
+}
+
+// The code an item, or one of its fields, is written as; undefined for words written in the list and for an item of another shape.
+function itemCode(item: Item | undefined, field: string | undefined): string | undefined {
+  if (item === undefined) {
+    return undefined;
+  }
+  if (field === undefined) {
+    return item.fields === undefined && item.quote === undefined ? String(item.text) : undefined;
+  }
+  const own = item.fields?.find((entry) => entry.key === field);
+  return own !== undefined && own.quote === undefined ? own.text : undefined;
 }
 
 // The canvas's write, standing where the instance's spreads let it take effect.
@@ -289,10 +384,14 @@ async function followedBinding(instance: InstanceNode, site: PropTextSite, conte
 
 function htmlFollowed(followed: BoundPropText): BoundPropText {
   // HTML printed from data: a string with no markup of its own is one text run, written back as the words typed
-  // (escaped, as the page prints it as HTML). Markup in the data is the source's to edit, so it is named, never written.
+  // (escaped, as the page prints it as HTML). Markup in the data is the source's to edit, so it is named, never written,
+  // unless the source says how each of its texts is written with the markup left as it is (`runs`, a translation).
   const { bound } = followed;
   if (bound.kind === 'source' && !/[<&]/.test(followed.value)) {
     return { ...followed, apply: (typed) => followed.apply(escapedHTML(typed)) };
+  }
+  if (bound.kind === 'source' && followed.runs !== undefined) {
+    return followed;
   }
   return {
     value: '',
@@ -314,6 +413,42 @@ function derivedText(derived: NonNullable<PropTextSite['derived']>): BoundPropTe
 // Words as the HTML a page prints them as: no tag or entity is typed by accident.
 function escapedHTML(value: string): string {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
+// A followed prop as its canvas texts: one, or one per text where the words hold inline markup and are printed as HTML.
+function boundPropEdits(shown: Parameters<typeof boundPropEdit>[0]): CanvasTextEdit[] {
+  const { instance, site, followed, scope } = shown;
+  const runs = site.kind === 'html' && followed.bound.kind === 'source' && /[<&]/.test(followed.value) ? followed.runs : undefined;
+  if (runs === undefined) {
+    return [boundPropEdit(shown)];
+  }
+  const bound = followed.bound;
+  return runs.flatMap((run, segment): CanvasTextEdit[] => {
+    if (run.value.trim() === '' || run.value.length > CANVAS_TEXT_LIMIT) {
+      return [];
+    }
+    const path = `${site.parent}#${segment}`;
+    return [
+      {
+        target: {
+          kind: site.parentKind,
+          key: `prop:${instance.id}:${site.prop}:${path}`,
+          path,
+          parent: site.parent,
+          value: run.value,
+          label: shown.label,
+          tag: site.tag,
+          siblings: [],
+          nested: false,
+          scope,
+          from: 'prop',
+          segment,
+        },
+        bound,
+        apply: (typed) => run.apply(typed),
+      },
+    ];
+  });
 }
 
 // `{prop}` printed from `prop={aiCallout1.body}`: the words belong to the source the binding names, so typing writes there and not to the attribute.
@@ -523,7 +658,9 @@ function shownValue(instance: InstanceNode, component: ScanComponent, prop: stri
   if (attr !== undefined) {
     return attr.type === 'string' && usable(attr.value) ? attr.value : undefined;
   }
-  const fallback = component.schema?.find((field) => field.name === prop)?.default;
+  // A default that is code (`heading = t("card.title", locale)`) is not the words the instance shows (followedDefault).
+  const field = component.schema?.find((entry) => entry.name === prop);
+  const fallback = field?.defaultExpr === true ? undefined : field?.default;
   return typeof fallback === 'string' && usable(fallback) ? fallback : undefined;
 }
 

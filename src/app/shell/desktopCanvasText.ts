@@ -4,7 +4,15 @@ import { isComponentCanvasPage } from '../../features/preview/componentCanvas/co
 import { canvasContentEdits, contentCollectionHost } from '../model/canvasTextContent';
 import { canvasPropEdits, type ComponentSource } from '../model/canvasPropText';
 import { readPage, readText, resolvePath, writeText } from '../../ipc/bridge';
-import { boundCollectionReader, boundListCounter, boundPropReader, canvasBoundEdits, type BoundTextHost, type BoundTextWords } from '../model/canvasBoundText';
+import {
+  boundCollectionReader,
+  boundListCounter,
+  boundPropReader,
+  canvasBoundEdits,
+  type BoundPropText,
+  type BoundTextHost,
+  type BoundTextWords,
+} from '../model/canvasBoundText';
 import type { ShellView } from '../App';
 import type { CanvasTextDocument } from '../../features/preview/useCanvasText';
 import { canvasRichRootsOf, canvasTextBreaksOf, canvasTextFormatter, type CanvasTextBreaking } from '../model/canvasTextFormat';
@@ -14,7 +22,14 @@ import { projectRelativePath } from '../../lib/projectPath';
 import { assetScopeOf, shownAssetNodes } from '../../editor/richAssetImports';
 import { requestCanvasTextRefresh } from '../../features/preview/canvasTextRefresh';
 import { canvasLocales } from '../../features/siteLocales/canvasLocales';
-import { canvasTranslationEdits, translationPropReader, translationSession, type TranslationHost } from '../model/canvasTranslationText';
+import {
+  besideTranslationDocument,
+  canvasTranslationEdits,
+  translationPropReader,
+  translationSession,
+  type TranslationHost,
+} from '../model/canvasTranslationText';
+import type { ScanComponent } from '../../../shared/properties/projectScan';
 import { translationWords } from './translationWords';
 
 /** `settingsIssue` is the canvas's own memory of its last complaint about `.stacki/i18n.json` (canvasTranslationText.ts TranslationHost). */
@@ -50,6 +65,26 @@ export function desktopCanvasText(app: ShellView, translate: Translator, setting
       const session = translationSession(document, host, { locales: canvasLocales.get, settingsIssue }, translationWords(translate));
       const translated = await canvasTranslationEdits(document, host, translationWords(translate), session);
       const claimed = new Set(translated.map((edit) => edit.target.path));
+      // A component's own code (a default the instance shows) is read in that component's file, once per component.
+      const defaults = new Map<string, Promise<((expression: string) => Promise<BoundPropText | undefined>) | undefined>>();
+      const defaultReader = (component: ScanComponent) => {
+        const relative = component.file ?? projectRelativePath(app.project.path, component.path, window.avb.platform);
+        const reading = async () => {
+          const source = await host.readFile(relative);
+          if (source === undefined) {
+            return undefined;
+          }
+          const beside = besideTranslationDocument(relative, source, host, translationWords(translate), document.report);
+          const besideSession = translationSession(beside, host, { locales: canvasLocales.get, settingsIssue }, translationWords(translate));
+          // Only a translation is followed: any other code of the component stays the component's.
+          return translationPropReader({ document: beside, host, words: translationWords(translate), session: besideSession }, () =>
+            Promise.resolve(undefined),
+          );
+        };
+        const known = defaults.get(relative) ?? reading();
+        defaults.set(relative, known);
+        return known;
+      };
       const traced = (await canvasBoundEdits(document, host, words)).filter((edit) => !claimed.has(edit.target.path));
       return [
         ...(await canvasContentEdits(document, translate('shell.canvasText.sharedContent'))),
@@ -69,6 +104,7 @@ export function desktopCanvasText(app: ShellView, translate: Translator, setting
             app.setProp(nodeId, prop, value, true, undefined, placement === undefined ? undefined : { [prop]: placement }),
           // A prop fed by a translation call is read as one first; any other binding is followed as before.
           bound: translationPropReader({ document, host, words: translationWords(translate), session }, boundPropReader(document, host, words)),
+          boundDefault: async (component, expression) => (await defaultReader(component))?.(expression),
           boundList: boundListCounter(document, host),
           boundCollection: boundCollectionReader(document, host, words),
         })),

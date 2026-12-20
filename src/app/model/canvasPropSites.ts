@@ -12,6 +12,11 @@
 // that prop's text on the canvas, but its words are not the prop's: such a site
 // is `derived`, outlined on the element that shows it, and read-only there.
 //
+// A list prop's items are text of their own where the component prints one as it is: by its place
+// (`set:html={cards[0]}`, `{cards[2].title}`) or once per item in a loop over the list as written (`{segments.map((s)
+// => <div>{s.value}</div>)}`). Such a site carries `item` and no text of the prop itself: whoever holds the list (the
+// page's attribute, or the component's default) says what each item's words are and where they are written.
+//
 // The template prints the name the frontmatter reads a prop by, which is not
 // always the prop's own: `const { text: propText = "…" } = Astro.props` prints
 // `{propText}` for the prop `text`. Every printed name is turned back into its
@@ -23,6 +28,7 @@ import { assert } from '../../../shared/core/assert';
 import { PLATFORM_LIMITS } from '../../../shared/core/limits';
 import { componentReference } from './componentReference';
 import { readPropsDestructure } from '../../editor/loopProps';
+import { boundLoopOf } from '../../editor/boundText';
 
 /**
  * A value worked out from a prop rather than the prop itself: the code that works it out, and the component file that
@@ -33,12 +39,25 @@ export interface DerivedFrom {
   readonly file: string;
 }
 
+/**
+ * Which item of a list prop a site prints, and which of its fields: `cards[0]` is `{ index: 0 }`, `cards[2].title` is
+ * `{ index: 2, field: 'title' }`, and `{s.value}` inside `segments.map((s) => …)` is every item's `value`, one copy each.
+ */
+export interface PropItemSite {
+  /** Undefined: every item, in a loop over the list. */
+  readonly index: number | undefined;
+  /** Undefined: the item itself is the text. */
+  readonly field: string | undefined;
+}
+
 /** One place a component shows one of its props, in its own file's canvas paths. */
 export type PropTextSite =
   | {
       /** `{prop}` in an element's or nested component's content. */
       readonly kind: 'text';
       readonly prop: string;
+      /** Present when the text is one item of a list prop, not the prop's own value. */
+      readonly item?: PropItemSite | undefined;
       /** Present when the text is worked out from the prop: `path` is then the element that shows it. */
       readonly derived?: DerivedFrom | undefined;
       readonly path: string;
@@ -55,6 +74,7 @@ export type PropTextSite =
        */
       readonly kind: 'html';
       readonly prop: string;
+      readonly item?: PropItemSite | undefined;
       readonly derived?: DerivedFrom | undefined;
       readonly path: string;
       readonly parent: string;
@@ -159,6 +179,9 @@ async function readSites(
     if (shown) {
       sites.push(shown);
     }
+    if (node.kind === 'map') {
+      sites.push(...loopItemSites(node, { propOf, pathOf: (inner) => paths.get(inner), imported }, paths));
+    }
     if (isInstance(node)) {
       sites.push(...(await handedOn(node, component, source, { propOf, derivedLocal, derivedFrom }, context, depth, inner)));
     }
@@ -222,6 +245,20 @@ function printedSite(node: PropNode, parent: PropNode | undefined, read: SiteRea
   if (!path || !parentPath || siblings.some((sibling) => sibling === undefined)) {
     return undefined;
   }
+  const item = shown.derived ? indexedItem(node.value ?? '', read.propOf) : undefined;
+  if (item !== undefined) {
+    // One item of a list prop, printed by its place: that item's own text.
+    return {
+      kind: 'text',
+      prop,
+      item,
+      path,
+      parent: parentPath,
+      parentKind: parent.kind,
+      tag: parent.name ?? '',
+      siblings: siblings.filter((sibling): sibling is string => sibling !== undefined),
+    };
+  }
   if (shown.derived) {
     // Words worked out from the prop are not the prop's words: the element that prints them is outlined, read-only.
     return {
@@ -281,6 +318,10 @@ function htmlSite(node: PropNode, parent: PropNode | undefined, read: SiteReadin
     return undefined;
   }
   const parentKind = host.kind === 'element' ? 'element' : 'component';
+  const item = shown.derived ? indexedItem(attr.value, read.propOf) : undefined;
+  if (item !== undefined) {
+    return { kind: 'html', prop, item, path: nodePath, parent: path, parentKind, tag: host.name ?? '' };
+  }
   if (shown.derived) {
     // HTML worked out from the prop (`set:html={formatHeading(heading)}`): the element it fills is outlined, read-only.
     return { kind: 'html', prop, path, parent: path, parentKind, tag: host.name ?? '', derived: read.derivedFrom(attr.value) };
@@ -307,6 +348,78 @@ function loopSite(node: PropNode, parent: PropNode | undefined, read: SiteReadin
   const parentKind = parent.kind === 'element' ? 'element' : 'component';
   return { kind: 'text', prop: shown.prop, path, parent: path, parentKind, tag: parent.name ?? '', siblings: [], derived: read.derivedFrom(source) };
 }
+
+const INDEXED_ITEM = /^([A-Za-z_$][\w$]*)\s*\[\s*(\d{1,6})\s*\](?:\s*\.\s*([A-Za-z_$][\w$]*))?$/;
+const LOOP_ITEM = /^([A-Za-z_$][\w$]*)(?:\s*\.\s*([A-Za-z_$][\w$]*))?$/;
+
+// `cards[0]`, `cards[2].title`: one item of a prop, named by its place. Anything more (`cards[i]`, `cards[0].trim()`) is worked out.
+function indexedItem(expression: string, propOf: PropOf): PropItemSite | undefined {
+  const match = INDEXED_ITEM.exec(propName(expression));
+  if (match === null || propOf(match[1] ?? '') === undefined) {
+    return undefined;
+  }
+  return { index: Number(match[2]), field: match[3] };
+}
+
+/**
+ * `{segments.map((s) => <div>{s.value}</div>)}`: where a loop over a list prop, read as written, prints each item or
+ * one of its fields. The loop's own markup is walked through its conditions (`s.type === "image" ? … : …`) and
+ * elements; a loop or a component inside it is not entered, since what it prints is not one text per item.
+ */
+function loopItemSites(
+  loop: PropNode,
+  read: { readonly propOf: PropOf; readonly pathOf: (node: PropNode) => string | undefined; readonly imported: ReadonlySet<string> },
+  paths: Map<PropNode, string>,
+): PropTextSite[] {
+  const head = boundLoopOf(loop.head ?? '');
+  const prop = head === undefined || !head.exact ? undefined : read.propOf(head.list);
+  const loopPath = paths.get(loop);
+  if (head === undefined || prop === undefined || loopPath === undefined) {
+    return [];
+  }
+  const sites: PropTextSite[] = [];
+  const itemOf = (expression: string): PropItemSite | undefined => {
+    const match = LOOP_ITEM.exec(propName(expression));
+    return match === null || match[1] !== head.item ? undefined : { index: undefined, field: match[2] };
+  };
+  // The nodes inside the loop, named the way the canvas names them: by their place under the loop.
+  const queue: { readonly node: PropNode; readonly parent: PropNode }[] = childrenOf(loop).map((node) => ({ node, parent: loop }));
+  for (let index = 0; index < queue.length && index < LOOP_NODES_MAX; index++) {
+    const entry = queue[index];
+    if (entry === undefined) {
+      continue;
+    }
+    const { node, parent } = entry;
+    const parentPath = paths.get(parent);
+    const at = childrenOf(parent).indexOf(node);
+    if (parentPath === undefined || at === -1) {
+      continue;
+    }
+    const path = `${parentPath}.${at}`;
+    paths.set(node, path);
+    const printed = node.kind === 'expr' && childrenOf(node).length === 0 ? itemOf(node.value ?? '') : undefined;
+    if (printed !== undefined && parent.kind === 'element') {
+      const siblings = childrenOf(parent)
+        .filter((child) => !['text', 'expr', 'comment'].includes(child.kind))
+        .map((child) => `${parentPath}.${childrenOf(parent).indexOf(child)}`);
+      sites.push({ kind: 'text', prop, item: printed, path, parent: parentPath, parentKind: 'element', tag: parent.name ?? '', siblings });
+    }
+    const html = node.kind === 'element' ? node.props?.['set:html'] : undefined;
+    const set = html?.type === 'expr' ? itemOf(html.value) : undefined;
+    if (set !== undefined && node.kind === 'element') {
+      sites.push({ kind: 'html', prop, item: set, path, parent: path, parentKind: 'element', tag: node.name ?? '' });
+    }
+    if (LOOP_WALKED.includes(node.kind)) {
+      queue.push(...childrenOf(node).map((child) => ({ node: child, parent: node })));
+    }
+  }
+  return sites;
+}
+
+// What a loop's markup is walked through: its conditions and its elements.
+const LOOP_WALKED: readonly string[] = ['cond', 'branch', 'element'];
+// Nodes of one loop's markup read for its items' texts: the loop's own size bounds the walk.
+const LOOP_NODES_MAX = PLATFORM_LIMITS.arrayLengthMax;
 
 // The names an expression reads that are not properties of something else (`a.b` reads `a`) nor inside a string.
 const READ_NAME = /(?<![\w$.])[A-Za-z_$][\w$]*/g;

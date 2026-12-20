@@ -95,8 +95,13 @@ words until it has its own, typing there adds its entry, and the Settings panel'
 | Keyed by language: `{ en: { "nav.home": "Home" }, de: { … } }` (each part written out, a const, or an import) | The key's string in the language's part; a missing key is added after the part's last one |
 | One file per language (`en.json`, `locales/de/common.json`, a path with a hole such as `import.meta.glob('./locales/*.json')`) | That language's file; JSON entries are added (nested groups too) and the file stays valid JSON; a YAML scalar is rewritten, never added |
 
-A call counts when it has exactly one string literal and its name is bound in the frontmatter to an import or to a
-call's result (`const t = useTranslations(lang)`). The function that binding names is read, never run, with the
+A call counts when its first argument is a string literal (a template without holes too), any second argument is the
+language the file renders in, and its name is bound in the frontmatter to an import or to a call's result
+(`const t = useTranslations(lang)`). The language is a name or member read from the request: `Astro.currentLocale`, a
+`const` read from `Astro` (`const { locale = getLocaleFromUrl(Astro.url) } = Astro.props`, `const { lang } =
+Astro.params`), from a call handed such a value, or from another such name (`requestNames`, translationText.ts). A
+literal (`t("a", "en")`), an import, a loop's variable and a name the file calls are not, and the call stays code; so
+do joined strings (`t("a") + " " + t("b")`) and templates with holes. The function that binding names is read, never run, with the
 functions it calls: only the objects and data files it reads can be the dictionary, the ones it reads into
 (`ui[lang][key]`) before the ones it only names, and each is recognised by the site's language codes alone. An object
 the function never mentions is not a dictionary (`icon('home')` beside `labels = { home: { en, de } }` stays code), and
@@ -116,13 +121,35 @@ The same two guards as any bound text hold, and a third: a file that changed sin
 words replace only a literal's bytes, and an added or removed entry is written only when the result parses as cleanly as
 the file did (JSON must still be JSON). A language the editor cannot add an entry for (the dictionary has no part for it, a
 YAML file, an alias) is refused by name (`blocked.missing`). A dynamic key, an entry that is not one plain string, a spread
-that may supply the entry, and a call inside a loop stay code, as before. The Settings panel reads the text again at the
+that may supply the entry, and a call a page prints inside a loop stay code, as before. The Settings panel reads the text again at the
 moment of each write and makes its writes one after another, so two quick edits never meet a stale reading.
 
-Where it lives: `src/editor/translationText.ts`, `translationSource.ts`, `translationSettings.ts` (pure),
+#### Calls inside lists, component defaults, HTML (fork)
+
+| Where the call stands | Settings panel | Canvas |
+|---|---|---|
+| An item or an item's field of a list or object the page sets (`segments={[{ type: "text", value: txt("a") }]}`) | The row reads as the words (an image row as the alt text a call gives, else the file its code names); the field is the translation field (`listItemTranslations.ts`, `PropFieldTranslations`) | One text per item where the component prints it by place (`{cards[0]}`, `set:html={cards[1].title}`) or in a loop over the list as written (`segments.map((s) => <div>{s.value}</div>)`, through conditions); in a loop, items printing the same words are left out (`PropItemSite`, `itemEdits`) |
+| A component's default the instance leaves alone (`heading = t("a", locale)`, `cards = [t("a", locale), …]`) | Read in the component's own file (`defaultExpressionProps`, `besideTranslationDocument`); the tooltip adds "Applies everywhere this text is used"; typing writes the dictionary, never the instance or the component | The same texts, through `boundDefault` |
+| A call handed to one other call (`image={bild("hero", txt("alt.hero"))}`) | The code stays, with a field "Text in image" under it (`translationInside`) | — |
+| An element's attribute (`alt={txt("…")}`, `set:html={txt("…")}`) | A text field among the element's fields (`set:html` is called Content), left out of the Attributes section | `set:html`: one text per text node, found by its place |
+
+An entry that holds inline markup (`<br>`, `&nbsp;`, `<span class="…">`, the tags listed in `translationMarkup.ts`) is
+typed as plain words: a `<br>` is a line break, an entity its character. What was typed is laid back over the entry by
+the words both versions share; tags and untouched bytes never change, typed `<` `&` become entities, a typed line break a
+`<br>`. Words typed exactly where two texts meet join the text whose word they stand against, else the one no space
+parts them from, else the one before. On the canvas each text node of such an entry is its own target (`runs`). Markup
+that is not inline (a block, a script, a comment, an image) is shown as its words, read-only, with the file to edit.
+Plain words printed as HTML (`set:html`, a prop in the component's `htmlProps`) are written escaped.
+
+Not covered: a quoted item of a page's list on the canvas (edited in the panel), the code of a helper call itself
+(`bild("hero", …)` is still shown as code beside its text), items of a list reached through a name or a spread.
+
+Where it lives: `src/editor/translationText.ts`, `translationSource.ts`, `translationSettings.ts`, `translationMarkup.ts` (pure),
 `src/app/model/canvasTranslationText.ts` (canvas targets and the write), `src/app/shell/translationFields.ts` and
 `src/features/props/TranslationField.tsx` (the Settings panel's field), `src/features/siteLocales/canvasLocales.ts` (the
-language shown). Tests: `test/renderer/editor/translationText.test.ts`, `test/renderer/app/canvasTranslationText.test.ts`.
+language shown). Tests: `test/renderer/editor/translationText.test.ts`, `translationMarkup.test.ts`,
+`test/renderer/app/canvasTranslationText.test.ts`, `test/renderer/props/listItemTranslations.test.ts`,
+`listTranslationRows.test.js`, `test/renderer/preview/canvasPropItemText.test.js`.
 
 ### Writing a YAML scalar
 
