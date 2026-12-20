@@ -3,7 +3,7 @@ import type { CatalogOf } from '../../../../core/i18n/catalog';
 import type { MessageKey } from '../en/variables';
 
 export const messages = {
-  'variables.breakpoint.mobile': 'Mobile',
+  'variables.breakpoint.mobile': 'Mobile', // same
   'variables.breakpoint.mobileLandscape': 'Mobile paysage',
   'variables.breakpoint.tablet': 'Tablette',
   'variables.cell.chooseColor': 'Choisissez la couleur de {name}',

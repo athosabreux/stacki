@@ -5,7 +5,7 @@ import type { MessageKey } from '../en/variables';
 export const messages = {
   'variables.breakpoint.mobile': 'Mobiel',
   'variables.breakpoint.mobileLandscape': 'Mobiel liggend',
-  'variables.breakpoint.tablet': 'Tablet',
+  'variables.breakpoint.tablet': 'Tablet', // same
   'variables.cell.chooseColor': 'Kies de kleur voor {name}',
   'variables.cell.editCurve': 'Bewerk de curve voor {name}',
   'variables.count': { one: '1 variabele', other: '{count} variabelen' },
