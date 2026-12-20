@@ -85,7 +85,7 @@ export const messages = {
   'shell.localeSwitcher.primary': 'Primary',
   'shell.localeSwitcher.current': 'Current locale: {name}',
   'shell.localeSwitcher.manage': 'Manage all locales',
-  'shell.localeSwitcher.noPage': 'This page has no {language} version at {route}.',
+  'shell.localeSwitcher.noPage': 'This page has no {language} version.',
   'shell.localeSwitcher.search': 'Search locales',
   'shell.flush.conflictNamed': '{name} has unsaved edits that conflict with a change on disk. Reload it or review it in code first.',
   'shell.flush.conflictPage': 'This page has unsaved edits that conflict with a change on disk. Reload it or review it in code first.',

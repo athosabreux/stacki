@@ -14,7 +14,7 @@ const { installPopupDOM } = require('../../helpers/popupDom');
 const load = require('../../helpers/rendererModule');
 
 const { linkEntriesFromAnswer, linkChoices, entryTitle, templateEntryName } = load('src/features/props/linkEntries.ts');
-const { routeMatchesTemplate, isTemplateAddress, detectLinkType } = load('src/features/props/linkType.ts');
+const { isTemplateAddress, detectLinkType } = load('src/features/props/linkType.ts');
 const { ENGLISH_TRANSLATE } = load('shared/properties/i18n/englishTranslator.ts');
 
 const page = (name, route, title) => ({ path: `/site/src/pages/${name}`, name, route, title });
@@ -75,16 +75,36 @@ test('titles come from title, name or data.title, one level down, and only as no
   assert.equal(entryTitle(['x']), undefined);
 });
 
-test('route patterns: one segment per name, a rest takes one or more, nothing else matches', () => {
-  assert.ok(routeMatchesTemplate('/posts/a', '/posts/[slug]'));
-  assert.ok(!routeMatchesTemplate('/posts', '/posts/[slug]'));
-  assert.ok(!routeMatchesTemplate('/posts/a/b', '/posts/[slug]'));
-  assert.ok(!routeMatchesTemplate('/posts/', '/posts/[slug]'));
-  assert.ok(routeMatchesTemplate('/docs/a/b', '/docs/[...path]'));
-  assert.ok(!routeMatchesTemplate('/docs', '/docs/[...path]'));
-  assert.ok(!routeMatchesTemplate('posts/a', '/posts/[slug]'));
+test('route patterns: one segment per name, a rest takes any number, nothing else matches', () => {
+  assert.ok(isTemplateAddress('/posts/a', '/posts/[slug]'));
+  assert.ok(!isTemplateAddress('/posts', '/posts/[slug]'));
+  assert.ok(!isTemplateAddress('/posts/a/b', '/posts/[slug]'));
+  assert.ok(isTemplateAddress('/posts/a/', '/posts/[slug]'), 'a trailing slash is the same address');
+  assert.ok(isTemplateAddress('/docs/a/b', '/docs/[...path]'));
+  assert.ok(isTemplateAddress('/docs', '/docs/[...path]'), 'a rest parameter may take nothing');
+  assert.ok(!isTemplateAddress('posts/a', '/posts/[slug]'));
+  assert.ok(!isTemplateAddress('/posts//a', '/posts/[...path]'), 'an empty segment is no address');
+  // One page file for every language: the rest parameter stands first and takes the language or nothing.
+  assert.ok(isTemplateAddress('/about', '/[...lang]/about'));
+  assert.ok(isTemplateAddress('/en/about', '/[...lang]/about'));
+  assert.ok(!isTemplateAddress('/en/team', '/[...lang]/about'));
   assert.equal(detectLinkType('/posts/a', { routes: ['/', '/posts/[slug]'], sectionIds: [] }), 'page');
   assert.equal(detectLinkType('/posts/a.png', { routes: ['/posts/[slug]'], sectionIds: [] }), 'asset');
+  assert.equal(detectLinkType('/en/about', { routes: ['/[...lang]/about'], sectionIds: [] }), 'page');
+});
+
+test('a template behind a language parameter lists its entries in every language', () => {
+  const answer = {
+    entries: [
+      { route: '/about', label: 'about' },
+      { route: '/en/about', label: 'about' },
+      { route: '/en/team', label: 'team' },
+    ],
+  };
+  assert.deepEqual(
+    linkEntriesFromAnswer('/[...lang]/about', answer).entries.map((entry) => entry.route),
+    ['/about', '/en/about'],
+  );
 });
 
 test('rows: pages first, then each template as a group; unresolved templates stay one muted row', () => {

@@ -10,10 +10,14 @@
 // The same file covers the page a project OPENS on (projectOpeningOf): whatever serves
 // `/`, a static index or a root rest template at its home entry, never the 404 while
 // anything else exists, and a remembered 404 only when the session says it was chosen.
+// And the title bar's language switcher (localeSwitchOf) on a site that builds one page file
+// for every language behind a `[...lang]` folder: German sits at the root, so `/` is an entry
+// of `/[...lang]` with nothing for the parameter. That fitted no template, and choosing
+// German on `/en` answered "this page has no German version" and stayed on English.
 const assert = require('node:assert/strict');
 const load = require('../../helpers/rendererModule');
 
-const { canvasLandingFor, dynamicEntryIndexOf, homeOpeningOf, projectOpeningOf } = load('src/app/model/previewPage.ts');
+const { canvasLandingFor, dynamicEntryIndexOf, homeOpeningOf, localeSwitchOf, projectOpeningOf } = load('src/app/model/previewPage.ts');
 
 const HOME = { route: '/', path: 'src/pages/index.astro' };
 const ABOUT = { route: '/about', path: 'src/pages/about.astro' };
@@ -81,3 +85,68 @@ assert.equal(open({ pageName: 'example-components.astro' }).page, EXAMPLES, 'the
 assert.deepEqual(open({ pageName: '[...slug].astro' }), { page: ROOT, entry: '/' }, 'the home template comes back at home');
 assert.deepEqual(open({ pageName: 'gone.astro' }), { page: ROOT, entry: '/' }, 'a page that is gone falls back to home');
 assert.deepEqual(open({ pageName: 'example-components.astro' }, MISSING), { page: MISSING, entry: undefined }, 'a link wins');
+
+// One page file for every language, routed through a rest parameter (German at the root, English under /en).
+const LANG_HOME = page('[...lang]/index.astro', '/[...lang]');
+const LANG_ABOUT = page('[...lang]/about.astro', '/[...lang]/about');
+const LANG_PAGE = page('[...lang]/[seite].astro', '/[...lang]/[seite]');
+const LANG_SUITE = page('[...lang]/apartment/[slug].astro', '/[...lang]/apartment/[slug]');
+const LANG_AREA = page('[...lang]/[bereich]/[slug].astro', '/[...lang]/[bereich]/[slug]');
+const KIT = page('kit.astro', '/kit');
+const LANG_SITE = [MISSING, KIT, LANG_PAGE, LANG_AREA, LANG_SUITE, LANG_ABOUT, LANG_HOME];
+const LOCALES = { folders: ['de', 'en'] };
+const lands = (path, locales) => {
+  const landing = canvasLandingFor(LANG_SITE, path, locales);
+  return landing === undefined ? undefined : [landing.page.name, landing.entry];
+};
+
+for (const known of [LOCALES, undefined]) {
+  const said = known === undefined ? 'languages unknown' : 'languages known';
+  assert.deepEqual(lands('/', known), ['[...lang]/index.astro', '/'], `the root is the home template with no language (${said})`);
+  assert.deepEqual(lands('/about', known), ['[...lang]/about.astro', '/about'], `a page's default language (${said})`);
+  assert.deepEqual(lands('/about/', known), ['[...lang]/about.astro', '/about'], `with a trailing slash (${said})`);
+  assert.deepEqual(lands('/en/about', known), ['[...lang]/about.astro', '/en/about'], `a page in another language (${said})`);
+  assert.deepEqual(lands('/apartment/one', known), ['[...lang]/apartment/[slug].astro', '/apartment/one'], `a written folder beats a parameter (${said})`);
+  assert.deepEqual(lands('/en/apartment/one/', known), ['[...lang]/apartment/[slug].astro', '/en/apartment/one'], `the same entry in English (${said})`);
+  assert.deepEqual(lands('/kit', known), ['kit.astro', undefined], `a page of its own still wins (${said})`);
+}
+// Only the languages tell `/en` (home in English) from `/imprint` (a page in German): both are one segment.
+assert.deepEqual(lands('/en', LOCALES), ['[...lang]/index.astro', '/en'], 'a language folder alone is the home page in that language');
+assert.deepEqual(lands('/en/', LOCALES), ['[...lang]/index.astro', '/en'], 'with a trailing slash too');
+assert.deepEqual(lands('/EN', LOCALES), ['[...lang]/index.astro', '/EN'], 'whatever its case');
+assert.deepEqual(lands('/imprint', LOCALES), ['[...lang]/[seite].astro', '/imprint'], 'another segment is a page, not a language');
+assert.deepEqual(lands('/en/imprint', LOCALES), ['[...lang]/[seite].astro', '/en/imprint'], 'and the same page in English');
+assert.deepEqual(lands('/en/legal/terms', LOCALES), ['[...lang]/[bereich]/[slug].astro', '/en/legal/terms'], 'two parameters behind the language');
+assert.equal(lands('/a/b/c/d', LOCALES), undefined, 'an address no template fits');
+
+// On a site whose languages are known, a language parameter takes a language and nothing else.
+const CODE = page('[lang]/docs.astro', '/[lang]/docs');
+assert.equal(canvasLandingFor([CODE], '/en/docs', LOCALES).page, CODE, 'a language fits the parameter');
+assert.equal(canvasLandingFor([CODE], '/python/docs', LOCALES), undefined, 'another word does not');
+assert.equal(canvasLandingFor([CODE], '/python/docs').page, CODE, 'with no languages known it is a parameter like any other');
+assert.equal(canvasLandingFor([CODE], '/docs', LOCALES), undefined, 'a named parameter takes exactly one segment');
+
+// The switcher: the same page in the chosen language, or word that the site has none.
+const ENTRIES_HOME = [{ route: '/' }, { route: '/en' }];
+const shown = (pageEntry, entries) => ({ pagePath: pageEntry.path, entries, locales: LOCALES });
+assert.deepEqual(localeSwitchOf(LANG_SITE, '/', shown(LANG_HOME, ENTRIES_HOME)), { kind: 'open' }, 'English home back to German home');
+assert.deepEqual(localeSwitchOf(LANG_SITE, '/en', shown(LANG_HOME, ENTRIES_HOME)), { kind: 'open' }, 'German home to English home');
+assert.deepEqual(localeSwitchOf(LANG_SITE, '/en/', shown(LANG_HOME, ENTRIES_HOME)), { kind: 'open' }, 'a site that writes trailing slashes');
+assert.deepEqual(localeSwitchOf(LANG_SITE, '/en/about', shown(LANG_ABOUT, [{ route: '/about' }, { route: '/en/about' }])), { kind: 'open' });
+assert.deepEqual(localeSwitchOf(LANG_SITE, '/about', shown(LANG_ABOUT, [{ route: '/about' }, { route: '/en/about/' }])), { kind: 'open' });
+const SUITES = [{ route: '/apartment/one' }, { route: '/en/apartment/one' }, { route: '/apartment/two' }];
+assert.deepEqual(localeSwitchOf(LANG_SITE, '/en/apartment/one', shown(LANG_SUITE, SUITES)), { kind: 'open' }, 'an entry both languages have');
+assert.deepEqual(localeSwitchOf(LANG_SITE, '/apartment/one', shown(LANG_SUITE, SUITES)), { kind: 'open' });
+assert.deepEqual(localeSwitchOf(LANG_SITE, '/en/apartment/two', shown(LANG_SUITE, SUITES)), { kind: 'missing' }, 'an entry English lacks');
+assert.deepEqual(localeSwitchOf(LANG_SITE, '/en/apartment/one', shown(LANG_SUITE, [])), { kind: 'open' }, 'entries not read yet: opened as a link is');
+assert.deepEqual(
+  localeSwitchOf(LANG_SITE, '/en/kit', shown(KIT, [])),
+  { kind: 'ask', page: LANG_PAGE, entry: '/en/kit' },
+  'a pattern fits what the site may not build: its entries decide',
+);
+assert.deepEqual(localeSwitchOf([MISSING, KIT], '/en/kit', shown(KIT, [])), { kind: 'missing' }, 'no page and no template');
+// Each language in its own folder: the other language is a page of its own.
+const FOLDERS = [page('index.astro', '/'), page('about.astro', '/about'), page('en/index.astro', '/en'), page('en/about.astro', '/en/about')];
+assert.deepEqual(localeSwitchOf(FOLDERS, '/', { pagePath: 'src/pages/en/index.astro', entries: [], locales: LOCALES }), { kind: 'open' });
+assert.deepEqual(localeSwitchOf(FOLDERS, '/en/about', { pagePath: 'src/pages/about.astro', entries: [], locales: LOCALES }), { kind: 'open' });
+assert.deepEqual(localeSwitchOf(FOLDERS, '/en/team', { pagePath: 'src/pages/team.astro', entries: [], locales: LOCALES }), { kind: 'missing' });

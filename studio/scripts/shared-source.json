@@ -2923,6 +2923,7 @@
     "src/lib/panelExpansion.ts",
     "src/lib/projectPreference.ts",
     "src/lib/roleAccess.ts",
+    "src/lib/routePattern.ts",
     "src/lib/searchText.ts",
     "src/lib/tusUpload.ts",
     "src/lib/seoHost.ts",

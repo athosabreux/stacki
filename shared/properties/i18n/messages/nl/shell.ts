@@ -85,7 +85,7 @@ export const messages = {
   'shell.localeSwitcher.primary': 'Primair',
   'shell.localeSwitcher.current': 'Huidige taal: {name}',
   'shell.localeSwitcher.manage': 'Alle talen beheren',
-  'shell.localeSwitcher.noPage': 'Deze pagina heeft geen versie in het {language} op {route}.',
+  'shell.localeSwitcher.noPage': 'Deze pagina bestaat niet in het {language}.',
   'shell.localeSwitcher.search': 'Talen zoeken',
   'shell.flush.conflictNamed':
     '{name} heeft niet-opgeslagen bewerkingen die conflicteren met een wijziging op schijf. Laad het opnieuw of bekijk het eerst in code.',

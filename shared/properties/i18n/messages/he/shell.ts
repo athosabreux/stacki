@@ -80,7 +80,7 @@ export const messages = {
   'shell.localeSwitcher.primary': 'ראשית',
   'shell.localeSwitcher.current': 'השפה הנוכחית: {name}',
   'shell.localeSwitcher.manage': 'ניהול כל השפות',
-  'shell.localeSwitcher.noPage': 'לעמוד הזה אין גרסה ב{language} בכתובת {route}.',
+  'shell.localeSwitcher.noPage': 'לעמוד הזה אין גרסה ב{language}.',
   'shell.localeSwitcher.search': 'חיפוש שפות',
   'shell.flush.conflictNamed': 'ב־{name} יש עריכות שלא נשמרו והן מתנגשות בשינוי בדיסק. יש לטעון אותו מחדש או לבדוק אותו בקוד קודם.',
   'shell.flush.conflictPage': 'בדף הזה יש עריכות שלא נשמרו והן מתנגשות בשינוי בדיסק. יש לטעון אותו מחדש או לבדוק אותו בקוד קודם.',

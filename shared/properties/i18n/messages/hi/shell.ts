@@ -85,7 +85,7 @@ export const messages = {
   'shell.localeSwitcher.primary': 'प्राथमिक',
   'shell.localeSwitcher.current': 'वर्तमान भाषा: {name}',
   'shell.localeSwitcher.manage': 'सभी भाषाएँ प्रबंधित करें',
-  'shell.localeSwitcher.noPage': 'इस पेज का {route} पर {language} संस्करण नहीं है।',
+  'shell.localeSwitcher.noPage': 'इस पेज का {language} संस्करण नहीं है।',
   'shell.localeSwitcher.search': 'भाषाएँ खोजें',
   'shell.flush.conflictNamed': '{name} में बिना सहेजे संपादन हैं जो डिस्क पर हुए बदलाव से टकराते हैं। पहले उसे रीलोड करें या कोड में देखें।',
   'shell.flush.conflictPage': 'इस पेज में बिना सहेजे संपादन हैं जो डिस्क पर हुए बदलाव से टकराते हैं। पहले उसे रीलोड करें या कोड में देखें।',

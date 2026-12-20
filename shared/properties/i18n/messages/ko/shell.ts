@@ -83,7 +83,7 @@ export const messages = {
   'shell.localeSwitcher.primary': '기본',
   'shell.localeSwitcher.current': '현재 언어: {name}',
   'shell.localeSwitcher.manage': '모든 언어 관리',
-  'shell.localeSwitcher.noPage': '이 페이지에는 {route}에 {language} 버전이 없습니다.',
+  'shell.localeSwitcher.noPage': '이 페이지에는 {language} 버전이 없습니다.',
   'shell.localeSwitcher.search': '언어 검색',
   'shell.flush.conflictNamed': '{name}에 디스크의 변경 사항과 충돌하는 저장되지 않은 편집이 있습니다. 먼저 다시 불러오거나 코드에서 검토하세요.',
   'shell.flush.conflictPage': '이 페이지에 디스크의 변경 사항과 충돌하는 저장되지 않은 편집이 있습니다. 먼저 다시 불러오거나 코드에서 검토하세요.',

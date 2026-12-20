@@ -94,7 +94,7 @@ export const messages = {
   'shell.localeSwitcher.primary': 'Основной',
   'shell.localeSwitcher.current': 'Текущий язык: {name}',
   'shell.localeSwitcher.manage': 'Управлять всеми языками',
-  'shell.localeSwitcher.noPage': 'У этой страницы нет версии на языке «{language}» по адресу {route}.',
+  'shell.localeSwitcher.noPage': 'У этой страницы нет версии на языке «{language}».',
   'shell.localeSwitcher.search': 'Поиск языков',
   'shell.flush.conflictNamed': 'В {name} есть несохранённые правки, конфликтующие с изменением на диске. Сначала перезагрузите файл или проверьте его в коде.',
   'shell.flush.conflictPage': 'На этой странице есть несохранённые правки, конфликтующие с изменением на диске. Сначала перезагрузите её или проверьте в коде.',

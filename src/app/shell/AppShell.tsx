@@ -56,7 +56,7 @@ import DynamicPicker from '../DynamicPicker';
 import { LocaleSwitcher } from '../../features/siteLocales/LocaleSwitcher';
 import { useCanvasLocalesSource } from '../../features/siteLocales/canvasLocales';
 import { localeName } from '../../features/siteLocales/siteLocales';
-import { canvasLandingFor } from '../model/previewPage';
+import { switchCanvasLocale } from './localeSwitch';
 import { DesktopInsertSearch } from './DesktopInsertSearch';
 import AssetsPanel from '../../features/assets/AssetsPanel';
 import { AssetsCover, AssetsTab, useAssetsRail, useFillingPanel } from './DesktopAssets';
@@ -95,7 +95,7 @@ import { prewarmSecretsListing } from '../../features/projectSettings/secretsCac
 import { prewarmProjectRoles } from '../roles/rolesCache';
 import { prewarmInstalledApps } from '../../features/apps/installedAppsCache';
 import { prewarmPageOrder } from '../../features/pages/pageOrderPersistence';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { rootSwatchScope, SwatchScopeContext } from '../../features/style/model/computedColor';
 import { useSharedVars } from '../../features/style/sharedVars';
 import { PreviewModeStage } from '../../features/preview/SizedFrame';
@@ -484,6 +484,9 @@ export function TitleBar({ app }: { readonly app: ShellView }) {
 export function UrlGroup({ app, trailing, beside }: { readonly app: ShellView; readonly trailing?: ReactNode; readonly beside?: ReactNode }) {
   const translate = useTranslate();
   const { liveUrl, patternRoute } = app;
+  // The shell as it is now, for an answer that arrives after this render (a language switch that asks for entries).
+  const shell = useRef(app);
+  shell.current = app;
   return (
     <div className="url-group">
       {/* A real input, not a label: the URL is something you copy out and
@@ -527,14 +530,13 @@ export function UrlGroup({ app, trailing, beside }: { readonly app: ShellView; r
       {beside}
       {/* Which language the canvas shows, on a site built in several (Webflow's locale switcher). */}
       <LocaleSwitcher
-        onRoute={(route, target) => {
-          // A language the page is not built in has no address to open: the canvas stays where it is and says so.
-          if (canvasLandingFor(app.scan.pages, route) === undefined) {
-            app.showToast(translate('shell.localeSwitcher.noPage', { language: localeName(target.code), route }), 'info');
-          } else {
-            followCanvasRoute(app, route);
-          }
-        }}
+        onRoute={(route, target) =>
+          switchCanvasLocale(route, {
+            view: () => shell.current,
+            follow: followCanvasRoute,
+            missing: () => app.showToast(translate('shell.localeSwitcher.noPage', { language: localeName(target.code) }), 'info'),
+          })
+        }
         onManage={() => {
           requestSettingsSection('config');
           app.setLeftTab('projectSettings');

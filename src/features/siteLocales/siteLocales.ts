@@ -7,6 +7,7 @@
 import { assert } from '../../../shared/core/assert';
 import type { OptionView } from '../../../shared/properties/configOptions/configOptionsContract';
 import type { ConfigLiteral } from '../../../shared/properties/configOptions/optionTypes';
+import { NO_ROUTE_LOCALES, type RouteLocales } from '../../lib/routePattern';
 
 /** One language of the site: the code that names it (`en`) and the folder its pages sit in (`en`). */
 export interface SiteLocale {
@@ -97,6 +98,17 @@ export function routeInLocale(route: string, site: SiteLocales, target: SiteLoca
   const kept = route.length > 1 && route.endsWith('/');
   const slashed = site.trailingSlash === 'always' ? true : site.trailingSlash === 'never' ? false : kept;
   return `/${joined}${slashed ? '/' : ''}`;
+}
+
+/**
+ * The site's languages as a route reads them (src/lib/routePattern.ts): each language's folder and its code, since a
+ * site that routes its languages itself through a `[lang]` parameter may write either. None for a site in one language.
+ */
+export function routeLocalesOf(site: SiteLocales | undefined): RouteLocales {
+  if (site === undefined) {
+    return NO_ROUTE_LOCALES;
+  }
+  return { folders: [...new Set(site.locales.flatMap((locale) => [locale.folder, locale.code]))] };
 }
 
 type ConfigRecord = { readonly [key: string]: ConfigLiteral };

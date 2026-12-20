@@ -67,6 +67,9 @@ export function setCanvasAddress(address: string | undefined): void {
   derive();
 }
 
+/** The site's languages alone, whether or not the canvas shows a page: how a route is read (`routeLocalesOf`). */
+export const canvasSiteLocales: LiveValue<SiteLocales | undefined> = sites;
+
 /** The languages and the page's route, for the switcher. Read with `useLiveValue`. */
 export const canvasSite: LiveValue<CanvasSite | undefined> = shown;
 

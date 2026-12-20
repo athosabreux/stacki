@@ -1,5 +1,5 @@
 import { assert } from '../../../shared/core/assert';
-import { routeMatchesTemplate } from '../../features/props/linkType';
+import { NO_ROUTE_LOCALES, isLocaleParameter, routeFitsPattern, routeSegments, staticSegmentCount, type RouteLocales } from '../../lib/routePattern';
 
 // The interactive preview and the page switcher drive each other on Desktop, as
 // they do in Studio (studio/src/features/preview/previewRoute.ts): a page picked
@@ -62,22 +62,86 @@ export interface CanvasLanding<Page> {
  * `/projects/[slug]`), the canvas has to show that page at that entry: reloading the
  * page the editor had open instead took the visitor straight back, a flash of the
  * project and then the grid again. The most specific template wins, as Astro ranks
- * them: one without a rest parameter before one with.
+ * them: one without a rest parameter before one with, then the one with more of its
+ * segments written out.
+ *
+ * `locales` are the site's language folders, when it is built in several. A site that
+ * routes every language through one folder (`[...lang]/index.astro`, `[...lang]/about.astro`)
+ * has `/` and `/en` as entries of the same template, and `/en` must not be read as the
+ * page `en` of another template: the language parameter takes the language (routePattern.ts).
  */
-export function canvasLandingFor<Page extends { readonly route: string }>(pages: readonly Page[], path: string): CanvasLanding<Page> | undefined {
+export function canvasLandingFor<Page extends { readonly route: string }>(
+  pages: readonly Page[],
+  path: string,
+  locales: RouteLocales = NO_ROUTE_LOCALES,
+): CanvasLanding<Page> | undefined {
   const exact = previewPageFor(pages, path);
   if (exact !== undefined) {
     return { page: exact, entry: undefined };
   }
   const route = previewRouteOf(path);
-  const templates = pages.filter((page) => page.route.includes('[') && routeMatchesTemplate(route, trimmedRoute(page.route)));
-  const plain = templates.find((page) => !page.route.includes('[...'));
-  const page = plain ?? templates[0];
+  const fitting = pages.filter((page) => page.route.includes('[') && routeFitsPattern(route, page.route, locales));
+  const page = mostSpecificTemplate(fitting, locales);
   if (page === undefined) {
     return undefined;
   }
   assert(!route.includes('['), 'A followed path is an address, not a pattern');
   return { page, entry: route };
+}
+
+// Astro's order among the templates an address fits: fewer rest parameters first (a language parameter that took a
+// language is not one: it stands for a folder), then more segments written out, then the order the pages are listed in.
+function mostSpecificTemplate<Page extends { readonly route: string }>(templates: readonly Page[], locales: RouteLocales): Page | undefined {
+  let best: { readonly page: Page; readonly rests: number; readonly written: number } | undefined;
+  for (const page of templates) {
+    const candidate = { page, rests: restParameterCount(page.route, locales), written: staticSegmentCount(page.route) };
+    if (best === undefined) {
+      best = candidate;
+    } else if (candidate.rests < best.rests) {
+      best = candidate;
+    } else if (candidate.rests === best.rests && candidate.written > best.written) {
+      best = candidate;
+    }
+  }
+  return best?.page;
+}
+
+function restParameterCount(pattern: string, locales: RouteLocales): number {
+  const segments = routeSegments(pattern) ?? [];
+  const rests = segments.filter((segment) => segment.startsWith('[...'));
+  return locales.folders.length > 0 ? rests.filter((segment) => !isLocaleParameter(segment)).length : rests.length;
+}
+
+/**
+ * What choosing another language does to the canvas (the title bar's switcher). `route` is the same page's address in
+ * that language. The page opens when the site has it: a page with a route of its own, or the template on the canvas
+ * when its entries list the address. A template whose entries are not read yet (another page than the one shown) is
+ * asked for them first, because a pattern fits addresses the site does not build: `/en/kit` fits `/[...lang]/[page]`
+ * on a site that has no English `kit`, and opening it would show the site's 404 under that template's name.
+ */
+export type LocaleSwitch<Page> =
+  { readonly kind: 'open' } | { readonly kind: 'ask'; readonly page: Page; readonly entry: string } | { readonly kind: 'missing' };
+
+export function localeSwitchOf<Page extends { readonly route: string; readonly path: string }>(
+  pages: readonly Page[],
+  route: string,
+  shown: { readonly pagePath: string | undefined; readonly entries: readonly { readonly route: string }[]; readonly locales: RouteLocales },
+): LocaleSwitch<Page> {
+  const landing = canvasLandingFor(pages, route, shown.locales);
+  if (landing === undefined) {
+    return { kind: 'missing' };
+  }
+  if (landing.entry === undefined) {
+    return { kind: 'open' };
+  }
+  if (landing.page.path !== shown.pagePath) {
+    return { kind: 'ask', page: landing.page, entry: landing.entry };
+  }
+  if (shown.entries.length === 0) {
+    // The template's entries are still being read: the address is opened as a followed link is.
+    return { kind: 'open' };
+  }
+  return dynamicEntryIndexOf(shown.entries, landing.entry) === undefined ? { kind: 'missing' } : { kind: 'open' };
 }
 
 /** Which of a dynamic page's entries is the one at `route`; undefined when none is. */

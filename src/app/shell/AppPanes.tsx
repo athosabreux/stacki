@@ -45,6 +45,8 @@ import { noteText } from '../../editor/treeSelection';
 import { canvasClickAction } from '../../editor/canvasClick';
 import { leftTabAfterCanvasSelection } from '../model/canvasSelectionTab';
 import { canvasLandingFor, dynamicEntryIndexOf } from '../model/previewPage';
+import { canvasSiteLocales } from '../../features/siteLocales/canvasLocales';
+import { routeLocalesOf } from '../../features/siteLocales/siteLocales';
 import PreviewPane from '../../features/preview/PreviewPane';
 import { wordHolderPaths } from '../../features/preview/wordHolders';
 import SaveConflictNotice from '../SaveConflictNotice';
@@ -1239,7 +1241,7 @@ export { BusyOverlay } from './BusyOverlay';
 // page opens at the entry it landed on (canvasLandingFor); a route that is none of the site's
 // pages takes the canvas back to the page the editor has open.
 export function followCanvasRoute(app: ShellView, route: string): void {
-  const landing = canvasLandingFor(app.scan.pages, route);
+  const landing = canvasLandingFor(app.scan.pages, route, routeLocalesOf(canvasSiteLocales.get()));
   if (landing === undefined) {
     app.setRefreshKey((count) => count + 1);
     return;

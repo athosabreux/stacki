@@ -1,7 +1,8 @@
 import { assert } from '../../../shared/core/assert';
-import { LIMITS, PLATFORM_LIMITS } from '../../../shared/core/limits';
+import { LIMITS } from '../../../shared/core/limits';
 import type { ScanPage } from '../../../shared/properties/projectScan';
 import { pageDisplayLabel } from '../../lib/pageName';
+import { NO_ROUTE_LOCALES, routeFitsPattern } from '../../lib/routePattern';
 import { ENGLISH_TRANSLATE } from '../../../shared/properties/i18n/englishTranslator';
 import type { Translator } from '../../../shared/properties/i18n/messageRef';
 
@@ -71,61 +72,13 @@ export function detectLinkType(text: string, context: LinkTypeContext): LinkType
   return 'url';
 }
 
-/** The most path segments a route is compared on: deeper than any site serves. */
-const ROUTE_SEGMENTS_MAX = PLATFORM_LIMITS.arrayLengthMax;
-
 /**
- * Whether `path` is an address of the template `pattern`: `/posts/hello` of `/posts/[slug]`. A `[name]`
- * segment takes one non-empty segment, `[...name]` one or more; every other segment must match exactly.
- */
-export function routeMatchesTemplate(path: string, pattern: string): boolean {
-  if (!path.startsWith('/')) {
-    return false;
-  }
-  if (!pattern.startsWith('/')) {
-    return false;
-  }
-  const have = path.split('/').slice(1);
-  const want = pattern.split('/').slice(1);
-  if (have.length > ROUTE_SEGMENTS_MAX) {
-    return false;
-  }
-  if (want.length > ROUTE_SEGMENTS_MAX) {
-    return false;
-  }
-  for (let index = 0; index < want.length; index += 1) {
-    const segment = want[index] ?? '';
-    const actual = have[index];
-    if (/^\[\.\.\.[^\]]+\]$/.test(segment)) {
-      // A rest segment must be last and takes the remaining segments, at least one.
-      return index === want.length - 1 && have.slice(index).every((part) => part.length > 0) && actual !== undefined;
-    }
-    if (actual === undefined || actual.length === 0) {
-      return false;
-    }
-    if (/^\[[^\]]+\]$/.test(segment)) {
-      continue;
-    }
-    if (segment !== actual) {
-      return false;
-    }
-  }
-  return have.length === want.length;
-}
-
-/**
- * Whether `path` is a page the template `pattern` can render. A final `[...name]` may also be empty, which
- * is the folder's own address: `/` of `/[...slug]`, `/docs` of `/docs/[...slug]`.
+ * Whether `path` is a page the template `pattern` can render: `/posts/hello` of `/posts/[slug]`. A `[name]` segment
+ * takes one segment and `[...name]` any number of them, none included, wherever it stands: `/` of `/[...slug]`,
+ * `/docs` of `/docs/[...slug]`, and both `/about` and `/en/about` of `/[...lang]/about` (routePattern.ts).
  */
 export function isTemplateAddress(path: string, pattern: string): boolean {
-  if (routeMatchesTemplate(path, pattern)) {
-    return true;
-  }
-  const folder = pattern.replace(/\/\[\.\.\.[^\]/]+\]$/, '');
-  if (folder === pattern) {
-    return false;
-  }
-  return folder === '' ? path === '/' : routeMatchesTemplate(path, folder) || path === folder;
+  return routeFitsPattern(path, pattern, NO_ROUTE_LOCALES);
 }
 
 // True when `text` is `#id` and `id` is one of the page's ids.

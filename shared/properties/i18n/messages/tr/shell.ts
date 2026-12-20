@@ -84,7 +84,7 @@ export const messages = {
   'shell.localeSwitcher.primary': 'Birincil',
   'shell.localeSwitcher.current': 'Geçerli dil: {name}',
   'shell.localeSwitcher.manage': 'Tüm dilleri yönet',
-  'shell.localeSwitcher.noPage': 'Bu sayfanın {route} adresinde {language} sürümü yok.',
+  'shell.localeSwitcher.noPage': 'Bu sayfanın {language} sürümü yok.',
   'shell.localeSwitcher.search': 'Dil ara',
   'shell.flush.conflictNamed':
     '{name} dosyasında, diskteki bir değişiklikle çakışan kaydedilmemiş düzenlemeler var. Önce yeniden yükleyin veya kodda inceleyin.',

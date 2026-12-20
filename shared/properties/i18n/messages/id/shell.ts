@@ -84,7 +84,7 @@ export const messages = {
   'shell.localeSwitcher.primary': 'Utama',
   'shell.localeSwitcher.current': 'Bahasa saat ini: {name}',
   'shell.localeSwitcher.manage': 'Kelola semua bahasa',
-  'shell.localeSwitcher.noPage': 'Halaman ini tidak memiliki versi {language} di {route}.',
+  'shell.localeSwitcher.noPage': 'Halaman ini tidak memiliki versi {language}.',
   'shell.localeSwitcher.search': 'Cari bahasa',
   'shell.flush.conflictNamed':
     '{name} memiliki suntingan yang belum disimpan dan bentrok dengan perubahan di disk. Muat ulang atau tinjau di kode terlebih dahulu.',

@@ -22,7 +22,7 @@ const isModule = (value: unknown): value is typeof SiteLocalesModule =>
 assert.ok(isLoader(loadRenderer), 'the renderer loader is a function');
 const loaded = loadRenderer('src/features/siteLocales/siteLocales.ts');
 assert.ok(isModule(loaded), 'the module exports what this test calls');
-const { siteLocalesOf, localeOfRoute, routeInLocale, siteRouteOf, localeName } = loaded;
+const { siteLocalesOf, localeOfRoute, routeInLocale, routeLocalesOf, siteRouteOf, localeName } = loaded;
 
 const set = (id: string, value: ConfigLiteral): OptionView => ({ id, state: 'value', value, code: JSON.stringify(value) });
 
@@ -60,6 +60,12 @@ test('a language written as { path, codes } is named by its first code and found
   const read = site([set('i18n.locales', ['en', { path: 'spanish', codes: ['es', 'es-CR'] }]), set('i18n.defaultLocale', 'en')]);
   assert.deepEqual(read.locales[1], { code: 'es', folder: 'spanish' });
   assert.equal(localeOfRoute('/spanish/about', read).code, 'es');
+});
+
+test('a route reads a language by its folder or its code, and a site in one language has none', () => {
+  const read = site([set('i18n.locales', ['en', { path: 'spanish', codes: ['es', 'es-CR'] }]), set('i18n.defaultLocale', 'en')]);
+  assert.deepEqual(routeLocalesOf(read), { folders: ['en', 'spanish', 'es'] });
+  assert.deepEqual(routeLocalesOf(undefined), { folders: [] });
 });
 
 test('a folder that is not one path segment is never a language', () => {
