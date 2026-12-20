@@ -30,6 +30,7 @@ export const messages = {
   'languages.hreflang.noPage': 'Jalankan pratinjau dan buka halaman untuk memeriksanya.',
   'languages.hreflang.snippet': 'Baris untuk head layout',
   'languages.hreflang.title': 'Tautan hreflang',
+  'languages.inUse': '{name} disebut di i18n.fallback atau i18n.domains. Ubah dulu di Konfigurasi agar astro.config tetap valid.',
   'languages.lead': 'Bahasa situs Anda, dari astro.config. Bahasa baru menampilkan teks bahasa utama sampai diterjemahkan.',
   'languages.locked.blocked': 'Stacki belum bisa mengubah astro.config ini dengan aman. Konfigurasi menjelaskan alasannya.',
   'languages.locked.code': 'astro.config mengatur bahasanya dengan kode, jadi Stacki menampilkannya di sini tetapi tidak mengubahnya.',
@@ -40,12 +41,12 @@ export const messages = {
   'languages.openConfig': 'Buka Konfigurasi',
   'languages.primaryBodyPrefixed': 'Setiap bahasa mempertahankan foldernya. Di Stacki, teks yang belum diterjemahkan lalu mewarisi dari {name}.',
   'languages.primaryBodyRoot':
-    'Halaman dalam {name} pindah dari {folder} ke akar (/), dan halaman dalam {previous} pindah ke {previousFolder}. Alamat lama mungkin perlu pengalihan. Di Stacki, teks yang belum diterjemahkan lalu mewarisi dari {name}.',
+    'Astro lalu menyajikan {name} di akar (/) dan {previous} di {previousFolder}. Tidak ada file halaman yang dipindahkan: jika situs Anda menyimpan satu folder halaman per bahasa, pindahkan sendiri atau tambahkan pengalihan. Di Stacki, teks yang belum diterjemahkan lalu mewarisi dari {name}.',
   'languages.primaryConfirm': 'Jadikan utama',
   'languages.primaryTitle': 'Jadikan {name} bahasa utama?',
   'languages.remove': 'Hapus',
   'languages.removeBody':
-    'Hanya astro.config yang berubah: {code} keluar dari bahasa situs dan halamannya di {folder} tidak lagi dibuat. Terjemahan di kamus dan CMS tetap disimpan dan kembali jika Anda menambahkan bahasa itu lagi.',
+    'Hanya astro.config yang berubah: {code} dikeluarkan dari bahasa situs. Tidak ada yang dihapus: terjemahan di kamus dan CMS tetap ada, begitu juga file halaman di {folder}, yang Anda hapus sendiri jika tidak diperlukan lagi.',
   'languages.removeConfirm': 'Hapus bahasa',
   'languages.removeTitle': 'Hapus {name}?',
   'languages.status.cmsCount': 'Hitung kolom CMS',

@@ -29,6 +29,7 @@ export const messages = {
   'languages.hreflang.noPage': '启动预览并打开一个页面后再检查。',
   'languages.hreflang.snippet': '布局 head 的代码行',
   'languages.hreflang.title': 'hreflang 链接',
+  'languages.inUse': '{name} 出现在 i18n.fallback 或 i18n.domains 中。请先在“配置”中修改，以保证 astro.config 有效。',
   'languages.lead': '来自 astro.config 的网站语言。新语言在翻译之前显示主要语言的文本。',
   'languages.locked.blocked': 'Stacki 目前无法安全地更改此 astro.config。原因见“配置”。',
   'languages.locked.code': 'astro.config 用代码设置语言，因此 Stacki 只在这里显示，不会更改。',
@@ -39,11 +40,12 @@ export const messages = {
   'languages.openConfig': '打开配置',
   'languages.primaryBodyPrefixed': '每种语言都保留自己的文件夹。在 Stacki 中，未翻译的文本之后将继承自{name}。',
   'languages.primaryBodyRoot':
-    '{name}页面会从 {folder} 移到根目录 (/)，{previous}页面会移到 {previousFolder}。旧地址可能需要重定向。在 Stacki 中，未翻译的文本之后将继承自{name}。',
+    '之后 Astro 会在根目录 (/) 提供{name}，在 {previousFolder} 提供{previous}。不会移动任何页面文件：如果网站为每种语言单独存放页面文件夹，请自行移动或添加重定向。在 Stacki 中，未翻译的文本之后将继承自{name}。',
   'languages.primaryConfirm': '设为主要语言',
   'languages.primaryTitle': '将{name}设为主要语言？',
   'languages.remove': '移除',
-  'languages.removeBody': '只有 astro.config 会改变：{code} 不再是网站语言，{folder} 下的页面将不再构建。词典和 CMS 中的翻译会保留，重新添加该语言后会恢复。',
+  'languages.removeBody':
+    '只有 astro.config 会改变：{code} 会从网站语言中移除。不会删除任何内容：词典和 CMS 中的翻译会保留，{folder} 下的页面文件也会保留，不需要时请自行删除。',
   'languages.removeConfirm': '移除语言',
   'languages.removeTitle': '移除{name}？',
   'languages.status.cmsCount': '统计 CMS 字段',

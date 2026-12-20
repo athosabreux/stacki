@@ -43,18 +43,24 @@ export function useShownValue(type: RemoteType, value: RemoteValue | undefined):
 // No language code is empty, so this value of the switcher can never name one.
 const ALL_LANGUAGES = '';
 
-export function RemoteLanguageScope(props: { readonly fields: readonly RemoteDocumentField[]; readonly children: ReactNode }) {
+export function RemoteLanguageScope(props: {
+  readonly fields: readonly RemoteDocumentField[];
+  /** The document's id, so a language asked for from outside is applied to that document only. */
+  readonly document?: string | undefined;
+  readonly children: ReactNode;
+}) {
   const translate = useTranslate();
   const { locale } = useLocale();
   const [chosen, setChosen] = useState(ALL_LANGUAGES);
   // A language asked for from outside (Settings > Languages, a text to translate) is taken once, then forgotten.
   const requested = useLiveValue(cmsLanguageRequest);
+  const document = props.document;
   useEffect(() => {
-    if (requested !== undefined) {
-      setChosen(requested);
+    if (requested !== undefined && document !== undefined && requested.document === document) {
+      setChosen(requested.language);
       cmsLanguageRequest.set(undefined);
     }
-  }, [requested]);
+  }, [requested, document]);
   const languages = documentLanguages(props.fields);
   if (languages.length === 0) {
     return props.children;

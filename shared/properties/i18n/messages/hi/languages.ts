@@ -29,6 +29,7 @@ export const messages = {
   'languages.hreflang.noPage': 'जाँचने के लिए प्रीव्यू शुरू करें और कोई पेज खोलें।',
   'languages.hreflang.snippet': 'लेआउट के head के लिए पंक्तियाँ',
   'languages.hreflang.title': 'hreflang लिंक',
+  'languages.inUse': '{name} का नाम i18n.fallback या i18n.domains में है। astro.config सही रहे, इसलिए पहले कॉन्फ़िग में उन्हें बदलें।',
   'languages.lead': 'आपकी साइट की भाषाएँ, astro.config से। नई भाषा अनुवाद होने तक मुख्य भाषा का टेक्स्ट दिखाती है।',
   'languages.locked.blocked': 'Stacki अभी इस astro.config को सुरक्षित रूप से नहीं बदल सकता। कारण कॉन्फ़िग में है।',
   'languages.locked.code': 'astro.config अपनी भाषाएँ कोड से सेट करता है, इसलिए Stacki उन्हें यहाँ दिखाता है पर बदलता नहीं।',
@@ -39,12 +40,12 @@ export const messages = {
   'languages.openConfig': 'कॉन्फ़िग खोलें',
   'languages.primaryBodyPrefixed': 'हर भाषा अपना फ़ोल्डर रखती है। Stacki में बिना अनुवाद का टेक्स्ट फिर {name} से लिया जाता है।',
   'languages.primaryBodyRoot':
-    '{name} के पेज {folder} से रूट (/) पर चले जाते हैं, और {previous} के पेज {previousFolder} पर। पुराने पतों के लिए रीडायरेक्ट की ज़रूरत पड़ सकती है। Stacki में बिना अनुवाद का टेक्स्ट फिर {name} से लिया जाता है।',
+    'इसके बाद Astro {name} को रूट (/) पर और {previous} को {previousFolder} पर दिखाता है। कोई पेज फ़ाइल नहीं हिलती: अगर आपकी साइट हर भाषा के पेज अलग फ़ोल्डर में रखती है, तो उन्हें खुद हटाएँ या रीडायरेक्ट जोड़ें। Stacki में बिना अनुवाद का टेक्स्ट फिर {name} से लिया जाता है।',
   'languages.primaryConfirm': 'मुख्य बनाएँ',
   'languages.primaryTitle': '{name} को मुख्य भाषा बनाएँ?',
   'languages.remove': 'हटाएँ',
   'languages.removeBody':
-    'सिर्फ़ astro.config बदलता है: {code} साइट की भाषाओं से हट जाती है और {folder} के अंतर्गत इसके पेज अब नहीं बनते। डिक्शनरी और CMS के अनुवाद बने रहते हैं और भाषा दोबारा जोड़ने पर लौट आते हैं।',
+    'सिर्फ़ astro.config बदलता है: {code} साइट की भाषाओं से हटाई जाती है। कुछ भी डिलीट नहीं होता: डिक्शनरी और CMS के अनुवाद बने रहते हैं, और {folder} के अंतर्गत पेज फ़ाइलें भी; ज़रूरत न हो तो उन्हें आप खुद हटाएँ।',
   'languages.removeConfirm': 'भाषा हटाएँ',
   'languages.removeTitle': '{name} हटाएँ?',
   'languages.status.cmsCount': 'CMS फ़ील्ड गिनें',

@@ -30,6 +30,7 @@ export const messages = {
   'languages.hreflang.noPage': 'Avvia l’anteprima e apri una pagina per controllarla.',
   'languages.hreflang.snippet': 'Righe per l’intestazione del layout',
   'languages.hreflang.title': 'Link hreflang',
+  'languages.inUse': '{name} compare in i18n.fallback o i18n.domains. Modificali prima in Configurazione, così astro.config resta valido.',
   'languages.lead': 'Le lingue del tuo sito, da astro.config. Una nuova lingua mostra il testo della lingua principale finché non viene tradotta.',
   'languages.locked.blocked': 'Al momento Stacki non può modificare questo astro.config in sicurezza. Configurazione spiega perché.',
   'languages.locked.code': 'astro.config imposta le lingue con del codice, quindi Stacki le mostra qui ma non le modifica.',
@@ -40,12 +41,12 @@ export const messages = {
   'languages.openConfig': 'Apri Configurazione',
   'languages.primaryBodyPrefixed': 'Ogni lingua mantiene la sua cartella. In Stacki il testo non tradotto eredita poi da {name}.',
   'languages.primaryBodyRoot':
-    'Le pagine in {name} passano da {folder} alla radice (/), e le pagine in {previous} vanno in {previousFolder}. I vecchi indirizzi potrebbero richiedere reindirizzamenti. In Stacki il testo non tradotto eredita poi da {name}.',
+    'Astro serve poi {name} alla radice (/) e {previous} in {previousFolder}. Nessun file di pagina viene spostato: se il sito tiene una cartella di pagine per lingua, spostale o aggiungi reindirizzamenti tu stesso. In Stacki il testo non tradotto eredita poi da {name}.',
   'languages.primaryConfirm': 'Rendi principale',
   'languages.primaryTitle': 'Rendere {name} la lingua principale?',
   'languages.remove': 'Rimuovi',
   'languages.removeBody':
-    'Cambia solo astro.config: {code} esce dalle lingue del sito e le sue pagine sotto {folder} non vengono più generate. Le traduzioni nei dizionari e nel CMS restano e tornano se aggiungi di nuovo la lingua.',
+    'Cambia solo astro.config: {code} viene tolto dalle lingue del sito. Non si elimina nulla: le traduzioni nei dizionari e nel CMS restano, così come i file delle pagine in {folder}, che puoi rimuovere tu se non ti servono più.',
   'languages.removeConfirm': 'Rimuovi lingua',
   'languages.removeTitle': 'Rimuovere {name}?',
   'languages.status.cmsCount': 'Conta i campi del CMS',

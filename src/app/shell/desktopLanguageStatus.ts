@@ -24,7 +24,7 @@ export function desktopLanguageStatus(app: ShellView): TranslationStatusHost {
     readModule: host.readModule,
     openCode: (file, line) => void app.openProjectFile(file, { line }),
     openCms: (connection, target) => {
-      requestCmsLanguage(target.language);
+      requestCmsLanguage({ document: target.document, language: target.language });
       app.setCmsRemote({ connection, collection: target.collection, item: { id: target.document, title: target.title } });
       app.setLeftTab('cms');
     },

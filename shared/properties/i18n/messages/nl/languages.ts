@@ -30,6 +30,7 @@ export const messages = {
   'languages.hreflang.noPage': 'Start de preview en open een pagina om die te controleren.',
   'languages.hreflang.snippet': 'Regels voor de kop van de layout',
   'languages.hreflang.title': 'hreflang-links',
+  'languages.inUse': '{name} staat in i18n.fallback of i18n.domains. Wijzig die eerst onder Config, zodat astro.config geldig blijft.',
   'languages.lead': 'De talen van je site, uit astro.config. Een nieuwe taal toont de tekst van de hoofdtaal tot die vertaald is.',
   'languages.locked.blocked': 'Stacki kan deze astro.config nu niet veilig wijzigen. Config legt uit waarom.',
   'languages.locked.code': 'astro.config stelt de talen in met code, dus Stacki toont ze hier maar wijzigt ze niet.',
@@ -40,12 +41,12 @@ export const messages = {
   'languages.openConfig': 'Config openen',
   'languages.primaryBodyPrefixed': 'Elke taal houdt haar map. In Stacki erft onvertaalde tekst daarna van {name}.',
   'languages.primaryBodyRoot':
-    'Pagina’s in het {name} verhuizen van {folder} naar de hoofdmap (/), en pagina’s in het {previous} naar {previousFolder}. Oude adressen hebben misschien doorverwijzingen nodig. In Stacki erft onvertaalde tekst daarna van {name}.',
+    'Astro levert dan het {name} op de hoofdmap (/) en het {previous} onder {previousFolder}. Er wordt geen paginabestand verplaatst: houdt je site één map met pagina’s per taal aan, verplaats ze dan zelf of voeg doorverwijzingen toe. In Stacki erft onvertaalde tekst daarna van {name}.',
   'languages.primaryConfirm': 'Hoofdtaal maken',
   'languages.primaryTitle': '{name} de hoofdtaal maken?',
   'languages.remove': 'Verwijderen',
   'languages.removeBody':
-    'Alleen astro.config verandert: {code} verdwijnt uit de talen van de site en de pagina’s onder {folder} worden niet meer gebouwd. Vertalingen in woordenboeken en het CMS blijven bewaard en komen terug als je de taal opnieuw toevoegt.',
+    'Alleen astro.config verandert: {code} gaat uit de talen van de site. Er wordt niets verwijderd: vertalingen in woordenboeken en het CMS blijven, net als paginabestanden onder {folder}, die je zelf weghaalt als je ze niet meer wilt.',
   'languages.removeConfirm': 'Taal verwijderen',
   'languages.removeTitle': '{name} verwijderen?',
   'languages.status.cmsCount': 'CMS-velden tellen',

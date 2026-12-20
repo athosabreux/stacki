@@ -42,7 +42,12 @@ export function hreflangLinks(html: string): readonly HreflangLink[] {
 /** The report for `codes` (the site's languages) over a page's links. */
 export function hreflangReport(html: string, codes: readonly string[]): HreflangReport {
   const links = hreflangLinks(html);
-  const languages = codes.map((code) => ({ code, link: links.find((link) => namesLanguage(link.hreflang, code)) }));
+  // A regional tag names its language only where the site has no language of that exact tag (`en-GB` beside `en`).
+  const own = (link: HreflangLink): boolean => codes.some((code) => normal(code) === normal(link.hreflang));
+  const languages = codes.map((code) => ({
+    code,
+    link: links.find((link) => normal(link.hreflang) === normal(code)) ?? links.find((link) => !own(link) && namesLanguage(link.hreflang, code)),
+  }));
   const xDefault = links.find((link) => link.hreflang.toLowerCase() === 'x-default');
   return { languages, xDefault, complete: xDefault !== undefined && languages.every((language) => language.link !== undefined) };
 }

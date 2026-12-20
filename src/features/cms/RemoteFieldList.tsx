@@ -32,7 +32,7 @@ export function RemoteFieldList(props: {
   const tab = shownTab(document.fieldGroups, chosen);
   return (
     // A document with translated fields has a language switcher above them (RemoteLanguageScope.tsx).
-    <RemoteLanguageScope fields={document.fields}>
+    <RemoteLanguageScope fields={document.fields} document={document.id}>
       {document.fieldGroups !== undefined && <FieldGroupTabs fieldGroups={document.fieldGroups} tab={tab} onTab={setChosen} />}
       <DocumentFields {...props} key={document.id} tab={tab} />
     </RemoteLanguageScope>

@@ -146,8 +146,8 @@ test('removing asks first, says only the config changes, and Cancel sends nothin
   await click(menuItem('Remove'));
   assert.ok(dialog(), 'a confirmation opens');
   assert.match(dialog().textContent, /Remove English\?/);
-  assert.match(dialog().textContent, /Only astro\.config changes: en leaves the site’s languages and its pages under \/en\/ are no longer built\./);
-  assert.match(dialog().textContent, /Translations in dictionaries and the CMS are kept/);
+  assert.match(dialog().textContent, /Only astro\.config changes: en is taken out of the site’s languages\. Nothing is deleted/);
+  assert.match(dialog().textContent, /translations in dictionaries and the CMS stay, and so do any page files under \/en\//);
   await click(dialogButton('Cancel'));
   assert.deepEqual(requests, []);
   await click(menuOf('en'));
@@ -169,7 +169,7 @@ test('making another language primary explains the addresses and writes only def
   await click(menuOf('en'));
   await click(menuItem('Make primary'));
   assert.match(dialog().textContent, /Make English the primary language\?/);
-  assert.match(dialog().textContent, /Pages in English move from \/en\/ to the root \(\/\), and pages in Deutsch move to \/de\/\./);
+  assert.match(dialog().textContent, /Astro then serves English at the root \(\/\) and Deutsch under \/de\/\. No page file is moved/);
   await click(dialogButton('Make primary'));
   assert.deepEqual(
     requests.map((request) => request.changes),

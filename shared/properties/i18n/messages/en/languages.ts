@@ -31,6 +31,7 @@ export const messages = {
   'languages.hreflang.noPage': 'Start the preview and open a page to check it.',
   'languages.hreflang.snippet': 'Lines for the layout’s head',
   'languages.hreflang.title': 'hreflang links',
+  'languages.inUse': '{name} is named in i18n.fallback or i18n.domains. Change those under Config first, so astro.config stays valid.',
   'languages.lead': 'Your site’s languages, from astro.config. A new language shows the primary language’s text until it is translated.',
   'languages.locked.blocked': 'Stacki can’t change this astro.config safely right now. Config says why.',
   'languages.locked.code': 'astro.config sets its languages with code, so Stacki shows them here but won’t change them.',
@@ -41,12 +42,12 @@ export const messages = {
   'languages.openConfig': 'Open Config',
   'languages.primaryBodyPrefixed': 'Every language keeps its folder. In Stacki, untranslated text then inherits from {name}.',
   'languages.primaryBodyRoot':
-    'Pages in {name} move from {folder} to the root (/), and pages in {previous} move to {previousFolder}. Old addresses may need redirects. In Stacki, untranslated text then inherits from {name}.',
+    'Astro then serves {name} at the root (/) and {previous} under {previousFolder}. No page file is moved: if your site keeps one folder of pages per language, move them or add redirects yourself. In Stacki, untranslated text then inherits from {name}.',
   'languages.primaryConfirm': 'Make primary',
   'languages.primaryTitle': 'Make {name} the primary language?',
   'languages.remove': 'Remove',
   'languages.removeBody':
-    'Only astro.config changes: {code} leaves the site’s languages and its pages under {folder} are no longer built. Translations in dictionaries and the CMS are kept and come back if you add the language again.',
+    'Only astro.config changes: {code} is taken out of the site’s languages. Nothing is deleted: translations in dictionaries and the CMS stay, and so do any page files under {folder}, which you remove yourself if you no longer want them.',
   'languages.removeConfirm': 'Remove language',
   'languages.removeTitle': 'Remove {name}?',
   'languages.status.cmsCount': 'Count CMS fields',

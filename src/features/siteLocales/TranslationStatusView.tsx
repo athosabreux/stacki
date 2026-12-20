@@ -92,16 +92,31 @@ export function TranslationStatusView({ host, site }: { readonly host: Translati
     };
   }, [project, siteKey, round]);
 
+  // Each CMS count has a ticket: one that a newer count, another project or other languages overtook is dropped.
+  const cmsTicket = useRef(0);
   const countCms = (): void => {
+    cmsTicket.current += 1;
+    const mine = cmsTicket.current;
     setCms({ kind: 'loading' });
     readCms(host.projectPath, site).then(
-      (value) => setCms({ kind: 'ready', value }),
+      (value) => {
+        if (mine === cmsTicket.current) {
+          setCms({ kind: 'ready', value });
+        }
+      },
       (failure: unknown) => {
         console.warn('Counting CMS translations failed.', failure);
-        setCms({ kind: 'failed' });
+        if (mine === cmsTicket.current) {
+          setCms({ kind: 'failed' });
+        }
       },
     );
   };
+  // CMS items are built for the languages of their count: other languages, or another project, count again on request.
+  useEffect(() => {
+    cmsTicket.current += 1;
+    setCms({ kind: 'idle' });
+  }, [project, siteKey]);
 
   const items = [...(dictionaries.kind === 'ready' ? dictionaries.value : []), ...(cms.kind === 'ready' ? cms.value.items : [])];
   const openTarget = (target: StatusTarget): void => {
@@ -132,7 +147,18 @@ export function TranslationStatusView({ host, site }: { readonly host: Translati
     <section className="languages-section" data-languages-status="" aria-label={translate('languages.status.title')}>
       <div className="languages-section-head">
         <h3>{translate('languages.status.title')}</h3>
-        <button type="button" className="languages-link" disabled={dictionaries.kind === 'loading'} onClick={() => setRound((value) => value + 1)}>
+        <button
+          type="button"
+          className="languages-link"
+          disabled={dictionaries.kind === 'loading'}
+          onClick={() => {
+            setRound((value) => value + 1);
+            // A CMS that was counted is counted again with the dictionaries.
+            if (cms.kind === 'ready' || cms.kind === 'failed') {
+              countCms();
+            }
+          }}
+        >
           {translate('languages.status.refresh')}
         </button>
       </div>
@@ -233,13 +259,15 @@ async function readCms(projectPath: string, site: SiteLocales): Promise<CmsRead>
       if (!documents.ok) {
         continue;
       }
-      for (const [index, summary] of documents.value.documents.entries()) {
+      let read = 0;
+      for (const summary of documents.value.documents) {
         const document = await remoteDocument(projectPath, connection.id, summary.id);
         if (!document.ok) {
           continue;
         }
+        read += 1;
         const translated = document.value.fields.some((field) => field.type.kind === 'localized');
-        if (index === 0 && !translated) {
+        if (read === 1 && !translated) {
           break;
         }
         const place = { connection: connection.id, collection: collection.name, title: summary.title };

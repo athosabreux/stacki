@@ -30,6 +30,7 @@ export const messages = {
   'languages.hreflang.noPage': 'Uruchom podgląd i otwórz stronę, aby ją sprawdzić.',
   'languages.hreflang.snippet': 'Wiersze do nagłówka layoutu',
   'languages.hreflang.title': 'Linki hreflang',
+  'languages.inUse': 'Język {name} występuje w i18n.fallback lub i18n.domains. Najpierw zmień je w Konfiguracji, aby astro.config pozostał poprawny.',
   'languages.lead': 'Języki Twojej witryny z astro.config. Nowy język pokazuje tekst języka głównego, dopóki nie zostanie przetłumaczony.',
   'languages.locked.blocked': 'Stacki nie może teraz bezpiecznie zmienić tego astro.config. Konfiguracja wyjaśnia dlaczego.',
   'languages.locked.code': 'astro.config ustawia języki kodem, więc Stacki pokazuje je tutaj, ale ich nie zmienia.',
@@ -40,12 +41,12 @@ export const messages = {
   'languages.openConfig': 'Otwórz Konfigurację',
   'languages.primaryBodyPrefixed': 'Każdy język zachowuje swój folder. W Stacki nieprzetłumaczony tekst dziedziczy potem z języka {name}.',
   'languages.primaryBodyRoot':
-    'Strony w języku {name} przenoszą się z {folder} do katalogu głównego (/), a strony w języku {previous} do {previousFolder}. Stare adresy mogą wymagać przekierowań. W Stacki nieprzetłumaczony tekst dziedziczy potem z języka {name}.',
+    'Astro będzie wtedy podawać język {name} w katalogu głównym (/), a język {previous} w {previousFolder}. Żaden plik strony nie jest przenoszony: jeśli witryna trzyma strony w osobnym folderze dla każdego języka, przenieś je lub dodaj przekierowania sam. W Stacki nieprzetłumaczony tekst dziedziczy potem z języka {name}.',
   'languages.primaryConfirm': 'Ustaw jako główny',
   'languages.primaryTitle': 'Ustawić {name} jako język główny?',
   'languages.remove': 'Usuń',
   'languages.removeBody':
-    'Zmienia się tylko astro.config: {code} znika z języków witryny, a jego strony w {folder} nie są już budowane. Tłumaczenia w słownikach i w CMS zostają i wrócą, jeśli ponownie dodasz język.',
+    'Zmienia się tylko astro.config: {code} znika z języków witryny. Nic nie jest usuwane: tłumaczenia w słownikach i w CMS zostają, podobnie jak pliki stron w {folder}, które usuwasz sam, jeśli już ich nie chcesz.',
   'languages.removeConfirm': 'Usuń język',
   'languages.removeTitle': 'Usunąć {name}?',
   'languages.status.cmsCount': 'Policz pola CMS',

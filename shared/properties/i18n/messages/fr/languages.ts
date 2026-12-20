@@ -30,6 +30,7 @@ export const messages = {
   'languages.hreflang.noPage': 'Lancez l’aperçu et ouvrez une page pour la vérifier.',
   'languages.hreflang.snippet': 'Lignes pour l’en-tête du layout',
   'languages.hreflang.title': 'Liens hreflang',
+  'languages.inUse': '{name} figure dans i18n.fallback ou i18n.domains. Modifiez-les d’abord dans Configuration pour qu’astro.config reste valide.',
   'languages.lead': 'Les langues de votre site, depuis astro.config. Une nouvelle langue affiche le texte de la langue principale jusqu’à sa traduction.',
   'languages.locked.blocked': 'Stacki ne peut pas modifier cet astro.config sans risque pour le moment. Configuration indique pourquoi.',
   'languages.locked.code': 'astro.config définit ses langues par du code : Stacki les affiche ici mais ne les modifie pas.',
@@ -41,12 +42,12 @@ export const messages = {
   'languages.openConfig': 'Ouvrir Configuration',
   'languages.primaryBodyPrefixed': 'Chaque langue garde son dossier. Dans Stacki, le texte non traduit hérite ensuite de {name}.',
   'languages.primaryBodyRoot':
-    'Les pages en {name} passent de {folder} à la racine (/), et les pages en {previous} vont dans {previousFolder}. Les anciennes adresses peuvent nécessiter des redirections. Dans Stacki, le texte non traduit hérite ensuite de {name}.',
+    'Astro sert alors {name} à la racine (/) et {previous} sous {previousFolder}. Aucun fichier de page n’est déplacé : si votre site range ses pages dans un dossier par langue, déplacez-les ou ajoutez des redirections vous-même. Dans Stacki, le texte non traduit hérite ensuite de {name}.',
   'languages.primaryConfirm': 'Définir comme principale',
   'languages.primaryTitle': 'Faire de {name} la langue principale ?',
   'languages.remove': 'Supprimer',
   'languages.removeBody':
-    'Seul astro.config change : {code} quitte les langues du site et ses pages sous {folder} ne sont plus générées. Les traductions des dictionnaires et du CMS sont conservées et reviennent si vous rajoutez la langue.',
+    'Seul astro.config change : {code} est retiré des langues du site. Rien n’est supprimé : les traductions des dictionnaires et du CMS restent, tout comme les fichiers de pages sous {folder}, que vous supprimez vous-même si vous n’en voulez plus.',
   'languages.removeConfirm': 'Supprimer la langue',
   'languages.removeTitle': 'Supprimer {name} ?',
   'languages.status.cmsCount': 'Compter les champs du CMS',

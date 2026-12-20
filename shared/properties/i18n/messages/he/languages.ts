@@ -29,6 +29,7 @@ export const messages = {
   'languages.hreflang.noPage': 'הפעל את התצוגה המקדימה ופתח דף כדי לבדוק אותו.',
   'languages.hreflang.snippet': 'שורות לראש ה-layout',
   'languages.hreflang.title': 'קישורי hreflang',
+  'languages.inUse': '{name} מופיעה ב-i18n.fallback או ב-i18n.domains. שנה אותם קודם בתצורה כדי ש-astro.config יישאר תקין.',
   'languages.lead': 'שפות האתר שלך, מתוך astro.config. שפה חדשה מציגה את הטקסט של השפה הראשית עד שהוא מתורגם.',
   'languages.locked.blocked': 'Stacki לא יכול לשנות את astro.config הזה בבטחה כרגע. בתצורה מוסבר למה.',
   'languages.locked.code': 'astro.config מגדיר את השפות בקוד, ולכן Stacki מציג אותן כאן אבל לא משנה אותן.',
@@ -39,12 +40,12 @@ export const messages = {
   'languages.openConfig': 'פתח תצורה',
   'languages.primaryBodyPrefixed': 'כל שפה שומרת על התיקייה שלה. ב-Stacki טקסט לא מתורגם יורש אחר כך מ{name}.',
   'languages.primaryBodyRoot':
-    'הדפים ב{name} עוברים מ-{folder} לשורש (/), והדפים ב{previous} עוברים ל-{previousFolder}. ייתכן שכתובות ישנות יצטרכו הפניות. ב-Stacki טקסט לא מתורגם יורש אחר כך מ{name}.',
+    'מעכשיו Astro מגיש את {name} בשורש (/) ואת {previous} תחת {previousFolder}. אף קובץ דף לא מועבר: אם האתר שומר תיקיית דפים לכל שפה, העבר אותם או הוסף הפניות בעצמך. ב-Stacki טקסט לא מתורגם יורש אחר כך מ{name}.',
   'languages.primaryConfirm': 'הפוך לראשית',
   'languages.primaryTitle': 'להפוך את {name} לשפה הראשית?',
   'languages.remove': 'הסר',
   'languages.removeBody':
-    'רק astro.config משתנה: {code} יוצאת משפות האתר והדפים שלה תחת {folder} כבר לא נבנים. התרגומים במילונים וב-CMS נשמרים וחוזרים אם תוסיף את השפה שוב.',
+    'רק astro.config משתנה: {code} יוצאת משפות האתר. שום דבר לא נמחק: התרגומים במילונים וב-CMS נשארים, וגם קובצי דפים תחת {folder}, שאותם תסיר בעצמך אם אינך צריך אותם.',
   'languages.removeConfirm': 'הסר שפה',
   'languages.removeTitle': 'להסיר את {name}?',
   'languages.status.cmsCount': 'ספור שדות CMS',

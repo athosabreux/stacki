@@ -102,6 +102,11 @@ function appendedItems(text: string, source: ts.SourceFile, list: ts.ArrayLitera
   const lineEnd = text.indexOf('\n', lastEnd);
   assert(lineEnd !== -1, 'A list written over lines has a line after its last item');
   const lineEndAt = text.charAt(lineEnd - 1) === '\r' ? lineEnd - 1 : lineEnd;
+  // A block comment that opens after the last item and closes on a later line: a new line would land inside it.
+  const rest = text.slice(lastEnd, lineEndAt);
+  if (rest.lastIndexOf('/*') > rest.lastIndexOf('*/')) {
+    return undefined;
+  }
   const lines = codes.map((code) => `${style.eol}${indent}${code}`);
   if (comma !== null) {
     // `"en", // English` then a new line: each new item ends in a comma as the old last one did.

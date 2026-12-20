@@ -98,6 +98,12 @@ test('a list on one line gains and loses items on that line, a trailing comma ke
   assert.equal(written(inline, ['de']), inline.replace("['de', 'en',]", "['de',]"));
 });
 
+test('a block comment running on from the last item is never entered: the list is then replaced whole', () => {
+  const open = LINES.replace("      'en',\n", "      'en' /* English,\n         the second */\n");
+  const after = written(open, ['de', 'en', 'fr']);
+  assert.ok(after.includes("locales: ['de', 'en', 'fr'],"), after);
+});
+
 test('any other change to the list replaces it whole, as before', () => {
   assert.equal(written(LINES, ['en', 'de']), LINES.replace(/locales: \[[\s\S]*?\],/, "locales: ['en', 'de'],"));
 });

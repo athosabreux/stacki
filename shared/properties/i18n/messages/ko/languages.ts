@@ -29,6 +29,7 @@ export const messages = {
   'languages.hreflang.noPage': '확인하려면 미리보기를 시작하고 페이지를 여세요.',
   'languages.hreflang.snippet': '레이아웃 head용 줄',
   'languages.hreflang.title': 'hreflang 링크',
+  'languages.inUse': '{name}이(가) i18n.fallback 또는 i18n.domains에 있습니다. astro.config가 유효하도록 먼저 구성에서 바꾸세요.',
   'languages.lead': 'astro.config에 있는 사이트의 언어입니다. 새 언어는 번역될 때까지 기본 언어의 텍스트를 보여 줍니다.',
   'languages.locked.blocked': '지금은 Stacki가 이 astro.config를 안전하게 변경할 수 없습니다. 이유는 구성에 나와 있습니다.',
   'languages.locked.code': 'astro.config가 코드로 언어를 설정하므로 Stacki는 여기에 표시만 하고 변경하지 않습니다.',
@@ -39,12 +40,12 @@ export const messages = {
   'languages.openConfig': '구성 열기',
   'languages.primaryBodyPrefixed': '모든 언어가 자기 폴더를 유지합니다. Stacki에서는 이후 번역되지 않은 텍스트가 {name}에서 상속됩니다.',
   'languages.primaryBodyRoot':
-    '{name} 페이지는 {folder}에서 루트(/)로, {previous} 페이지는 {previousFolder}(으)로 옮겨집니다. 이전 주소에는 리디렉션이 필요할 수 있습니다. Stacki에서는 이후 번역되지 않은 텍스트가 {name}에서 상속됩니다.',
+    '이후 Astro는 {name}을(를) 루트(/)에서, {previous}을(를) {previousFolder}에서 제공합니다. 페이지 파일은 옮겨지지 않습니다. 사이트가 언어마다 페이지 폴더를 따로 둔다면 직접 옮기거나 리디렉션을 추가하세요. Stacki에서는 이후 번역되지 않은 텍스트가 {name}에서 상속됩니다.',
   'languages.primaryConfirm': '기본 언어로 지정',
   'languages.primaryTitle': '{name}을(를) 기본 언어로 지정할까요?',
   'languages.remove': '제거',
   'languages.removeBody':
-    'astro.config만 바뀝니다. {code}은(는) 사이트 언어에서 빠지고 {folder} 아래의 페이지는 더 이상 빌드되지 않습니다. 사전과 CMS의 번역은 유지되며 언어를 다시 추가하면 돌아옵니다.',
+    'astro.config만 바뀝니다. {code}은(는) 사이트 언어에서 빠집니다. 삭제되는 것은 없습니다. 사전과 CMS의 번역이 남고 {folder} 아래의 페이지 파일도 남으며, 필요 없으면 직접 지우면 됩니다.',
   'languages.removeConfirm': '언어 제거',
   'languages.removeTitle': '{name}을(를) 제거할까요?',
   'languages.status.cmsCount': 'CMS 필드 세기',

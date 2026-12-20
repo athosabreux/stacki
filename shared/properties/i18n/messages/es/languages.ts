@@ -30,6 +30,7 @@ export const messages = {
   'languages.hreflang.noPage': 'Inicia la vista previa y abre una página para comprobarla.',
   'languages.hreflang.snippet': 'Líneas para el encabezado del layout',
   'languages.hreflang.title': 'Enlaces hreflang',
+  'languages.inUse': '{name} aparece en i18n.fallback o i18n.domains. Cámbialos primero en Configuración para que astro.config siga siendo válido.',
   'languages.lead': 'Los idiomas de tu sitio, desde astro.config. Un idioma nuevo muestra el texto del idioma principal hasta que se traduce.',
   'languages.locked.blocked': 'Stacki no puede cambiar este astro.config con seguridad ahora mismo. Configuración explica por qué.',
   'languages.locked.code': 'astro.config define sus idiomas con código, así que Stacki los muestra aquí pero no los cambia.',
@@ -40,12 +41,12 @@ export const messages = {
   'languages.openConfig': 'Abrir Configuración',
   'languages.primaryBodyPrefixed': 'Cada idioma conserva su carpeta. En Stacki, el texto sin traducir hereda entonces de {name}.',
   'languages.primaryBodyRoot':
-    'Las páginas en {name} pasan de {folder} a la raíz (/), y las páginas en {previous} pasan a {previousFolder}. Puede que las direcciones antiguas necesiten redirecciones. En Stacki, el texto sin traducir hereda entonces de {name}.',
+    'Astro sirve entonces {name} en la raíz (/) y {previous} en {previousFolder}. No se mueve ningún archivo de página: si tu sitio guarda una carpeta de páginas por idioma, muévelas o añade redirecciones tú mismo. En Stacki, el texto sin traducir hereda entonces de {name}.',
   'languages.primaryConfirm': 'Hacer principal',
   'languages.primaryTitle': '¿Hacer de {name} el idioma principal?',
   'languages.remove': 'Quitar',
   'languages.removeBody':
-    'Solo cambia astro.config: {code} deja de ser un idioma del sitio y sus páginas bajo {folder} ya no se generan. Las traducciones en diccionarios y en el CMS se conservan y vuelven si añades el idioma de nuevo.',
+    'Solo cambia astro.config: {code} deja de ser un idioma del sitio. No se borra nada: las traducciones de los diccionarios y del CMS se conservan, igual que los archivos de página en {folder}, que puedes quitar tú si ya no los quieres.',
   'languages.removeConfirm': 'Quitar idioma',
   'languages.removeTitle': '¿Quitar {name}?',
   'languages.status.cmsCount': 'Contar campos del CMS',

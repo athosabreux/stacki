@@ -21,7 +21,7 @@ const isModule = (value: unknown): value is typeof LanguagesConfigModule =>
 assert.ok(isLoader(loadRenderer), 'the renderer loader is a function');
 const loaded = loadRenderer('src/features/siteLocales/languagesConfig.ts');
 assert.ok(isModule(loaded), 'the module exports what this test calls');
-const { languagesTableOf, withLanguageAdded, withLanguageRemoved, withPrimary, languageCodeOf, languageChoices, sameCode } = loaded;
+const { languagesTableOf, withLanguageAdded, withLanguageRemoved, withPrimary, languageCodeOf, languageChoices, sameCode, languageInUse } = loaded;
 
 const set = (id: string, value: ConfigLiteral): OptionView => ({ id, state: 'value', value, code: JSON.stringify(value) });
 const code = (id: string, written: string): OptionView => ({ id, state: 'code', code: written });
@@ -110,4 +110,15 @@ test('the picker finds a language by code or by either name, leaves out listed o
   assert.ok(!languageChoices('', ['de', 'en'], 'en').some((choice) => choice.code === 'en'), 'a listed language is not offered');
   const typed = languageChoices('rm', ['de'], 'de');
   assert.deepEqual(typed[0], { code: 'rm', name: 'Rumantsch', nameShown: 'Rätoromanisch', typed: true });
+});
+
+test('a language named by i18n.fallback or i18n.domains is not removed or promoted, so astro.config stays valid', () => {
+  const options = [...ODA, set('i18n.fallback', { fr: 'en' }), set('i18n.domains', { it: 'https://example.it' })];
+  assert.equal(languageInUse(options, 'fr', 'remove'), true, 'a fallback from it');
+  assert.equal(languageInUse(options, 'EN', 'remove'), true, 'a fallback to it, whatever its case');
+  assert.equal(languageInUse(options, 'it', 'remove'), true, 'a domain for it');
+  assert.equal(languageInUse(options, 'fr', 'primary'), true, 'the default language cannot fall back');
+  assert.equal(languageInUse(options, 'en', 'primary'), false);
+  assert.equal(languageInUse(ODA, 'en', 'remove'), false);
+  assert.equal(languageInUse([...ODA, code('i18n.fallback', 'fallback: FALLBACK')], 'en', 'remove'), false, 'code is Astro’s to judge');
 });

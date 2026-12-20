@@ -30,6 +30,7 @@ export const messages = {
   'languages.hreflang.noPage': 'Denetlemek için önizlemeyi başlatın ve bir sayfa açın.',
   'languages.hreflang.snippet': 'Layout başlığı için satırlar',
   'languages.hreflang.title': 'hreflang bağlantıları',
+  'languages.inUse': '{name}, i18n.fallback veya i18n.domains içinde geçiyor. astro.config geçerli kalsın diye önce bunları Yapılandırma’da değiştirin.',
   'languages.lead': 'Sitenizin dilleri, astro.config dosyasından. Yeni bir dil, çevrilene kadar ana dilin metnini gösterir.',
   'languages.locked.blocked': 'Stacki bu astro.config dosyasını şu anda güvenle değiştiremiyor. Nedenini Yapılandırma açıklar.',
   'languages.locked.code': 'astro.config dillerini kodla ayarlıyor; Stacki onları burada gösterir ama değiştirmez.',
@@ -41,12 +42,12 @@ export const messages = {
   'languages.openConfig': 'Yapılandırmayı aç',
   'languages.primaryBodyPrefixed': 'Her dil kendi klasörünü korur. Stacki’de çevrilmemiş metin bundan sonra {name} dilinden devralır.',
   'languages.primaryBodyRoot':
-    '{name} sayfaları {folder} konumundan köke (/) taşınır, {previous} sayfaları ise {previousFolder} konumuna geçer. Eski adresler için yönlendirme gerekebilir. Stacki’de çevrilmemiş metin bundan sonra {name} dilinden devralır.',
+    'Astro bundan sonra {name} dilini kökte (/), {previous} dilini {previousFolder} altında sunar. Hiçbir sayfa dosyası taşınmaz: siteniz her dil için ayrı bir sayfa klasörü tutuyorsa sayfaları taşıyın veya yönlendirmeleri kendiniz ekleyin. Stacki’de çevrilmemiş metin bundan sonra {name} dilinden devralır.',
   'languages.primaryConfirm': 'Ana dil yap',
   'languages.primaryTitle': '{name} ana dil yapılsın mı?',
   'languages.remove': 'Kaldır',
   'languages.removeBody':
-    'Yalnızca astro.config değişir: {code} sitenin dillerinden çıkar ve {folder} altındaki sayfaları artık oluşturulmaz. Sözlüklerdeki ve CMS’teki çeviriler korunur; dili yeniden eklerseniz geri gelir.',
+    'Yalnızca astro.config değişir: {code} sitenin dillerinden çıkarılır. Hiçbir şey silinmez: sözlüklerdeki ve CMS’teki çeviriler kalır, {folder} altındaki sayfa dosyaları da kalır; artık istemiyorsanız onları kendiniz kaldırırsınız.',
   'languages.removeConfirm': 'Dili kaldır',
   'languages.removeTitle': '{name} kaldırılsın mı?',
   'languages.status.cmsCount': 'CMS alanlarını say',

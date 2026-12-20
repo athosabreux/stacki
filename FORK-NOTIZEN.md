@@ -516,7 +516,7 @@ einem Rebase auf `upstream/main` sind das die Stellen, an denen Konflikte oder g
 | Neue Settings-Ansicht `languages` (nach Config, Recht `panel:config`, Kürzel ⌥⇧L) | `SETTINGS_VIEW_IDS`/`viewOfTarget` (`src/lib/settingsSections.ts`), `RAIL_SETTINGS_VIEWS`, `DEFAULT_RAIL_ORDER`, `RAIL_SHORTCUTS`, `settingsViewsOf`, `SETTINGS_VIEW_ICONS`, `ProjectSettingsPanel` (`renderLanguages`), `DesktopSettings`, `AppShell` | „Alle Sprachen verwalten“ öffnet sie statt Config. |
 | `railActionOf` vergleicht Shift auch bei ⌥-Kürzeln (`⌥L` und `⌥⇧L` sind zwei Kürzel) | `src/app/railShortcuts.ts` | Kein ⌥-Buchstabe war mehr frei. Die Leinwand-Frames leiten ⌥⇧ nicht weiter (`frameDesign.ts` unverändert). |
 | Tests auf die neue Ansicht umgestellt | `test/renderer/app/railSettings.test.js` (Kürzel-Tabelle, ⇧-Prüfung, Frame-Liste nur ⌥ ohne ⇧), `railReorder.test.js` (Settings-Liste endet mit `languages`, „von 11“), `projectSettings/settingsSections.test.js` | Folge der zwei Zeilen darüber. |
-| Sprachumschalter eines CMS-Formulars nimmt eine Anfrage von aussen an | `src/features/cms/RemoteLanguageScope.tsx` liest `src/ui/cmsLanguageRequest.ts` | Ein Text aus „Sprachen“ öffnet das Dokument in der zu übersetzenden Sprache. |
+| Sprachumschalter eines CMS-Formulars nimmt eine Anfrage von aussen an | `src/features/cms/RemoteLanguageScope.tsx` (neues optionales Prop `document`, von `RemoteFieldList.tsx` gesetzt) liest `src/ui/cmsLanguageRequest.ts` | Ein Text aus „Sprachen“ öffnet das Dokument in der zu übersetzenden Sprache. |
 | `prefixesDefault` heisst jetzt `prefixesDefaultLocale` und ist exportiert | `src/features/siteLocales/siteLocales.ts` | Die Sprachen-Tabelle braucht es. |
 | Neue Dateien in `studio/scripts/shared-source.json` | 18 Kataloge `messages/<sprache>/languages.ts`, `src/ui/cmsLanguageRequest.ts` | Sonst baut Stacki Studio nicht. |
 
@@ -666,9 +666,14 @@ das Abzeichen „Primärsprache“. Gelesen aus der Antwort von `config:read` (d
   abgelehnt. Schreibt nur `i18n.locales` (neue Sprache ans Ende). Hinweis danach: „Bis zur Übersetzung zeigt sie den
   Text auf <Primärsprache>.“
 - **Entfernen** (nicht für die Primärsprache): Bestätigung, die sagt, dass **nur die astro.config** sich ändert und
-  Übersetzungen in Wörterbüchern und CMS erhalten bleiben. Schreibt nur `i18n.locales`.
-- **Primärsprache wechseln:** Bestätigung mit der Wirkung auf die Adressen (ohne Präfix: neue Primärsprache an die
-  Wurzel, alte nach `/<code>/`, alte Adressen brauchen evtl. Weiterleitungen). Schreibt nur `i18n.defaultLocale`.
+  nichts gelöscht wird (Übersetzungen in Wörterbüchern und CMS, Seitendateien im Sprachordner bleiben). Schreibt nur
+  `i18n.locales`.
+- **Primärsprache wechseln:** Bestätigung mit der Wirkung auf die Adressen (ohne Präfix: Astro liefert die neue
+  Primärsprache an der Wurzel aus, die alte unter `/<code>/`; **keine Seitendatei wird verschoben**, eine Website mit
+  einem Seitenordner pro Sprache verschiebt selbst oder leitet weiter). Schreibt nur `i18n.defaultLocale`.
+- **Abgelehnt mit Hinweis**, solange `i18n.fallback` oder `i18n.domains` die Sprache nennen (Astro würde die Config
+  sonst ablehnen): Entfernen einer Sprache, die dort als Quelle, Ziel oder Domain steht; Primärsprache für eine Sprache,
+  die selbst einen Fallback hat. Per Code geschriebene Optionen werden nicht geprüft (Astro meldet es beim Start).
 - **Schreiben** ausschliesslich über `config:change` (Planer der Site-Einstellungen, liest zurück, verweigert Code,
   ein Undo-Schritt). Neu: eine Liste, die am Ende wächst oder ein Element verliert, wird Element für Element geändert
   (`electron/project/astroConfig/configListEdit.ts`), damit `locales` über mehrere Zeilen samt Kommentaren bleibt.
@@ -698,13 +703,16 @@ sie auch dort steht.
   obersten Ebene; CMS-Sprache passt zur Website-Sprache über den Code (Gross/Klein, `_`/`-` egal).
 - Aufgeklappt: die erbenden Texte, gruppiert nach Wörterbuch-Datei bzw. CMS-Dokument. Klick: Wörterbuch-Eintrag im
   Code-Fenster an seiner Zeile (der Eintrag der Sprache bzw. die Stelle, an der er eingefügt würde; nur mit Code-Recht),
-  CMS-Feld öffnet das Dokument im CMS-Panel mit dieser Sprache gewählt (`src/ui/cmsLanguageRequest.ts`). Tooltip
+  CMS-Feld öffnet das Dokument im CMS-Panel mit dieser Sprache gewählt (`src/ui/cmsLanguageRequest.ts`, gilt nur für
+  genau dieses Dokument). „Neu zählen“ zählt ein schon gezähltes CMS mit; nach einer Sprachänderung wird es neu
+  angeboten statt mit alten Sprachen weitergezählt. Tooltip
   „Verwendet in …“ nennt die Astro-Dateien. **Nicht gebaut:** Sprung auf Seite und Element auf der Leinwand (der
   Resolver kennt die Datei, nicht das Element); ohne bekanntes Ziel wird der Text ohne Link gezeigt.
 
 **hreflang-Prüfung** (`hreflang.ts`, `HreflangCheck.tsx`, nur lesend): „Diese Seite prüfen“ liest die Seite der
 Leinwand so, wie der Dev-Server sie rendert (`audit:render` des Hauptprozesses, nur Loopback), und markiert jede Sprache
-und `x-default` als vorhanden/fehlend (`<link rel="alternate" hreflang>` im Kopf; `de-CH` zählt für `de`). Fehlt etwas:
+und `x-default` als vorhanden/fehlend (`<link rel="alternate" hreflang>` im Kopf; `de-CH` zählt für `de`, ausser die
+Website hat selbst eine Sprache `de-CH`). Fehlt etwas:
 kurzer Hinweis und kopierbare Zeilen für den Kopf eines Layouts mit `getAbsoluteLocaleUrl` aus `astro:i18n` (Sprachordner
 und `base` der Website werden aus dem Pfad entfernt). Es wird **keine** Datei der Website geändert.
 

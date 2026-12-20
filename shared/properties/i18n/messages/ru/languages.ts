@@ -30,6 +30,7 @@ export const messages = {
   'languages.hreflang.noPage': 'Запустите предпросмотр и откройте страницу, чтобы проверить её.',
   'languages.hreflang.snippet': 'Строки для заголовка макета',
   'languages.hreflang.title': 'Ссылки hreflang',
+  'languages.inUse': 'Язык {name} указан в i18n.fallback или i18n.domains. Сначала измените их в «Конфигурации», чтобы astro.config оставался корректным.',
   'languages.lead': 'Языки вашего сайта из astro.config. Новый язык показывает текст основного языка, пока не будет переведён.',
   'languages.locked.blocked': 'Сейчас Stacki не может безопасно изменить этот astro.config. Причина указана в «Конфигурации».',
   'languages.locked.code': 'astro.config задаёт языки кодом, поэтому Stacki показывает их здесь, но не меняет.',
@@ -40,12 +41,12 @@ export const messages = {
   'languages.openConfig': 'Открыть «Конфигурацию»',
   'languages.primaryBodyPrefixed': 'Каждый язык сохраняет свою папку. В Stacki непереведённый текст затем наследуется от языка {name}.',
   'languages.primaryBodyRoot':
-    'Страницы на языке {name} переедут из {folder} в корень (/), а страницы на языке {previous} — в {previousFolder}. Для старых адресов могут понадобиться перенаправления. В Stacki непереведённый текст затем наследуется от языка {name}.',
+    'Astro будет отдавать язык {name} в корне (/), а язык {previous} — в {previousFolder}. Файлы страниц не перемещаются: если на сайте у каждого языка своя папка страниц, перенесите их или добавьте перенаправления сами. В Stacki непереведённый текст затем наследуется от языка {name}.',
   'languages.primaryConfirm': 'Сделать основным',
   'languages.primaryTitle': 'Сделать {name} основным языком?',
   'languages.remove': 'Удалить',
   'languages.removeBody':
-    'Меняется только astro.config: {code} исключается из языков сайта, и его страницы в {folder} больше не собираются. Переводы в словарях и CMS сохраняются и вернутся, если снова добавить язык.',
+    'Меняется только astro.config: {code} исключается из языков сайта. Ничего не удаляется: переводы в словарях и CMS остаются, как и файлы страниц в {folder}; их вы удаляете сами, если они больше не нужны.',
   'languages.removeConfirm': 'Удалить язык',
   'languages.removeTitle': 'Удалить {name}?',
   'languages.status.cmsCount': 'Подсчитать поля CMS',

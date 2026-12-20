@@ -46,6 +46,15 @@ test('a page naming every language and x-default is complete; a regional tag nam
     ],
   );
   assert.equal(namesLanguage('pt_BR', 'pt-br'), true);
+  // Beside a site language of that exact tag, a regional link names only that one.
+  const british = hreflangReport('<head><link rel="alternate" hreflang="en-GB" href="/uk"></head>', ['en', 'en-GB']);
+  assert.deepEqual(
+    british.languages.map((language) => [language.code, language.link?.hreflang]),
+    [
+      ['en', undefined],
+      ['en-GB', 'en-GB'],
+    ],
+  );
   assert.equal(namesLanguage('de', 'de-CH'), false, 'a plain tag does not name one region of it');
   assert.equal(namesLanguage('den', 'de'), false);
 });

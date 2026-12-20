@@ -30,6 +30,7 @@ export const messages = {
   'languages.hreflang.noPage': 'Starte die Vorschau und öffne eine Seite, um sie zu prüfen.',
   'languages.hreflang.snippet': 'Zeilen für den Kopf des Layouts',
   'languages.hreflang.title': 'hreflang-Links',
+  'languages.inUse': '{name} steht in i18n.fallback oder i18n.domains. Ändere das zuerst unter Config, damit die astro.config gültig bleibt.',
   'languages.lead': 'Die Sprachen deiner Website aus der astro.config. Eine neue Sprache zeigt den Text der Primärsprache, bis er übersetzt ist.',
   'languages.locked.blocked': 'Stacki kann diese astro.config gerade nicht sicher ändern. Unter Config steht, warum.',
   'languages.locked.code': 'Die astro.config legt ihre Sprachen per Code fest. Stacki zeigt sie hier, ändert sie aber nicht.',
@@ -41,12 +42,12 @@ export const messages = {
   'languages.openConfig': 'Config öffnen',
   'languages.primaryBodyPrefixed': 'Jede Sprache behält ihren Ordner. In Stacki erbt nicht übersetzter Text danach von {name}.',
   'languages.primaryBodyRoot':
-    'Die Seiten auf {name} wandern von {folder} an die Wurzel (/), die Seiten auf {previous} nach {previousFolder}. Für alte Adressen brauchst du eventuell Weiterleitungen. In Stacki erbt nicht übersetzter Text danach von {name}.',
+    'Astro liefert dann {name} an der Wurzel (/) aus und {previous} unter {previousFolder}. Keine Seitendatei wird verschoben: Liegen die Seiten deiner Website in einem Ordner pro Sprache, verschiebe sie oder richte Weiterleitungen ein. In Stacki erbt nicht übersetzter Text danach von {name}.',
   'languages.primaryConfirm': 'Als Primärsprache festlegen',
   'languages.primaryTitle': '{name} als Primärsprache festlegen?',
   'languages.remove': 'Entfernen',
   'languages.removeBody':
-    'Nur die astro.config ändert sich: {code} wird aus den Sprachen der Website entfernt, und ihre Seiten unter {folder} werden nicht mehr gebaut. Übersetzungen in Wörterbüchern und im CMS bleiben erhalten und sind wieder da, wenn du die Sprache erneut hinzufügst.',
+    'Nur die astro.config ändert sich: {code} wird aus den Sprachen der Website genommen. Gelöscht wird nichts: Übersetzungen in Wörterbüchern und im CMS bleiben, ebenso Seitendateien unter {folder}; die entfernst du selbst, wenn du sie nicht mehr brauchst.',
   'languages.removeConfirm': 'Sprache entfernen',
   'languages.removeTitle': '{name} entfernen?',
   'languages.status.cmsCount': 'CMS-Felder zählen',

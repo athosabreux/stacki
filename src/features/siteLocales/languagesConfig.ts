@@ -84,6 +84,31 @@ export function withPrimary(table: Extract<LanguagesTable, { kind: 'editable' }>
   return [{ id: 'i18n.defaultLocale', value: code }];
 }
 
+/**
+ * Whether astro.config's `i18n.fallback` or `i18n.domains` names `code` in a way the change would break: Astro refuses
+ * a fallback or a domain for a language it no longer lists, and a fallback from the default language. Such a change
+ * waits until those options are changed under Config. Options written as code are not read here: Astro says so when
+ * the site starts, and the change is one Undo away.
+ */
+export function languageInUse(options: readonly OptionView[], code: string, change: 'remove' | 'primary'): boolean {
+  const fallback = viewOf(options, 'i18n.fallback');
+  const domains = viewOf(options, 'i18n.domains');
+  const fallbacks = fallback.state === 'value' && isConfigRecord(fallback.value) ? Object.entries(fallback.value) : [];
+  switch (change) {
+    case 'remove': {
+      const named = fallbacks.some(([from, to]) => sameCode(from, code) || (typeof to === 'string' && sameCode(to, code)));
+      const domain = domains.state === 'value' && isConfigRecord(domains.value) && Object.keys(domains.value).some((key) => sameCode(key, code));
+      return named || domain;
+    }
+    case 'primary':
+      return fallbacks.some(([from]) => sameCode(from, code));
+    default: {
+      const exhaustive: never = change;
+      return exhaustive;
+    }
+  }
+}
+
 export type LanguageCodeIssue = 'empty' | 'invalid' | 'taken';
 
 /** A typed language code, checked as the Config screen checks one (`en`, `pt-BR`, `zh_Hant`), and not already listed. */

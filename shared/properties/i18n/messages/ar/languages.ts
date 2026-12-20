@@ -29,6 +29,7 @@ export const messages = {
   'languages.hreflang.noPage': 'شغّل المعاينة وافتح صفحة لفحصها.',
   'languages.hreflang.snippet': 'أسطر لرأس التخطيط',
   'languages.hreflang.title': 'روابط hreflang',
+  'languages.inUse': 'ورد اسم {name} في i18n.fallback أو i18n.domains. غيّرها أولًا في الإعداد ليبقى astro.config صالحًا.',
   'languages.lead': 'لغات موقعك من astro.config. تعرض اللغة الجديدة نص اللغة الأساسية حتى تُترجم.',
   'languages.locked.blocked': 'لا يستطيع Stacki تغيير ملف astro.config هذا بأمان الآن. يوضّح الإعداد السبب.',
   'languages.locked.code': 'يضبط astro.config لغاته بالشيفرة، لذا يعرضها Stacki هنا ولا يغيّرها.',
@@ -39,12 +40,12 @@ export const messages = {
   'languages.openConfig': 'فتح الإعداد',
   'languages.primaryBodyPrefixed': 'تحتفظ كل لغة بمجلدها. في Stacki يرث النص غير المترجم بعد ذلك من {name}.',
   'languages.primaryBodyRoot':
-    'تنتقل صفحات {name} من {folder} إلى الجذر (/)، وتنتقل صفحات {previous} إلى {previousFolder}. قد تحتاج العناوين القديمة إلى إعادة توجيه. في Stacki يرث النص غير المترجم بعد ذلك من {name}.',
+    'يقدّم Astro بعدها {name} في الجذر (/) و{previous} ضمن {previousFolder}. لا يُنقل أي ملف صفحة: إذا كان موقعك يحتفظ بمجلد صفحات لكل لغة، فانقلها أو أضف إعادة التوجيه بنفسك. في Stacki يرث النص غير المترجم بعد ذلك من {name}.',
   'languages.primaryConfirm': 'جعلها أساسية',
   'languages.primaryTitle': 'جعل {name} اللغة الأساسية؟',
   'languages.remove': 'إزالة',
   'languages.removeBody':
-    'يتغيّر astro.config فقط: تخرج {code} من لغات الموقع ولا تُبنى صفحاتها ضمن {folder} بعد الآن. تبقى الترجمات في القواميس وفي CMS وتعود إذا أضفت اللغة مجددًا.',
+    'يتغيّر astro.config فقط: تُزال {code} من لغات الموقع. لا يُحذف شيء: تبقى الترجمات في القواميس وفي CMS، وتبقى ملفات الصفحات ضمن {folder}، وتحذفها بنفسك إن لم تعد تريدها.',
   'languages.removeConfirm': 'إزالة اللغة',
   'languages.removeTitle': 'إزالة {name}؟',
   'languages.status.cmsCount': 'عدّ حقول CMS',

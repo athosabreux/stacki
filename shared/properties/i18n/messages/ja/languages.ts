@@ -30,6 +30,7 @@ export const messages = {
   'languages.hreflang.noPage': '確認するには、プレビューを開始してページを開いてください。',
   'languages.hreflang.snippet': 'レイアウトの head 用の行',
   'languages.hreflang.title': 'hreflang リンク',
+  'languages.inUse': '{name}は i18n.fallback または i18n.domains に含まれています。astro.config が有効なままになるよう、先に設定で変更してください。',
   'languages.lead': 'astro.config にあるサイトの言語です。新しい言語は、翻訳されるまでメイン言語のテキストを表示します。',
   'languages.locked.blocked': 'Stacki は現在この astro.config を安全に変更できません。理由は設定に表示されます。',
   'languages.locked.code': 'astro.config がコードで言語を設定しているため、Stacki はここに表示しますが変更はしません。',
@@ -40,12 +41,12 @@ export const messages = {
   'languages.openConfig': '設定を開く',
   'languages.primaryBodyPrefixed': '各言語は自分のフォルダーを保ちます。Stacki では、未翻訳のテキストはその後{name}から継承されます。',
   'languages.primaryBodyRoot':
-    '{name}のページは {folder} からルート (/) へ、{previous}のページは {previousFolder} へ移ります。古いアドレスにはリダイレクトが必要になる場合があります。Stacki では、未翻訳のテキストはその後{name}から継承されます。',
+    'Astro はその後、{name}をルート (/) で、{previous}を {previousFolder} で配信します。ページファイルは移動しません。言語ごとにページのフォルダーを分けているサイトでは、自分で移動するかリダイレクトを追加してください。Stacki では、未翻訳のテキストはその後{name}から継承されます。',
   'languages.primaryConfirm': 'メインにする',
   'languages.primaryTitle': '{name}をメイン言語にしますか？',
   'languages.remove': '削除',
   'languages.removeBody':
-    '変わるのは astro.config だけです。{code} はサイトの言語から外れ、{folder} 以下のページは生成されなくなります。辞書や CMS の翻訳は残り、言語を再び追加すると戻ります。',
+    '変わるのは astro.config だけです。{code} はサイトの言語から外れます。削除されるものはありません。辞書や CMS の翻訳は残り、{folder} 以下のページファイルも残ります。不要なら自分で削除してください。',
   'languages.removeConfirm': '言語を削除',
   'languages.removeTitle': '{name}を削除しますか？',
   'languages.status.cmsCount': 'CMS フィールドを数える',

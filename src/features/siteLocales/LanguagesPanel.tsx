@@ -14,6 +14,7 @@ import type { MessageKey } from '../../lib/i18n/localeContext';
 import { useLocale, useTranslate } from '../../lib/i18n/useTranslate';
 import type { ConfigOptionsHost } from '../../lib/configOptionsHost';
 import { confirmDialog } from '../../ui/ConfirmDialog';
+import { reportErrorToast } from '../../ui/errorNotices';
 import MoreMenu from '../../ui/MoreMenu';
 import { SearchField } from '../../ui/SearchField';
 import { ScreenCache, useHostScreen } from '../../ui/settingsSource/useHostScreen';
@@ -21,6 +22,7 @@ import { setCanvasSite } from './canvasLocales';
 import {
   languageChoices,
   languageCodeOf,
+  languageInUse,
   languagesTableOf,
   withLanguageAdded,
   withLanguageRemoved,
@@ -95,7 +97,14 @@ export default function LanguagesPanel({ config, notify, openConfig, status, hre
   return (
     <div className="languages" data-languages-screen="">
       <p className="languages-lead">{translate('languages.lead')}</p>
-      <LanguagesTableView table={table} canChange={config.access.kind === 'change'} change={change} notify={notify} openConfig={openConfig} />
+      <LanguagesTableView
+        table={table}
+        canChange={config.access.kind === 'change'}
+        inUse={(code, kind) => languageInUse(state.options, code, kind)}
+        change={change}
+        notify={notify}
+        openConfig={openConfig}
+      />
       {status !== undefined && site !== undefined && <TranslationStatusView host={status} site={site} />}
       {hreflang !== undefined && site !== undefined && <HreflangCheck host={hreflang} site={site} />}
     </div>
@@ -105,12 +114,15 @@ export default function LanguagesPanel({ config, notify, openConfig, status, hre
 function LanguagesTableView({
   table,
   canChange,
+  inUse,
   change,
   notify,
   openConfig,
 }: {
   readonly table: LanguagesTable;
   readonly canChange: boolean;
+  /** Whether i18n.fallback or i18n.domains name the language so that the change would break the config. */
+  readonly inUse: (code: string, change: 'remove' | 'primary') => boolean;
   readonly change: (changes: readonly ConfigChange[]) => Promise<boolean>;
   readonly notify: (message: string) => void;
   readonly openConfig: () => void;
@@ -141,6 +153,10 @@ function LanguagesTableView({
     case 'editable': {
       const primary = table.rows.find((row) => row.primary);
       const remove = async (row: LanguageRow): Promise<void> => {
+        if (inUse(row.code, 'remove')) {
+          reportErrorToast(translate('languages.inUse', { name: row.name }));
+          return;
+        }
         const answer = await confirmDialog({
           title: translate('languages.removeTitle', { name: row.name }),
           body: translate('languages.removeBody', { code: row.code, folder: row.folder }),
@@ -152,12 +168,16 @@ function LanguagesTableView({
         }
       };
       const promote = async (row: LanguageRow): Promise<void> => {
+        if (inUse(row.code, 'primary')) {
+          reportErrorToast(translate('languages.inUse', { name: row.name }));
+          return;
+        }
         const previous = primary?.name ?? '';
         // Without `prefixDefaultLocale` the primary language sits at the root, so promoting another moves both.
         const body = primary?.folder === '/' ? 'languages.primaryBodyRoot' : 'languages.primaryBodyPrefixed';
         const answer = await confirmDialog({
           title: translate('languages.primaryTitle', { name: row.name }),
-          body: translate(body, { name: row.name, previous, folder: row.folder, previousFolder: `/${primary?.code ?? ''}/` }),
+          body: translate(body, { name: row.name, previous, previousFolder: `/${primary?.code ?? ''}/` }),
           confirmLabel: translate('languages.primaryConfirm'),
         });
         if (answer === true) {
