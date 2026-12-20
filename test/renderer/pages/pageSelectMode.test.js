@@ -282,3 +282,23 @@ test('cancelling the confirm deletes nothing and keeps the selection; a refusal 
   assert.match(setup.calls.failed[0], /which is not a page/);
   assert.equal(count(), '1 selected');
 });
+
+// Goal: the panel lists Webflow's sections: the "Pages" tree, then "CMS collection pages" and "Utility pages", no
+// address line under a name, and a template in its section can be ticked like any page. Folding a section hides it.
+test('templates and utility pages are listed in their own sections and can be ticked there', async (context) => {
+  const setup = fixture(context);
+  const pages = [...PAGES, page('blog/[slug].astro', '/blog/[slug]'), page('legal/[slug].astro', '/legal/[slug]')];
+  await setup.render({ scan: { pages, pageFolders: ['blog', 'empty', 'legal'], layouts: [] } });
+  const heads = () => [...document.querySelectorAll('.pages-section-head')].map((element) => element.textContent);
+  assert.deepEqual(heads(), ['Pages', 'CMS collection pages', 'Utility pages']);
+  assert.equal(document.querySelector('.panel-body .list-item .sub:not(.folder-count)') ?? undefined, undefined, 'no address line');
+  assert.equal(rowFor('Legal'), undefined, 'a folder of templates only is not in Pages');
+  assert.ok(rowFor('Blog'), 'a folder with pages stays');
+  assert.ok(rowFor('Blog Template').classList.contains('collection'));
+  await setup.click(headerButton());
+  await setup.click(rowFor('Legal Template'));
+  assert.equal(box(rowFor('Legal Template')).checked, true);
+  await setup.click(barButton('Cancel'));
+  await setup.click(document.querySelectorAll('.pages-section-head')[1]);
+  assert.equal(rowFor('Blog Template'), undefined, 'a folded section hides its rows');
+});

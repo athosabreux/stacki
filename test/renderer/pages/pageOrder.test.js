@@ -148,7 +148,8 @@ const check = (what, condition, detail) => {
   const order = listed();
   const aboutFolder = container.querySelector('[data-order-key="about/"]');
   check('folder label is human readable', aboutFolder.querySelector('.label').textContent === 'About');
-  check('folder slug stays beneath its label', aboutFolder.querySelector('.sub').textContent === '/about');
+  // As in Webflow, the address is no line under the name: it is the row's tooltip.
+  check('folder slug is its tooltip, not a line', aboutFolder.querySelector('.sub') === null && aboutFolder.dataset.tooltip === '/about');
   check('the site’s own page is the first thing in the list', order[0] === 'Home', order.join(' · '));
   check('above every folder', order.indexOf('Home') < order.indexOf('About/'), order.join(' · '));
   check('the folders are still together, in order', order.indexOf('About/') < order.indexOf('Care/'), order.join(' · '));

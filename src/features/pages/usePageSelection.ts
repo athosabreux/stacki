@@ -37,7 +37,12 @@ export interface PageSelectionModel {
 }
 
 export function usePageSelection(input: {
+  /** Every page and folder: what can be ticked, and what a folder's tick holds. */
   readonly tree: PageTreeNode;
+  /** The tree the "Pages" section draws (pagesSectionTree); the whole tree when the panel has no sections. */
+  readonly shownTree?: PageTreeNode | undefined;
+  /** The rows of the flat sections below it (templates, utility pages), in the order drawn. */
+  readonly sectionRows?: readonly SelectionRow[] | undefined;
   /** The top-level folders the panel does not draw: no rows to tick, their pages ticked at the top level. */
   readonly hidden: HiddenFolders;
   readonly order: PageOrder;
@@ -53,8 +58,11 @@ export function usePageSelection(input: {
     if (!active) {
       return [];
     }
-    return input.searchResults === undefined ? visibleTreeRows(input.tree, input.order, input.collapsed, input.hidden) : pageSelectionRows(input.searchResults);
-  }, [active, input.collapsed, input.hidden, input.order, input.searchResults, input.tree]);
+    if (input.searchResults !== undefined) {
+      return pageSelectionRows(input.searchResults);
+    }
+    return [...visibleTreeRows(input.shownTree ?? input.tree, input.order, input.collapsed, input.hidden), ...(input.sectionRows ?? [])];
+  }, [active, input.collapsed, input.hidden, input.order, input.searchResults, input.tree, input.shownTree, input.sectionRows]);
   const partial = useMemo(() => partialFolders(index, selected), [index, selected]);
 
   useEffect(() => {

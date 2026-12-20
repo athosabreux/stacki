@@ -10,7 +10,7 @@ import React, { useEffect } from 'react';
 import { useScrolledSlice } from '../../ui/growingSlice';
 import type { ScanPage } from '../../../shared/properties/projectScan';
 import type { HiddenFolders, PageTreeNode, PageTreePage } from './pageTree';
-import { isCollectionRoute } from './pageOrder';
+import { isTemplatePageName } from './pageSections';
 import { countTreePages } from './pageTree';
 import { pageDisplayLabel, pageDisplayPath, pageDisplayRoute, pageFolderLabel, type PageNaming } from '../../lib/pageName';
 import { useTranslate } from '../../lib/i18n/useTranslate';
@@ -41,7 +41,7 @@ export interface PageTreeActions {
   readonly drop: (event: React.DragEvent<HTMLDivElement>, rel: string) => void;
 }
 
-interface PageTreeViewProps {
+export interface PageTreeViewProps {
   readonly order: PageOrder;
   /** What pages and folders are called: the names given and the site's language folders. */
   readonly naming: PageNaming;
@@ -93,9 +93,13 @@ export function PageTreeView(props: PageTreeViewProps) {
   );
 }
 
-function PageRow({ page, props }: { readonly page: PageTreePage; readonly props: PageTreeViewProps }) {
+/**
+ * One page's row: its icon (house, CMS template or page), its name, and its settings gear. The address is no line of
+ * its own, as in Webflow: it is the row's tooltip, and Page settings shows and edits it.
+ */
+export function PageRow({ page, props }: { readonly page: PageTreePage; readonly props: PageTreeViewProps }) {
   const editing = props.editing.kind === 'page' && props.editing.key === page.path;
-  const collection = isCollectionRoute(page.name);
+  const collection = isTemplatePageName(page.name, props.naming);
   const translate = useTranslate();
   const selection = props.selection;
   const refusal = selection?.index.refused.get(page.name);
@@ -104,7 +108,7 @@ function PageRow({ page, props }: { readonly page: PageTreePage; readonly props:
       className={`list-item ${collection ? 'collection' : ''} ${selection === undefined && props.currentPage?.path === page.path ? 'active' : ''} ${selectionClasses(selection, page.name)}`}
       style={{ paddingInlineStart: 8 + props.depth * 14 }}
       data-order-key={page.name}
-      data-tooltip={refusal === undefined ? page.route : translate('pages.settings.delete.homeRefused')}
+      data-tooltip={refusal === undefined ? pageDisplayRoute(page, props.naming) : translate('pages.settings.delete.homeRefused')}
       draggable={!editing && props.reorder.enabled && selection === undefined}
       onDragStart={(event) => {
         startPageDrag(event, page);
@@ -136,7 +140,6 @@ function PageRow({ page, props }: { readonly page: PageTreePage; readonly props:
       <span className="icon">{pageRowIcon({ home: props.homes.has(page.name), collection })}</span>
       <span className="page-list-copy">
         <PageNameLine page={page}>{pageDisplayLabel(page, translate, props.naming)}</PageNameLine>
-        <span className="sub">{pageDisplayRoute(page, props.naming)}</span>
       </span>
       {selection === undefined && <PageSettingsButton open={() => props.actions.setEditing({ kind: 'page', key: page.path })} />}
     </TreeDragRow>
@@ -178,6 +181,7 @@ function FolderRow({
     <TreeDragRow
       className={`list-item folder ${selectionClasses(selection, key)}`}
       style={{ paddingInlineStart: 8 + props.depth * 14 }}
+      data-tooltip={`/${pageDisplayPath(rel, props.naming)}`}
       onClick={(event) => {
         if (selection !== undefined) {
           selection.click(key, event.shiftKey);
@@ -208,7 +212,6 @@ function FolderRow({
       <FolderGlyph collapsed={collapsed} toggle={selection === undefined ? undefined : () => props.actions.toggleFolder(rel)} />
       <span className="page-list-copy">
         <span className="label">{name}</span>
-        <span className="sub">/{pageDisplayPath(rel, props.naming)}</span>
       </span>
       {collapsed && count > 0 && <span className="sub folder-count">{translate('pages.folder.count', { count })}</span>}
       {renamable && selection === undefined && <PageRenameButton kind="folder" rename={() => props.actions.setEditing({ kind: 'folder', key: rel })} />}

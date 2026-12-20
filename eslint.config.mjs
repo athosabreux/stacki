@@ -306,6 +306,8 @@ const SOURCE_LAYERS = {
     ],
     // The history panel draws commits with git's file and branch widgets.
     history: ['features/git/BranchActions', 'features/git/FileBrowser', 'features/git/FileStatus'],
+    // A template's items are named the way the link field names its entries (title from props, else the params).
+    pages: ['features/props/linkEntries'],
     // The column guide's menu is built from the style panel's controls.
     preview: [
       'features/style/LayerPopover',

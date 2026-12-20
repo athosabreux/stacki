@@ -19,6 +19,7 @@ import {
   pageLevelOf,
   parsePageDragText,
   type HiddenFolders,
+  type PageTreeNode,
 } from './pageTree';
 import { pageDefaultLabel, pageDisplayLabel, pageDisplayRoute, pageFolderLabel, type PageNaming } from '../../lib/pageName';
 import { usePageNaming } from '../../lib/pageNamingStore';
@@ -28,8 +29,12 @@ import type { PageNameHost } from './PageNameField';
 import { useTranslate } from '../../lib/i18n/useTranslate';
 import { ENGLISH_TRANSLATE } from '../../../shared/properties/i18n/englishTranslator';
 import type { Translator } from '../../../shared/properties/i18n/messageRef';
-import { comparePageNames, isCollectionRoute } from './pageOrder';
-import { CmsIcon, FileIcon, FolderPlusIcon, PlusIcon } from '../../ui/Icons';
+import { comparePageNames } from './pageOrder';
+import { ChevronDownIcon, CmsIcon, FileIcon, FolderPlusIcon, PlusIcon } from '../../ui/Icons';
+import { isTemplatePageName, pagesSectionTree, sectionPages, sectionTitleKey, type PageSectionKind } from './pageSections';
+import { takePageSettingsRequest, usePageSettingsRequests } from '../../lib/pageSettingsRequest';
+import { pageSelectionRows } from './pageSelection';
+import type { PageTreeViewProps } from './PageTreeView';
 import MoreMenu from '../../ui/MoreMenu';
 import type { ConnectionKeyCopy, PageTemplateDraft } from '../../../shared/properties/pageTemplate';
 import { NewPageModal } from './PageDialogs';
@@ -39,7 +44,7 @@ import { EMDASH_HOST, readEmDashProject } from '../../ipc/emdashBridge';
 import { PageSearchPath } from './PageSearchPath';
 import { InjectedRoutes } from './InjectedRoutes';
 import { PageNameLine } from './rendering/ServerPageMark';
-import { PageTreeView, type PageEditing, type PageSelectionView, type PageTreeActions, PAGE_ROWS_BATCH } from './PageTreeView';
+import { PageRow, PageTreeView, type PageEditing, type PageSelectionView, type PageTreeActions, PAGE_ROWS_BATCH } from './PageTreeView';
 import { PageSelectBox, PageSelectionBar } from './PageSelectionBar';
 import { usePageBulkRemoveFlow, type PageBulkRemoveHost } from './PageBulkRemoveFlow';
 import { usePageSelection, type PageSelectionModel } from './usePageSelection';
@@ -48,6 +53,9 @@ import './pageSelect.css';
 import { PanelHeader } from '../../ui/PanelHeader';
 import { componentRuleFile, offeredComponents } from '../../../shared/properties/componentAccess';
 import { useCurrentRole } from '../../lib/useCurrentRole';
+
+// A folded "Pages" section draws no rows, so Select all and a Shift range find none there.
+const NO_PAGES: PageTreeNode = { directories: new Map(), pages: [] };
 
 interface PagesPanelProps {
   readonly projectPath?: string;
@@ -109,7 +117,20 @@ export default function PagesPanel(props: PagesPanelProps) {
     actions,
     openFolder,
   } = model;
-  const selection = usePageSelection({ tree, hidden, order: ordering.state.order, collapsed, searchResults });
+  const { shownTree, sections, closedSections, toggleSection } = model;
+  const sectionRows = useMemo(
+    () => pageSelectionRows(sections.filter((section) => !closedSections.has(section.kind)).flatMap((section) => section.pages)),
+    [closedSections, sections],
+  );
+  const selection = usePageSelection({
+    tree,
+    shownTree: closedSections.has('pages') ? NO_PAGES : shownTree,
+    sectionRows,
+    hidden,
+    order: ordering.state.order,
+    collapsed,
+    searchResults,
+  });
   const removal = usePageBulkRemoveFlow(props.bulkRemove, selection.stop);
   const selectionView = useSelectionView(selection);
   const keys = usePageSelectionKeys(selection);
@@ -142,7 +163,10 @@ export default function PagesPanel(props: PagesPanelProps) {
         homes={homes}
         reorder={reorder}
         {...props}
-        tree={tree}
+        tree={shownTree}
+        sections={sections}
+        closedSections={closedSections}
+        toggleSection={toggleSection}
         query={query}
         searchResults={searchResults}
         collapsed={collapsed}
@@ -252,7 +276,34 @@ function usePagesPanel(props: PagesPanelProps, naming: PageNaming) {
   const hidden = useMemo(() => hiddenPageFolders(tree, naming), [tree, naming]);
   const homes = useMemo(() => new Set(homePagesOf(props.scan.pages.map((page) => page.name))), [props.scan.pages]);
   const searchResults = useMemo(() => pagesForQuery(props.scan.pages, query, translate, naming), [props.scan.pages, query, translate, naming]);
+  // Webflow's sections: the "Pages" tree holds what someone wrote one of; templates and utility pages are listed flat below it.
+  const shownTree = useMemo(() => pagesSectionTree(tree, naming), [tree, naming]);
+  const sections = useMemo(
+    () =>
+      (['collection', 'utility'] as const)
+        .map((kind) => ({ kind, pages: sectionPages(props.scan.pages, kind, translate, naming) }))
+        .filter((section) => section.pages.length > 0),
+    [props.scan.pages, translate, naming],
+  );
+  const [closedSections, setClosedSections] = useState<ReadonlySet<PageSectionKind>>(() => new Set());
+  const toggleSection = useCallback((kind: PageSectionKind) => {
+    setClosedSections((previous) => {
+      const next = new Set(previous);
+      if (!next.delete(kind)) {
+        next.add(kind);
+      }
+      return next;
+    });
+  }, []);
   const { onCreateFolder } = props;
+  // The gear in the title bar's page menu asks for a page's settings; they open here, where the dialog lives.
+  const settingsRequests = usePageSettingsRequests();
+  useEffect(() => {
+    const path = takePageSettingsRequest();
+    if (path !== undefined && props.scan.pages.some((page) => page.path === path)) {
+      setEditing({ kind: 'page', key: path });
+    }
+  }, [settingsRequests, props.scan.pages]);
 
   useEffect(() => {
     setCollapsed((previous) => new Set([...previous].filter((rel) => directories.has(rel))));
@@ -280,6 +331,10 @@ function usePagesPanel(props: PagesPanelProps, naming: PageNaming) {
     query,
     setQuery,
     tree,
+    shownTree,
+    sections,
+    closedSections,
+    toggleSection,
     hidden,
     homes,
     searchResults,
@@ -373,6 +428,9 @@ interface PageBodyProps extends PagesPanelProps {
   readonly homes: ReadonlySet<string>;
   readonly reorder: import('./usePageOrderDrag').PageOrderDrag;
   readonly tree: ReturnType<typeof buildPageTree>;
+  readonly sections: readonly PanelSection[];
+  readonly closedSections: ReadonlySet<PageSectionKind>;
+  readonly toggleSection: (kind: PageSectionKind) => void;
   readonly query: string;
   readonly searchResults: readonly ScanPage[] | undefined;
   readonly collapsed: ReadonlySet<string>;
@@ -383,8 +441,32 @@ interface PageBodyProps extends PagesPanelProps {
   readonly clearDrop: () => void;
 }
 
+/** A section listed flat below the "Pages" tree: CMS collection pages or utility pages. */
+interface PanelSection {
+  readonly kind: Exclude<PageSectionKind, 'pages'>;
+  readonly pages: readonly ScanPage[];
+}
+
 function PageBody(props: PageBodyProps) {
   const translate = useTranslate();
+  const treeProps: PageTreeViewProps = {
+    order: props.order,
+    naming: props.naming,
+    hidden: props.hidden,
+    homes: props.homes,
+    reorder: props.reorder,
+    node: props.tree,
+    rel: '',
+    depth: 0,
+    currentPage: props.currentPage,
+    collapsed: props.collapsed,
+    editing: props.editing,
+    dropDirectory: props.dropDirectory,
+    actions: props.actions,
+    selection: props.selection,
+  };
+  // A flat section's rows are not reordered by dragging: they are listed by name.
+  const flatProps: PageTreeViewProps = { ...treeProps, reorder: { ...props.reorder, enabled: false } };
   return (
     <div
       className={`panel-body ${props.dropDirectory === '' && props.reorder.target === undefined ? 'pages-root-drop' : ''}`}
@@ -407,22 +489,15 @@ function PageBody(props: PageBodyProps) {
         />
       ) : (
         <>
-          <PageTreeView
-            order={props.order}
-            naming={props.naming}
-            hidden={props.hidden}
-            homes={props.homes}
-            reorder={props.reorder}
-            node={props.tree}
-            rel=""
-            depth={0}
-            currentPage={props.currentPage}
-            collapsed={props.collapsed}
-            editing={props.editing}
-            dropDirectory={props.dropDirectory}
-            actions={props.actions}
-            selection={props.selection}
-          />
+          <SectionHead kind="pages" closed={props.closedSections.has('pages')} toggle={props.toggleSection} />
+          {!props.closedSections.has('pages') && <PageTreeView {...treeProps} />}
+          {props.sections.map((section) => (
+            <React.Fragment key={section.kind}>
+              <SectionHead kind={section.kind} closed={props.closedSections.has(section.kind)} toggle={props.toggleSection} />
+              {!props.closedSections.has(section.kind) &&
+                section.pages.map((page) => <PageRow key={page.path} page={{ ...page, base: page.name.split('/').at(-1) ?? page.name }} props={flatProps} />)}
+            </React.Fragment>
+          ))}
           {props.scan.pages.length === 0 && props.scan.pageFolders.length === 0 && (props.injectedRoutes?.length ?? 0) === 0 && (
             <div className="props-empty">{translate('pages.panel.empty')}</div>
           )}
@@ -430,6 +505,17 @@ function PageBody(props: PageBodyProps) {
         </>
       )}
     </div>
+  );
+}
+
+// A section's title row, after Webflow's: a chevron to fold the section and its name. Not a `.list-item`: it is no page.
+function SectionHead({ kind, closed, toggle }: { readonly kind: PageSectionKind; readonly closed: boolean; readonly toggle: (kind: PageSectionKind) => void }) {
+  const translate = useTranslate();
+  return (
+    <button className={`pages-section-head ${kind === 'collection' ? 'collection' : ''}`} aria-expanded={!closed} onClick={() => toggle(kind)}>
+      <ChevronDownIcon size={10} className={closed ? 'pages-section-chevron closed' : 'pages-section-chevron'} />
+      <span>{translate(sectionTitleKey(kind))}</span>
+    </button>
   );
 }
 
@@ -459,7 +545,7 @@ function SearchResults({
     return (
       <div
         key={page.path}
-        className={`list-item ${isCollectionRoute(page.name) ? 'collection' : ''} ${selection === undefined && currentPage?.path === page.path ? 'active' : ''} ${selection === undefined ? '' : `page-selecting ${ticked ? 'page-selected' : ''} ${refusal === undefined ? '' : 'page-refused'}`}`}
+        className={`list-item ${isTemplatePageName(page.name, naming) ? 'collection' : ''} ${selection === undefined && currentPage?.path === page.path ? 'active' : ''} ${selection === undefined ? '' : `page-selecting ${ticked ? 'page-selected' : ''} ${refusal === undefined ? '' : 'page-refused'}`}`}
         data-tooltip={refusal === undefined ? undefined : translate('pages.settings.delete.homeRefused')}
         onClick={(event) => (selection === undefined ? select(page) : selection.click(page.name, event.shiftKey))}
       >
@@ -471,7 +557,7 @@ function SearchResults({
             label={translate('pages.select.row', { name: pageDisplayLabel(page, translate, naming) })}
           />
         )}
-        <span className="icon">{isCollectionRoute(page.name) ? <CmsIcon size={13} /> : <FileIcon size={13} />}</span>
+        <span className="icon">{isTemplatePageName(page.name, naming) ? <CmsIcon size={13} /> : <FileIcon size={13} />}</span>
         <span className="page-list-copy">
           <PageNameLine page={page}>{pageDisplayLabel(page, translate, naming)}</PageNameLine>
           <PageSearchPath path={pageDisplayRoute(page, naming)} query={query} />

@@ -404,6 +404,85 @@ html[data-platform='win32'] .titlebar {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The menu's head, after Webflow's: "Current page", the page with its settings gear; or, on a CMS template's items,
+   the way back to the pages and the template's name. */
+.page-menu-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 4px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.page-menu-head:has(.page-menu-back) {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+.page-menu-caption {
+  font-size: 10.5px;
+  color: var(--text-faint);
+}
+.page-menu-head-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+.page-menu-head svg {
+  flex-shrink: 0;
+  color: var(--text-dim);
+}
+.page-menu-head-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-menu-head.collection .page-menu-head-name,
+.page-menu-head.collection > svg,
+.page-menu-head.collection .page-menu-head-row > svg:first-child {
+  color: var(--collection-purple);
+}
+.page-menu-gear,
+.page-menu-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+.page-menu-gear:hover,
+.page-menu-back:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.page-menu-section {
+  padding: 8px 8px 4px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-faint);
+}
+/* The entry a template shows, beside its name in the title bar ("Apartment Template  ODA Deluxe Suite"). */
+.page-switch-item {
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-switch-item::before {
+  content: '/';
+  margin-inline-end: 6px;
+  color: var(--text-faint);
+}
 .page-menu-empty {
   padding: 14px;
   text-align: center;
@@ -3322,6 +3401,38 @@ html[data-platform='win32'] .titlebar {
 .list-item.collection.active .icon,
 .list-item.collection .label {
   color: var(--collection-purple);
+}
+
+/* Pages panel sections (Pages, CMS collection pages, Utility pages), after Webflow: a title row with a fold chevron. */
+.pages-section-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 8px 4px;
+  background: transparent;
+  border: 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-dim);
+  text-align: start;
+  cursor: pointer;
+}
+.pages-section-head:hover {
+  color: var(--text);
+}
+.pages-section-head.collection {
+  color: var(--collection-purple);
+}
+.pages-section-chevron {
+  color: var(--text-faint);
+  transition: transform 0.12s ease;
+}
+.pages-section-chevron.closed {
+  transform: rotate(-90deg);
+}
+[dir='rtl'] .pages-section-chevron.closed {
+  transform: rotate(90deg);
 }
 
 /* Pages tree */
