@@ -299,4 +299,5 @@ export const messages = {
   'assets.upload.done': 'अपलोड पूरा हुआ (बनाई गई फ़ाइलें: {count})।',
   'assets.upload.existing': 'पहले से मौजूद फ़ाइलें नहीं बदली गईं: {count}।',
   'assets.upload.failed': 'अपलोड नहीं हो सका: {names}',
+  'assets.replace.stackFiles': '“पूरा स्टैक बदलें” इन फ़ाइलों को ओवरराइट करेगा: {names}',
 } as const satisfies CatalogOf<MessageKey>;

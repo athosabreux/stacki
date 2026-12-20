@@ -9,6 +9,7 @@
 import { assert } from '../../../shared/core/assert';
 import { parseVariantName, variantStackKey, type VariantSize } from '../../../shared/properties/imageVariants';
 import type { AssetFile } from './assetPaths';
+import type { AssetPanelEntry } from './assetPanelBridge';
 
 export interface AssetStack {
   readonly key: string;
@@ -51,7 +52,7 @@ export function buildAssetStacks(files: readonly AssetFile[]): AssetStacks {
   const byHead = new Map<string, AssetStack>();
   const byMember = new Map<string, AssetStack>();
   for (const [key, group] of groups) {
-    if (group.length < 2) {
+    if (group.length < 2 || !looksLikeWidths(group)) {
       continue;
     }
     const members = [...group].sort(compareMembers).map((member) => member.file);
@@ -65,6 +66,19 @@ export function buildAssetStacks(files: readonly AssetFile[]): AssetStacks {
   }
   assert(byMember.size <= files.length, 'A file is in at most one stack');
   return { byHead, byMember };
+}
+
+/**
+ * Whether a group's files read as sizes of one picture. A `-800w`, an `@2x` or an original (no suffix) says so. A group
+ * made only of bare numbers (`-800`, `_800`) without an original must have round numbers, each a multiple of 8 or of
+ * 10, as widths are (400, 768, 1080, 1920): camera names (`IMG_1234`, `IMG_1235`, also any run of consecutive numbers)
+ * stay files. Years never get here: `team-2024` is no size at all (shared/properties/imageVariants.ts).
+ */
+export function looksLikeWidths(group: readonly { readonly size: VariantSize }[]): boolean {
+  if (group.some((member) => member.size.kind !== 'width' || member.size.explicit)) {
+    return true;
+  }
+  return group.every((member) => member.size.kind === 'width' && (member.size.widthPx % 8 === 0 || member.size.widthPx % 10 === 0));
 }
 
 // The original first (the larger file when there are several formats of it), then widths and densities from large to
@@ -139,4 +153,13 @@ export function stackRole(file: AssetFile, stacks: AssetStacks, open: ReadonlySe
 /** The size a variant's name says, for its label: `800w`, `@2x`, or the original. */
 export function memberSize(file: AssetFile): VariantSize {
   return parseVariantName(file.name)?.size ?? { kind: 'original' };
+}
+
+/**
+ * The whole stack a file belongs to in its folder, read from the unfiltered listing: a search, a type filter or the
+ * All assets scope may show only part of a stack, and replacing "the whole stack" must mean all of it.
+ */
+export function folderStackOf(file: AssetFile, listing: readonly AssetPanelEntry[]): AssetStack | undefined {
+  const siblings = listing.filter((entry): entry is AssetFile => !entry.isDir && entry.parent === file.parent);
+  return buildAssetStacks(siblings).byMember.get(file.rel);
 }

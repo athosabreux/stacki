@@ -136,4 +136,6 @@ export const messages = {
   'error.images.busy': 'Ada tugas gambar lain yang sedang berjalan. Coba lagi setelah selesai.',
   'error.images.stackSource': 'Pilih gambar PNG, JPEG, WebP, AVIF, atau TIFF untuk mengganti tumpukan.',
   'error.images.stackUnsupported': '{name} tidak dapat dibuat ulang dari gambar baru: hanya file PNG, JPEG, WebP, dan AVIF yang bisa.',
+  'error.images.stackShapes': 'File dalam tumpukan ini tidak memiliki rasio aspek yang sama, jadi bukan ukuran dari satu gambar. Tidak ada yang diubah.',
+  'error.images.stackPartial': '{count} dari {total} file tumpukan diganti, lalu berhenti: {reason}',
 } as const satisfies CatalogOf<MessageKey>;

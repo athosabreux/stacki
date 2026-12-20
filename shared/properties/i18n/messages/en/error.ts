@@ -136,6 +136,8 @@ export const messages = {
   'error.images.busy': 'Another image job is running. Try again when it finishes.',
   'error.images.stackSource': 'Choose a PNG, JPEG, WebP, AVIF or TIFF image to replace the stack with.',
   'error.images.stackUnsupported': '{name} cannot be made again from a new picture: only PNG, JPEG, WebP and AVIF files can.',
+  'error.images.stackShapes': 'The files of this stack do not share one aspect ratio, so they are not sizes of one picture. Nothing was changed.',
+  'error.images.stackPartial': 'Replaced {count} of {total} files of the stack, then stopped: {reason}',
 } as const satisfies CatalogOf<`error.${string}`>;
 
 export type MessageKey = keyof typeof messages;

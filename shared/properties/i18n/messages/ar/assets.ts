@@ -321,4 +321,5 @@ export const messages = {
   'assets.upload.done': 'اكتمل الرفع (عدد الملفات المنشأة: {count}).',
   'assets.upload.existing': 'الملفات الموجودة مسبقًا بقيت دون تغيير: {count}.',
   'assets.upload.failed': 'تعذّر الرفع: {names}',
+  'assets.replace.stackFiles': 'يستبدل «استبدال المجموعة كاملة» هذه الملفات: {names}',
 } as const satisfies CatalogOf<MessageKey>;

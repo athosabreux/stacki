@@ -135,4 +135,6 @@ export const messages = {
   'error.images.busy': '다른 이미지 작업이 실행 중입니다. 끝난 후 다시 시도하세요.',
   'error.images.stackSource': '스택을 교체할 PNG, JPEG, WebP, AVIF 또는 TIFF 이미지를 선택하세요.',
   'error.images.stackUnsupported': '{name}은(는) 새 이미지로 다시 만들 수 없습니다. PNG, JPEG, WebP, AVIF 파일만 가능합니다.',
+  'error.images.stackShapes': '이 스택의 파일들은 가로세로 비율이 같지 않아 한 이미지의 크기 변형이 아닙니다. 아무것도 변경하지 않았습니다.',
+  'error.images.stackPartial': '스택의 파일 {total}개 중 {count}개를 교체한 뒤 중단했습니다: {reason}',
 } as const satisfies CatalogOf<MessageKey>;

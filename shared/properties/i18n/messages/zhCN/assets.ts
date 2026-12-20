@@ -287,4 +287,5 @@ export const messages = {
   'assets.upload.done': '上传完成（生成的文件数：{count}）。',
   'assets.upload.existing': '已存在的文件保持不变：{count}。',
   'assets.upload.failed': '无法上传：{names}',
+  'assets.replace.stackFiles': '“替换整个堆叠”将覆盖这些文件：{names}',
 } as const satisfies CatalogOf<MessageKey>;

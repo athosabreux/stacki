@@ -302,4 +302,5 @@ export const messages = {
   'assets.upload.done': 'Caricamento completato (file creati: {count}).',
   'assets.upload.existing': 'File già esistenti lasciati invariati: {count}.',
   'assets.upload.failed': 'Impossibile caricare: {names}',
+  'assets.replace.stackFiles': '«Sostituisci l’intera pila» sovrascrive questi file: {names}',
 } as const satisfies CatalogOf<MessageKey>;

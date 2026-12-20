@@ -292,4 +292,5 @@ export const messages = {
   'assets.upload.done': '업로드 완료(만든 파일 수: {count}).',
   'assets.upload.existing': '이미 있던 파일은 변경하지 않았습니다: {count}.',
   'assets.upload.failed': '업로드할 수 없음: {names}',
+  'assets.replace.stackFiles': '“스택 전체 교체”는 다음 파일을 덮어씁니다: {names}',
 } as const satisfies CatalogOf<MessageKey>;

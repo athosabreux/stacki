@@ -302,4 +302,5 @@ export const messages = {
   'assets.upload.done': 'Hochladen abgeschlossen (erstellte Dateien: {count}).',
   'assets.upload.existing': 'Bereits vorhandene Dateien blieben unverändert: {count}.',
   'assets.upload.failed': 'Konnte nicht hochgeladen werden: {names}',
+  'assets.replace.stackFiles': '„Ganzen Stapel ersetzen“ überschreibt diese Dateien: {names}',
 } as const satisfies CatalogOf<MessageKey>;

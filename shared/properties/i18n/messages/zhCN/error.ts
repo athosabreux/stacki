@@ -134,4 +134,6 @@ export const messages = {
   'error.images.busy': '另一个图片任务正在运行。请在其完成后重试。',
   'error.images.stackSource': '请选择一张 PNG、JPEG、WebP、AVIF 或 TIFF 图片来替换该堆叠。',
   'error.images.stackUnsupported': '无法用新图片重新生成 {name}：只有 PNG、JPEG、WebP 和 AVIF 文件可以。',
+  'error.images.stackShapes': '此堆叠中的文件宽高比不一致，因此不是同一张图片的不同尺寸。未做任何更改。',
+  'error.images.stackPartial': '已替换堆叠中 {total} 个文件中的 {count} 个，随后停止：{reason}',
 } as const satisfies CatalogOf<MessageKey>;

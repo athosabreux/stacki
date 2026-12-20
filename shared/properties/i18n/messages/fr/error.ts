@@ -142,4 +142,7 @@ export const messages = {
   'error.images.busy': 'Un autre traitement d’image est en cours. Réessayez quand il sera terminé.',
   'error.images.stackSource': 'Choisissez une image PNG, JPEG, WebP, AVIF ou TIFF pour remplacer la pile.',
   'error.images.stackUnsupported': '{name} ne peut pas être recréé à partir d’une nouvelle image : seuls les fichiers PNG, JPEG, WebP et AVIF le peuvent.',
+  'error.images.stackShapes':
+    'Les fichiers de cette pile n’ont pas le même rapport d’aspect : ce ne sont donc pas des tailles d’une même image. Rien n’a été modifié.',
+  'error.images.stackPartial': '{count} fichiers sur {total} de la pile remplacés, puis arrêt : {reason}',
 } as const satisfies CatalogOf<MessageKey>;

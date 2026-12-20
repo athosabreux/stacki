@@ -302,4 +302,5 @@ export const messages = {
   'assets.upload.done': 'Upload klaar (gemaakte bestanden: {count}).',
   'assets.upload.existing': 'Bestanden die al bestonden, bleven ongewijzigd: {count}.',
   'assets.upload.failed': 'Kon niet uploaden: {names}',
+  'assets.replace.stackFiles': '‘Hele stapel vervangen’ overschrijft deze bestanden: {names}',
 } as const satisfies CatalogOf<MessageKey>;

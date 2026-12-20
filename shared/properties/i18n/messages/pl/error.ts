@@ -144,4 +144,6 @@ export const messages = {
   'error.images.busy': 'Trwa inne zadanie na obrazach. Spróbuj ponownie, gdy się zakończy.',
   'error.images.stackSource': 'Wybierz obraz PNG, JPEG, WebP, AVIF lub TIFF, aby zastąpić stos.',
   'error.images.stackUnsupported': 'Nie można utworzyć {name} na nowo z nowego obrazu: da się to zrobić tylko z plikami PNG, JPEG, WebP i AVIF.',
+  'error.images.stackShapes': 'Pliki tego stosu nie mają jednych proporcji, więc nie są rozmiarami jednego obrazu. Nic nie zmieniono.',
+  'error.images.stackPartial': 'Zastąpiono {count} z {total} plików stosu, potem przerwano: {reason}',
 } as const satisfies CatalogOf<MessageKey>;

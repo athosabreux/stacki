@@ -147,4 +147,6 @@ export const messages = {
   'error.images.busy': 'هناك مهمة صور أخرى قيد التشغيل. حاول مرة أخرى عند انتهائها.',
   'error.images.stackSource': 'اختر صورة PNG أو JPEG أو WebP أو AVIF أو TIFF لاستبدال المجموعة بها.',
   'error.images.stackUnsupported': 'لا يمكن إعادة إنشاء {name} من صورة جديدة: هذا ممكن فقط لملفات PNG وJPEG وWebP وAVIF.',
+  'error.images.stackShapes': 'لا تشترك ملفات هذه المجموعة في نسبة عرض إلى ارتفاع واحدة، فهي ليست أحجامًا لصورة واحدة. لم يتغير شيء.',
+  'error.images.stackPartial': 'تم استبدال {count} من أصل {total} من ملفات المجموعة ثم توقف: {reason}',
 } as const satisfies CatalogOf<MessageKey>;

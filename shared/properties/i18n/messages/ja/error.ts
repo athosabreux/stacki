@@ -136,4 +136,6 @@ export const messages = {
   'error.images.busy': '別の画像処理が実行中です。終了してからもう一度お試しください。',
   'error.images.stackSource': 'スタックを置き換える PNG、JPEG、WebP、AVIF、または TIFF 画像を選択してください。',
   'error.images.stackUnsupported': '{name} は新しい画像から作り直せません。作り直せるのは PNG、JPEG、WebP、AVIF ファイルだけです。',
+  'error.images.stackShapes': 'このスタックのファイルは縦横比が一致しないため、同じ画像のサイズ違いではありません。何も変更していません。',
+  'error.images.stackPartial': 'スタックの {total} 個中 {count} 個のファイルを置き換えた後、停止しました: {reason}',
 } as const satisfies CatalogOf<MessageKey>;

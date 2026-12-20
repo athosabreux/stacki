@@ -52,12 +52,16 @@ export function registerImageVariantHandlers(host: Pick<MainHost, 'ipcMain' | 'n
       if (!ENCODABLE_IMAGE.test(source)) {
         throw new Error(translateMain('error.images.stackSource'));
       }
-      const result = await replaceImageStack({ projectPath, rels, sourcePath: source, noteAppWrite: host.noteAppWrite });
-      host.send('assets:changed', {});
-      if (!result.ok) {
-        throw new Error(result.error);
+      // The panel refreshes whatever happened, also after a throw part-way: some files may already be new.
+      try {
+        const result = await replaceImageStack({ projectPath, rels, sourcePath: source, noteAppWrite: host.noteAppWrite });
+        if (!result.ok) {
+          throw new Error(result.error);
+        }
+        return { replaced: result.value };
+      } finally {
+        host.send('assets:changed', {});
       }
-      return { replaced: result.value };
     }),
   );
 }

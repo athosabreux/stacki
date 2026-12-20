@@ -138,4 +138,7 @@ export const messages = {
   'error.images.busy': 'È in corso un’altra operazione sulle immagini. Riprova quando è terminata.',
   'error.images.stackSource': 'Scegli un’immagine PNG, JPEG, WebP, AVIF o TIFF con cui sostituire la pila.',
   'error.images.stackUnsupported': '{name} non può essere ricreato da una nuova immagine: è possibile solo con file PNG, JPEG, WebP e AVIF.',
+  'error.images.stackShapes':
+    'I file di questa pila non hanno lo stesso rapporto d’aspetto, quindi non sono dimensioni di un’unica immagine. Non è stato modificato nulla.',
+  'error.images.stackPartial': 'Sostituiti {count} file su {total} della pila, poi interrotto: {reason}',
 } as const satisfies CatalogOf<MessageKey>;

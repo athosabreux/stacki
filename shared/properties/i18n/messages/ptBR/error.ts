@@ -138,4 +138,6 @@ export const messages = {
   'error.images.busy': 'Outra tarefa de imagem está em andamento. Tente de novo quando ela terminar.',
   'error.images.stackSource': 'Escolha uma imagem PNG, JPEG, WebP, AVIF ou TIFF para substituir a pilha.',
   'error.images.stackUnsupported': '{name} não pode ser criado de novo a partir de uma nova imagem: só arquivos PNG, JPEG, WebP e AVIF podem.',
+  'error.images.stackShapes': 'Os arquivos desta pilha não têm a mesma proporção, então não são tamanhos de uma mesma imagem. Nada foi alterado.',
+  'error.images.stackPartial': '{count} de {total} arquivos da pilha substituídos, depois parou: {reason}',
 } as const satisfies CatalogOf<MessageKey>;

@@ -283,4 +283,5 @@ export const messages = {
   'assets.upload.done': 'ההעלאה הסתיימה (קבצים שנוצרו: {count}).',
   'assets.upload.existing': 'קבצים שכבר היו קיימים לא שונו: {count}.',
   'assets.upload.failed': 'לא ניתן להעלות: {names}',
+  'assets.replace.stackFiles': '„החלפת הערימה כולה” תדרוס את הקבצים האלה: {names}',
 } as const satisfies CatalogOf<MessageKey>;

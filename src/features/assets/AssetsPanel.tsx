@@ -22,9 +22,10 @@ import {
   replaceImageStack,
 } from './assetPanelBridge';
 import { useAssetUploadFlow } from './AssetUploadFlow';
-import { NO_STACKS, buildAssetStacks, stackRole, stackedFiles, type AssetStack, type StackRole } from './assetStacks';
+import { NO_STACKS, buildAssetStacks, folderStackOf, stackRole, stackedFiles, type AssetStack, type StackRole } from './assetStacks';
 import { AssetStackMarks } from './AssetStackMarks';
-import { encodingOfExtension } from '../../../shared/properties/imageVariants';
+import { encodingOfExtension, sameAspectRatio } from '../../../shared/properties/imageVariants';
+import { readAssetDimensions } from '../../ipc/assetBridge';
 import { canConvertAssets } from '../../ipc/editorEnvironment';
 import { choiceDialog } from '../../ui/ConfirmDialog';
 import { ChevronRightIcon, CompressIcon, CopyIcon, FolderIcon, FolderPlusIcon, TrashIcon, UploadCloudIcon, UploadIcon } from '../../ui/Icons';
@@ -234,7 +235,7 @@ interface AssetActions {
   readonly commitRename: (entry: AssetPanelEntry, value: string) => void;
   readonly remove: (file: AssetFile) => void;
   /** Replaces a file; one in a stack of size variants may instead replace the whole stack (asked first). */
-  readonly replace: (file: AssetFile, stack: AssetStack | undefined) => void;
+  readonly replace: (file: AssetFile) => void;
   /** The upload dialog and its progress line (AssetUploadFlow.tsx), drawn by the panel. */
   readonly uploadUi: React.ReactNode;
   /** A drop's handler: files from the computer upload, and a dragged asset moves unless `moves` is false (the All assets grid). */
@@ -282,11 +283,12 @@ function useAssetActions(props: AssetsPanelProps, state: AssetPanelState): Asset
     },
     [project.path, showToast, translate, translateDescribed],
   );
+  const { entries } = state;
   const replace = useCallback(
-    (file: AssetFile, stack: AssetStack | undefined): void => {
-      void replaceWithStackChoice(file, stack, { projectPath: project.path, showToast, translate, replaceOne });
+    (file: AssetFile): void => {
+      void replaceWithStackChoice(file, { projectPath: project.path, entries, showToast, translate, replaceOne });
     },
-    [project.path, showToast, translate, replaceOne],
+    [project.path, entries, showToast, translate, replaceOne],
   );
   return { pickUpload, makeDirectory, commitRename, remove, replace, dropInto, dragOverInto, dragOverFiles, uploadUi: upload.ui };
 }
@@ -760,6 +762,14 @@ function AssetContents({
   // Stacks are built from the files already filtered and sorted, so a search still finds a single variant.
   const stacks = useMemo(() => (groupVariants ? buildAssetStacks(files) : NO_STACKS), [groupVariants, files]);
   const [openStacks, setOpenStacks] = useState<ReadonlySet<string>>(() => new Set());
+  // A pick whose current file is a variant inside a closed stack opens that stack, so the chosen file shows as chosen.
+  const pickedStack = props.pick === undefined ? undefined : stacks.byMember.get(props.pick.current);
+  const pickedHidden = pickedStack !== undefined && pickedStack.head.rel !== props.pick?.current && !openStacks.has(pickedStack.key);
+  useEffect(() => {
+    if (pickedHidden && pickedStack !== undefined) {
+      setOpenStacks((previous) => new Set([...previous, pickedStack.key]));
+    }
+  }, [pickedHidden, pickedStack]);
   const drawn = useMemo(() => stackedFiles(files, stacks, openStacks), [files, stacks, openStacks]);
   const toggleStack = useCallback((stack: AssetStack): void => {
     setOpenStacks((previous) => (previous.has(stack.key) ? new Set([...previous].filter((key) => key !== stack.key)) : new Set([...previous, stack.key])));
@@ -1052,7 +1062,7 @@ function AssetTile({
             {
               label: translate('assets.tile.replace'),
               icon: <UploadIcon size={13} />,
-              onSelect: () => actions.replace(file, stack.kind === 'none' ? undefined : stack.stack),
+              onSelect: () => actions.replace(file),
             },
             {
               label: translate('assets.delete.action'),
@@ -1152,30 +1162,39 @@ function stackClass(role: StackRole): string {
 }
 
 /**
- * Replace on a file of a stack asks first (Lightroom-style): this file only, or every file of the stack from the new
- * picture at each file's own width and format, under the same names (electron/project/imageVariants.ts). A stack holding
- * a file the encoder cannot write (SVG, GIF, TIFF), or a host without an encoder, replaces the one file as before.
+ * Replace on a file of a stack may rewrite the whole stack (electron/project/imageVariants.ts): every file from the new
+ * picture at its own width and format, under its own name. Names alone can mislead (`IMG_1240.jpg`, `IMG_1280.jpg`), so
+ * the question comes only when every file of the stack, read from the unfiltered listing (a search or filter may hide
+ * some), can be encoded and has the same aspect ratio; "this file only" is the default answer, and the dialog names
+ * every file that would be overwritten. Otherwise, or on a host without an encoder, the one file is replaced as before.
  */
 async function replaceWithStackChoice(
   file: AssetFile,
-  stack: AssetStack | undefined,
-  context: { readonly projectPath: string; readonly showToast: Toast; readonly translate: Translator; readonly replaceOne: (file: AssetFile) => void },
+  context: {
+    readonly projectPath: string;
+    readonly entries: readonly AssetPanelEntry[];
+    readonly showToast: Toast;
+    readonly translate: Translator;
+    readonly replaceOne: (file: AssetFile) => void;
+  },
 ): Promise<void> {
   const { translate } = context;
-  const regenerable =
-    stack !== undefined &&
-    canConvertAssets &&
-    stack.members.every((member) => encodingOfExtension(member.name.slice(member.name.lastIndexOf('.') + 1)) !== undefined);
-  if (!regenerable) {
+  const stack = canConvertAssets ? folderStackOf(file, context.entries) : undefined;
+  if (stack === undefined || !(await regenerable(stack, context.projectPath))) {
     context.replaceOne(file);
     return;
   }
   const answer = await choiceDialog({
     title: translate('assets.replace.stackTitle', { name: file.name }),
-    body: translate('assets.replace.stackBody', { count: stack.members.length }),
+    body: (
+      <>
+        <p>{translate('assets.replace.stackBody', { count: stack.members.length })}</p>
+        <p>{translate('assets.replace.stackFiles', { names: stack.members.map((member) => member.name).join(', ') })}</p>
+      </>
+    ),
     choices: [
-      { id: 'file', label: translate('assets.replace.single'), hint: translate('assets.replace.singleHint', { name: file.name }) },
-      { id: 'stack', label: translate('assets.replace.stack'), hint: translate('assets.replace.stackHint'), recommended: true },
+      { id: 'file', label: translate('assets.replace.single'), hint: translate('assets.replace.singleHint', { name: file.name }), recommended: true },
+      { id: 'stack', label: translate('assets.replace.stack'), hint: translate('assets.replace.stackHint') },
     ],
   });
   if (answer === 'file') {
@@ -1194,4 +1213,20 @@ async function replaceWithStackChoice(
   } else if (result.value.replaced > 0) {
     context.showToast(translate('assets.toast.stackReplaced', { name: stack.head.name, count: result.value.replaced }), 'success');
   }
+}
+
+// Every file can be encoded and every file's pixel size is known and of one aspect ratio; an unknown size says no.
+async function regenerable(stack: AssetStack, projectPath: string): Promise<boolean> {
+  if (!stack.members.every((member) => encodingOfExtension(member.name.slice(member.name.lastIndexOf('.') + 1)) !== undefined)) {
+    return false;
+  }
+  const sizes: Array<{ readonly widthPx: number; readonly heightPx: number }> = [];
+  for (const member of stack.members) {
+    const read = await readAssetDimensions(projectPath, member.rel);
+    if (!read.ok || read.value === undefined) {
+      return false;
+    }
+    sizes.push({ widthPx: read.value.w, heightPx: read.value.h });
+  }
+  return sameAspectRatio(sizes);
 }

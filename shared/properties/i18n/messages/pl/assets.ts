@@ -312,4 +312,5 @@ export const messages = {
   'assets.upload.done': 'Przesyłanie zakończone (utworzone pliki: {count}).',
   'assets.upload.existing': 'Istniejące już pliki pozostały bez zmian: {count}.',
   'assets.upload.failed': 'Nie udało się przesłać: {names}',
+  'assets.replace.stackFiles': '„Zastąp cały stos” nadpisze te pliki: {names}',
 } as const satisfies CatalogOf<MessageKey>;

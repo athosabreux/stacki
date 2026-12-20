@@ -6,14 +6,22 @@
 // and a stack replacement encodes every file before it writes any, then swaps each in through a temporary file.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { randomBytes } from 'node:crypto';
 import type { Result } from '../../shared/core/result';
 import type { VariantImportResult, VariantUploadOptions } from '../../shared/ipc/assetVariants';
-import { ENCODABLE_IMAGE, VARIANT_QUALITY_DEFAULT, encodingOfExtension, planVariantOutputs, type VariantEncoding } from '../../shared/properties/imageVariants';
+import {
+  ENCODABLE_IMAGE,
+  VARIANT_QUALITY_DEFAULT,
+  encodingOfExtension,
+  planVariantOutputs,
+  sameAspectRatio,
+  type VariantEncoding,
+} from '../../shared/properties/imageVariants';
 import { assert } from '../../shared/core/assert';
 import { translateMain, translateMainDescribed } from '../lib/mainLocale';
 import { toPosix } from '../lib/mainHelpers';
 import { assetAbs, assetWriteRefusal, uniqueTarget } from './assetFiles';
-import { encodeVariant, IMAGE_BYTES_MAX, readImageWidth } from './imageEncoder';
+import { encodeVariant, IMAGE_BYTES_MAX, readImageSize, readImageWidth } from './imageEncoder';
 
 /**
  * Copies files into `targetRel`: raster images as the chosen sizes (and the original when it is kept), anything else
@@ -65,6 +73,8 @@ function copyUnchanged(source: string, directory: string, noteAppWrite: () => vo
   }
 }
 
+// One source's sizes, all or nothing: when an encode or a write fails, the files this call already created for the
+// source are removed again (never a file that was there before), so `failed` names a source that left nothing behind.
 async function writeVariantsOf(
   source: string,
   directory: string,
@@ -85,8 +95,27 @@ async function writeVariantsOf(
     format: input.options.format,
     keepOriginal: input.options.keepOriginal,
   });
-  let added = 0;
+  const created: string[] = [];
   let existing = 0;
+  const write = (target: string, data: Buffer): Result<void, string> => {
+    const written = writeNew(target, data, input.noteAppWrite);
+    if (written.kind === 'failed') {
+      return { ok: false, error: written.error };
+    }
+    if (written.kind === 'written') {
+      created.push(target);
+    } else {
+      existing += 1;
+    }
+    return { ok: true, value: undefined };
+  };
+  const undo = (error: string): Result<never, string> => {
+    for (const file of created) {
+      input.noteAppWrite();
+      fs.rmSync(file, { force: true });
+    }
+    return { ok: false, error };
+  };
   for (const output of plan.outputs) {
     const target = path.join(directory, output.name);
     if (fs.existsSync(target)) {
@@ -95,22 +124,20 @@ async function writeVariantsOf(
     }
     const encoded = await encodeVariant(bytes.value, { widthPx: output.widthPx, encoding: output.encoding, quality: input.options.quality, enlarge: false });
     if (!encoded.ok) {
-      return encoded;
+      return undo(encoded.error);
     }
-    if (writeNew(target, encoded.value, input.noteAppWrite)) {
-      added += 1;
-    } else {
-      existing += 1;
+    const written = write(target, encoded.value);
+    if (!written.ok) {
+      return undo(written.error);
     }
   }
   if (plan.original !== undefined) {
-    if (writeNew(path.join(directory, plan.original), bytes.value, input.noteAppWrite)) {
-      added += 1;
-    } else {
-      existing += 1;
+    const written = write(path.join(directory, plan.original), bytes.value);
+    if (!written.ok) {
+      return undo(written.error);
     }
   }
-  return { ok: true, value: { added, existing } };
+  return { ok: true, value: { added: created.length, existing } };
 }
 
 function readSource(source: string): Result<Buffer, string> {
@@ -128,30 +155,38 @@ function readSource(source: string): Result<Buffer, string> {
   }
 }
 
-// Exclusive creation: a name taken between the check and the write is left alone, never written over.
-function writeNew(target: string, bytes: Buffer, noteAppWrite: () => void): boolean {
+// Exclusive creation: a name taken between the check and the write is left alone, never written over. Any other
+// failure (disk full, no permission) is the source's failure, not the whole upload's.
+function writeNew(
+  target: string,
+  bytes: Buffer,
+  noteAppWrite: () => void,
+): { readonly kind: 'written' | 'exists' } | { readonly kind: 'failed'; readonly error: string } {
   try {
     noteAppWrite();
     fs.writeFileSync(target, bytes, { flag: 'wx' });
-    return true;
+    return { kind: 'written' };
   } catch (error: unknown) {
     if (error instanceof Error && 'code' in error && error.code === 'EEXIST') {
-      return false;
+      return { kind: 'exists' };
     }
-    throw error;
+    return { kind: 'failed', error: String(error) };
   }
 }
 
 interface StackTarget {
   readonly abs: string;
+  readonly name: string;
   readonly widthPx: number;
+  readonly heightPx: number;
   readonly encoding: VariantEncoding;
 }
 
 /**
  * Rewrites every file of a stack from `sourcePath`: each at the width it has now and in the format its extension
  * names, under its own name. Every file is checked and encoded before the first one is written, so a failure
- * (an SVG in the stack, an unreadable file) changes nothing.
+ * (an SVG in the stack, an unreadable file, files of different aspect ratios, which are not sizes of one picture)
+ * changes nothing. Should a swap fail after others succeeded, the error says how many files were already replaced.
  */
 export async function replaceImageStack(input: {
   readonly projectPath: string;
@@ -176,6 +211,10 @@ export async function replaceImageStack(input: {
     }
     targets.push(target.value);
   }
+  // The panel asks only for such stacks; main checks again with the decoder's own sizes, since names alone can mislead.
+  if (!sameAspectRatio(targets)) {
+    return { ok: false, error: translateMain('error.images.stackShapes') };
+  }
   const encoded: Array<{ readonly abs: string; readonly bytes: Buffer }> = [];
   for (const target of targets) {
     const quality = target.encoding === 'png' ? 100 : VARIANT_QUALITY_DEFAULT[target.encoding];
@@ -185,10 +224,16 @@ export async function replaceImageStack(input: {
     }
     encoded.push({ abs: target.abs, bytes: bytes.value });
   }
+  let replaced = 0;
   for (const file of encoded) {
-    swapIn(file.abs, file.bytes, input.noteAppWrite);
+    try {
+      swapIn(file.abs, file.bytes, input.noteAppWrite);
+    } catch (error: unknown) {
+      return { ok: false, error: translateMain('error.images.stackPartial', { count: replaced, total: encoded.length, reason: String(error) }) };
+    }
+    replaced += 1;
   }
-  return { ok: true, value: encoded.length };
+  return { ok: true, value: replaced };
 }
 
 async function stackTarget(projectPath: string, rel: string): Promise<Result<StackTarget, string>> {
@@ -206,22 +251,27 @@ async function stackTarget(projectPath: string, rel: string): Promise<Result<Sta
   if (!current.ok) {
     return { ok: false, error: translateMain('error.assets.missing', { name }) };
   }
-  const width = await readImageWidth(current.value);
-  if (!width.ok) {
-    return width;
+  const size = await readImageSize(current.value);
+  if (!size.ok) {
+    return size;
   }
-  return { ok: true, value: { abs, widthPx: width.value, encoding: encoding.encoding } };
+  return { ok: true, value: { abs, name, widthPx: size.value.widthPx, heightPx: size.value.heightPx, encoding: encoding.encoding } };
 }
 
-// Written beside the file and renamed over it, so a reader never sees half a picture.
+// Each temporary file has its own name (process, a counter and random bytes), so two swaps never meet on one.
+let swapCount = 0;
+
+// Written beside the file and renamed over it, so a reader never sees half a picture. A failed write or rename leaves
+// no temporary file behind, and the file itself as it was.
 function swapIn(abs: string, bytes: Buffer, noteAppWrite: () => void): void {
-  const temporary = `${abs}.stacki-${process.pid}.tmp`;
+  swapCount += 1;
+  const temporary = `${abs}.stacki-${process.pid}-${swapCount}-${randomBytes(4).toString('hex')}.tmp`;
   const mode = fs.statSync(abs).mode & 0o777;
   // Two file events, the temporary file and the rename, are both this app's own.
   noteAppWrite();
   noteAppWrite();
-  fs.writeFileSync(temporary, bytes, { flag: 'wx', mode });
   try {
+    fs.writeFileSync(temporary, bytes, { flag: 'wx', mode });
     fs.renameSync(temporary, abs);
   } catch (error: unknown) {
     fs.rmSync(temporary, { force: true });

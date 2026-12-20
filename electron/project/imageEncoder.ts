@@ -40,8 +40,8 @@ export async function encodeImage(bytes: Buffer, format: ImageFormat): Promise<R
   }
 }
 
-/** The upright width of an image (EXIF orientation applied), or an error a person can read. */
-export async function readImageWidth(bytes: Buffer): Promise<Result<number, string>> {
+/** The upright size of an image (EXIF orientation applied), or an error a person can read. */
+export async function readImageSize(bytes: Buffer): Promise<Result<{ readonly widthPx: number; readonly heightPx: number }, string>> {
   if (bytes.length > IMAGE_BYTES_MAX) {
     return { ok: false, error: translateMain('error.images.tooLarge') };
   }
@@ -54,10 +54,19 @@ export async function readImageWidth(bytes: Buffer): Promise<Result<number, stri
       return { ok: false, error: translateMain('error.images.dimensionsUnreadable') };
     }
     const rotated = metadata.orientation !== undefined && metadata.orientation >= 5;
-    return { ok: true, value: rotated ? metadata.height : metadata.width };
+    return {
+      ok: true,
+      value: rotated ? { widthPx: metadata.height, heightPx: metadata.width } : { widthPx: metadata.width, heightPx: metadata.height },
+    };
   } catch (error: unknown) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }
+}
+
+/** The upright width of an image, or an error a person can read. */
+export async function readImageWidth(bytes: Buffer): Promise<Result<number, string>> {
+  const size = await readImageSize(bytes);
+  return size.ok ? { ok: true, value: size.value.widthPx } : size;
 }
 
 /**

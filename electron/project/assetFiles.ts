@@ -185,6 +185,10 @@ export function imageSizeOf(abs: string) {
     if (webp) {
       return webp;
     }
+    const avif = avifImageSize(buf);
+    if (avif) {
+      return avif;
+    }
     // JPEG: walk the segments to the start-of-frame, which carries the size.
     if (buf.length > 4 && buf[0] === 0xff && buf[1] === 0xd8) {
       let at = 2;
@@ -331,6 +335,24 @@ async function statsOf(directory: string, files: readonly fs.Dirent[]): Promise<
     infos.push(...answers);
   }
   return infos;
+}
+
+/**
+ * AVIF (HEIF): the first `ispe` box (image spatial extents) of the metadata, which is the primary image's size in the
+ * files encoders write. Rotation (`irot`) is not applied, as the JPEG reader above ignores EXIF orientation; a caller
+ * that must be exact (a stack replacement) reads the image with sharp in main.
+ */
+export function avifImageSize(buf: Buffer) {
+  if (buf.length < 16 || buf.toString('binary', 4, 8) !== 'ftyp' || !/avi[fs]/.test(buf.toString('binary', 8, Math.min(buf.length, 64)))) {
+    return undefined;
+  }
+  const at = buf.indexOf('ispe', 8, 'binary');
+  if (at < 0 || at + 16 > buf.length) {
+    return undefined;
+  }
+  const width = buf.readUInt32BE(at + 8);
+  const height = buf.readUInt32BE(at + 12);
+  return width > 0 && height > 0 ? { w: width, h: height } : undefined;
 }
 
 export function webpImageSize(buf: Buffer) {

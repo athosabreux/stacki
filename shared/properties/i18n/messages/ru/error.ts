@@ -144,4 +144,6 @@ export const messages = {
   'error.images.busy': 'Уже выполняется другая операция с изображениями. Повторите попытку, когда она завершится.',
   'error.images.stackSource': 'Выберите изображение PNG, JPEG, WebP, AVIF или TIFF, чтобы заменить стопку.',
   'error.images.stackUnsupported': '{name} нельзя создать заново из нового изображения: это возможно только для файлов PNG, JPEG, WebP и AVIF.',
+  'error.images.stackShapes': 'У файлов этой стопки разное соотношение сторон, значит, это не размеры одного изображения. Ничего не изменено.',
+  'error.images.stackPartial': 'Заменено файлов стопки: {count} из {total}, затем остановлено: {reason}',
 } as const satisfies CatalogOf<MessageKey>;

@@ -141,4 +141,6 @@ export const messages = {
   'error.images.busy': 'משימת תמונה אחרת פועלת. נסו שוב כשהיא תסתיים.',
   'error.images.stackSource': 'בחרו תמונת PNG,‏ JPEG,‏ WebP,‏ AVIF או TIFF כדי להחליף את הערימה.',
   'error.images.stackUnsupported': 'אי אפשר ליצור מחדש את {name} מתמונה חדשה: זה אפשרי רק בקובצי PNG,‏ JPEG,‏ WebP ו-AVIF.',
+  'error.images.stackShapes': 'לקבצים בערימה הזו אין יחס גובה-רוחב אחיד, ולכן הם אינם גדלים של תמונה אחת. לא שונה דבר.',
+  'error.images.stackPartial': 'הוחלפו {count} מתוך {total} קבצים בערימה, ואז הפעולה נעצרה: {reason}',
 } as const satisfies CatalogOf<MessageKey>;

@@ -136,4 +136,6 @@ export const messages = {
   'error.images.busy': 'Başka bir görsel işlemi sürüyor. Bittiğinde yeniden deneyin.',
   'error.images.stackSource': 'Yığını değiştirmek için bir PNG, JPEG, WebP, AVIF veya TIFF görseli seçin.',
   'error.images.stackUnsupported': '{name} yeni bir görselden yeniden oluşturulamaz: bu yalnızca PNG, JPEG, WebP ve AVIF dosyalarında mümkündür.',
+  'error.images.stackShapes': 'Bu yığındaki dosyaların en-boy oranı aynı değil, yani tek bir görselin boyutları değiller. Hiçbir şey değiştirilmedi.',
+  'error.images.stackPartial': 'Yığının {total} dosyasından {count} tanesi değiştirildi, sonra durduruldu: {reason}',
 } as const satisfies CatalogOf<MessageKey>;

@@ -298,6 +298,7 @@ export const messages = {
   'assets.upload.done': 'Upload finished (files created: {count}).',
   'assets.upload.existing': 'Files that already existed were left unchanged: {count}.',
   'assets.upload.failed': 'Could not upload: {names}',
+  'assets.replace.stackFiles': '“Replace whole stack” overwrites these files: {names}',
 } as const satisfies CatalogOf<`assets.${string}`>;
 
 export type MessageKey = keyof typeof messages;

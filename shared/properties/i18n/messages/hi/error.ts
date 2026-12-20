@@ -137,4 +137,6 @@ export const messages = {
   'error.images.busy': 'एक और इमेज कार्य चल रहा है। उसके पूरा होने पर फिर से कोशिश करें।',
   'error.images.stackSource': 'स्टैक बदलने के लिए PNG, JPEG, WebP, AVIF या TIFF तस्वीर चुनें।',
   'error.images.stackUnsupported': '{name} को नई तस्वीर से दोबारा नहीं बनाया जा सकता: यह केवल PNG, JPEG, WebP और AVIF फ़ाइलों के साथ संभव है।',
+  'error.images.stackShapes': 'इस स्टैक की फ़ाइलों का आस्पेक्ट रेशियो एक जैसा नहीं है, इसलिए वे एक ही तस्वीर के आकार नहीं हैं। कुछ भी नहीं बदला गया।',
+  'error.images.stackPartial': 'स्टैक की {total} में से {count} फ़ाइलें बदली गईं, फिर रुक गया: {reason}',
 } as const satisfies CatalogOf<MessageKey>;

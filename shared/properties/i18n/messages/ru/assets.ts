@@ -312,4 +312,5 @@ export const messages = {
   'assets.upload.done': 'Загрузка завершена (создано файлов: {count}).',
   'assets.upload.existing': 'Уже существующие файлы оставлены без изменений: {count}.',
   'assets.upload.failed': 'Не удалось загрузить: {names}',
+  'assets.replace.stackFiles': '«Заменить всю стопку» перезапишет эти файлы: {names}',
 } as const satisfies CatalogOf<MessageKey>;

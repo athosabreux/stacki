@@ -140,4 +140,7 @@ export const messages = {
   'error.images.busy': 'Ein anderer Bildauftrag läuft. Versuche es erneut, wenn er fertig ist.',
   'error.images.stackSource': 'Wähle ein PNG-, JPEG-, WebP-, AVIF- oder TIFF-Bild, um den Stapel zu ersetzen.',
   'error.images.stackUnsupported': '{name} lässt sich nicht aus einem neuen Bild neu erzeugen: Das geht nur mit PNG-, JPEG-, WebP- und AVIF-Dateien.',
+  'error.images.stackShapes':
+    'Die Dateien dieses Stapels haben nicht dasselbe Seitenverhältnis und sind daher keine Größen eines Bildes. Es wurde nichts geändert.',
+  'error.images.stackPartial': '{count} von {total} Dateien des Stapels ersetzt, dann abgebrochen: {reason}',
 } as const satisfies CatalogOf<MessageKey>;

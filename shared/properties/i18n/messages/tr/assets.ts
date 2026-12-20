@@ -300,4 +300,5 @@ export const messages = {
   'assets.upload.done': 'Yükleme tamamlandı (oluşturulan dosya: {count}).',
   'assets.upload.existing': 'Zaten var olan dosyalar değiştirilmedi: {count}.',
   'assets.upload.failed': 'Yüklenemedi: {names}',
+  'assets.replace.stackFiles': '“Tüm yığını değiştir” şu dosyaların üzerine yazar: {names}',
 } as const satisfies CatalogOf<MessageKey>;

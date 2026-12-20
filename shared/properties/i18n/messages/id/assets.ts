@@ -283,4 +283,5 @@ export const messages = {
   'assets.upload.done': 'Unggahan selesai (file dibuat: {count}).',
   'assets.upload.existing': 'File yang sudah ada dibiarkan tidak berubah: {count}.',
   'assets.upload.failed': 'Tidak dapat mengunggah: {names}',
+  'assets.replace.stackFiles': '“Ganti seluruh tumpukan” menimpa file berikut: {names}',
 } as const satisfies CatalogOf<MessageKey>;

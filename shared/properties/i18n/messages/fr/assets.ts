@@ -302,4 +302,5 @@ export const messages = {
   'assets.upload.done': 'Import terminé (fichiers créés : {count}).',
   'assets.upload.existing': 'Fichiers déjà existants laissés inchangés : {count}.',
   'assets.upload.failed': 'Import impossible : {names}',
+  'assets.replace.stackFiles': '« Remplacer toute la pile » écrase ces fichiers : {names}',
 } as const satisfies CatalogOf<MessageKey>;
