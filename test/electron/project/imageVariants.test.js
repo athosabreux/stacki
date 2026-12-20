@@ -161,3 +161,70 @@ test('a stack holding a file the encoder cannot write changes nothing', async ()
     cleanup();
   }
 });
+
+test('a stack whose files do not share one aspect ratio is refused, and nothing changes', async () => {
+  const { projectPath, sources, cleanup } = project();
+  try {
+    const directory = path.join(projectPath, 'public/img');
+    const landscape = await picture(800, 600, { r: 1, g: 1, b: 1 });
+    const portrait = await picture(600, 800, { r: 2, g: 2, b: 2 });
+    fs.writeFileSync(path.join(directory, 'IMG_1240.jpg'), landscape);
+    fs.writeFileSync(path.join(directory, 'IMG_1280.jpg'), portrait);
+    const replacement = path.join(sources, 'new.jpg');
+    fs.writeFileSync(replacement, await picture(500, 500, { r: 9, g: 9, b: 9 }));
+    const result = await replaceImageStack({
+      projectPath,
+      rels: ['public/img/IMG_1240.jpg', 'public/img/IMG_1280.jpg'],
+      sourcePath: replacement,
+      noteAppWrite: () => {},
+    });
+    assert.equal(result.ok, false);
+    assert.ok(fs.readFileSync(path.join(directory, 'IMG_1240.jpg')).equals(landscape));
+    assert.ok(fs.readFileSync(path.join(directory, 'IMG_1280.jpg')).equals(portrait));
+  } finally {
+    cleanup();
+  }
+});
+
+test(
+  'a source that cannot be written fails alone; the rest of the upload goes on',
+  { skip: process.platform === 'win32' || process.getuid?.() === 0 },
+  async () => {
+    const { projectPath, sources, cleanup } = project();
+    const locked = path.join(projectPath, 'public/img/locked');
+    try {
+      fs.mkdirSync(locked);
+      fs.writeFileSync(path.join(sources, 'a.jpg'), await picture(900, 450, { r: 5, g: 5, b: 5 }));
+      fs.chmodSync(locked, 0o555);
+      const result = await importImageVariants({
+        projectPath,
+        targetRel: 'public/img/locked',
+        filePaths: [path.join(sources, 'a.jpg'), path.join(sources, 'a.jpg')],
+        options: { widthsPx: [400, 800], format: 'webp', quality: 75, keepOriginal: false },
+        noteAppWrite: () => {},
+      });
+      assert.deepEqual(result, { added: 0, existing: 0, failed: ['a.jpg', 'a.jpg'] }, 'no throw: each source is reported');
+      assert.deepEqual(fs.readdirSync(locked), []);
+    } finally {
+      fs.chmodSync(locked, 0o755);
+      cleanup();
+    }
+  },
+);
+
+test('the panel reads an AVIF file’s pixel size from its header', async () => {
+  const { imageSizeOf } = require('#dist/electron/project/assetFiles.js');
+  const { projectPath, cleanup } = project();
+  try {
+    const file = path.join(projectPath, 'public/img/hero-640.avif');
+    fs.writeFileSync(
+      file,
+      await sharp(await picture(640, 360, { r: 3, g: 3, b: 3 }))
+        .avif()
+        .toBuffer(),
+    );
+    assert.deepEqual(imageSizeOf(file), { w: 640, h: 360 });
+  } finally {
+    cleanup();
+  }
+});

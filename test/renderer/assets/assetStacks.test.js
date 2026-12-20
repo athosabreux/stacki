@@ -21,9 +21,9 @@ const file = (rel, size = 10) => {
 const rels = (files) => files.map((entry) => entry.rel);
 
 test('every suffix form reads as a size, anything else is an original or no image', () => {
-  assert.deepEqual(variants.parseVariantName('hero-800.avif'), { base: 'hero', extension: 'avif', size: { kind: 'width', widthPx: 800 } });
-  assert.deepEqual(variants.parseVariantName('hero_1600.JPG'), { base: 'hero', extension: 'JPG', size: { kind: 'width', widthPx: 1600 } });
-  assert.deepEqual(variants.parseVariantName('hero-800w.webp'), { base: 'hero', extension: 'webp', size: { kind: 'width', widthPx: 800 } });
+  assert.deepEqual(variants.parseVariantName('hero-800.avif'), { base: 'hero', extension: 'avif', size: { kind: 'width', widthPx: 800, explicit: false } });
+  assert.deepEqual(variants.parseVariantName('hero_1600.JPG'), { base: 'hero', extension: 'JPG', size: { kind: 'width', widthPx: 1600, explicit: false } });
+  assert.deepEqual(variants.parseVariantName('hero-800w.webp'), { base: 'hero', extension: 'webp', size: { kind: 'width', widthPx: 800, explicit: true } });
   assert.deepEqual(variants.parseVariantName('logo@2x.png'), { base: 'logo', extension: 'png', size: { kind: 'density', factor: 2 } });
   assert.deepEqual(variants.parseVariantName('logo@1.5x.png'), { base: 'logo', extension: 'png', size: { kind: 'density', factor: 1.5 } });
   assert.deepEqual(variants.parseVariantName('hero.jpg'), { base: 'hero', extension: 'jpg', size: { kind: 'original' } });
@@ -207,4 +207,90 @@ test('the last upload choice is remembered per project, and anything malformed f
     contract.parseVariantUploadOptions(uploadPreferences.ASSET_UPLOAD_DEFAULT),
     'the default is a valid choice',
   );
+});
+
+test('camera names and years never stack; widths and formats of one picture do', () => {
+  const stackOf = (names) => [...stacks.buildAssetStacks(names.map((name) => file(`public/img/${name}`))).byHead.values()];
+  assert.deepEqual(stackOf(['IMG_1234.jpg', 'IMG_1235.jpg']), [], 'consecutive camera numbers are photos, not widths');
+  assert.deepEqual(stackOf(['IMG_1234.jpg', 'IMG_4711.jpg']), [], 'numbers that are no round width stay files');
+  assert.deepEqual(stackOf(['DSC_0420.jpg', 'DSC_0421.jpg']), []);
+  assert.deepEqual(stackOf(['team-2024.jpg', 'team-2025.jpg']), [], 'years are part of the name');
+  assert.equal(variants.parseVariantName('team-2024.jpg').base, 'team-2024');
+  assert.equal(variants.parseVariantName('team-2024w.jpg').size.kind, 'width', 'a written w is a width, even at 2024');
+  const widths = stackOf(['hero-400.avif', 'hero-800.avif', 'hero-1600.avif']);
+  assert.equal(widths.length, 1);
+  assert.deepEqual(rels(widths[0].members), ['public/img/hero-1600.avif', 'public/img/hero-800.avif', 'public/img/hero-400.avif']);
+  const formats = stackOf(['hero.jpg', 'hero.avif']);
+  assert.equal(formats.length, 1, 'one original in two formats');
+  assert.equal(stackOf(['shot_375.png', 'shot_1080.png']).length, 0, 'bare 375 is no round width: without an original, no stack');
+  assert.equal(stackOf(['shot.png', 'shot_375.png']).length, 1, 'beside an original, any plausible width stacks');
+  assert.equal(stackOf(['shot-375w.png', 'shot_1234.png']).length, 1, 'a written w vouches for the group');
+  assert.equal(
+    stacks.looksLikeWidths([{ size: { kind: 'width', widthPx: 768, explicit: false } }, { size: { kind: 'width', widthPx: 1080, explicit: false } }]),
+    true,
+  );
+});
+
+test('the whole stack of a file comes from the unfiltered folder listing', () => {
+  const listing = [
+    { ...file('public/img/hero.jpg'), isDir: false },
+    { ...file('public/img/hero-800.avif'), isDir: false },
+    { ...file('public/img/hero-400.avif'), isDir: false },
+    { ...file('public/other/hero-1600.avif'), isDir: false },
+    { rel: 'public/img/sub', name: 'sub', parent: 'public/img', isDir: true },
+  ];
+  const stack = stacks.folderStackOf(file('public/img/hero-800.avif'), listing);
+  assert.deepEqual(
+    rels(stack.members),
+    ['public/img/hero.jpg', 'public/img/hero-800.avif', 'public/img/hero-400.avif'],
+    'files a search hides belong to it too',
+  );
+  assert.equal(stacks.folderStackOf(file('public/other/hero-1600.avif'), listing), undefined, 'another folder is another stack');
+});
+
+test('sizes of one picture share one aspect ratio within rounding; anything else is not a stack to rewrite', () => {
+  assert.equal(
+    variants.sameAspectRatio([
+      { widthPx: 1600, heightPx: 900 },
+      { widthPx: 800, heightPx: 450 },
+      { widthPx: 16, heightPx: 9 },
+    ]),
+    true,
+  );
+  assert.equal(
+    variants.sameAspectRatio([
+      { widthPx: 1600, heightPx: 901 },
+      { widthPx: 401, heightPx: 225 },
+    ]),
+    true,
+    'rounding to whole pixels',
+  );
+  assert.equal(
+    variants.sameAspectRatio([
+      { widthPx: 4032, heightPx: 3024 },
+      { widthPx: 3024, heightPx: 4032 },
+    ]),
+    false,
+    'portrait and landscape photos',
+  );
+  assert.equal(
+    variants.sameAspectRatio([
+      { widthPx: 1600, heightPx: 900 },
+      { widthPx: 800, heightPx: 600 },
+    ]),
+    false,
+  );
+  assert.equal(variants.sameAspectRatio([]), false);
+  assert.equal(variants.sameAspectRatio([{ widthPx: 0, heightPx: 10 }]), false);
+});
+
+test('an upload strips a bare number only when it is the picture’s own width', () => {
+  const plan = (sourceName, sourceWidthPx) =>
+    variants.planVariantOutputs({ sourceName, sourceWidthPx, widthsPx: [800], format: 'avif', keepOriginal: false }).outputs[0].name;
+  assert.equal(plan('IMG_1234.jpg', 4032), 'IMG_1234-800.avif', 'two camera photos never share one name');
+  assert.equal(plan('IMG_1235.jpg', 4032), 'IMG_1235-800.avif');
+  assert.equal(plan('hero-1600.jpg', 1600), 'hero-800.avif');
+  assert.equal(plan('hero-1600w.jpg', 2000), 'hero-800.avif', 'a written w is always a size suffix');
+  assert.equal(plan('logo@2x.png', 2000), 'logo-800.avif');
+  assert.equal(plan('team-2024.jpg', 3000), 'team-2024-800.avif');
 });
